@@ -11,6 +11,6 @@ Start with [AGENTS](../AGENTS.md) for authority and [architecture](ARCHITECTURE.
 | Runtime | [Plugins](plugins.md), [model orchestration](model-orchestration.md), [optional tools](tooling-setup.md) |
 | Evidence | [Context efficiency](context-efficiency.md), [ledger template](ledger-template.md) |
 | On-demand references | [Architecture](references/architecture.md), [deep review](references/deep-review.md), [property tests](references/property-testing.md), [PR handoff](references/pr-handoff.md), [POCO F8 Ultra 工作站](references/poco-f8-ultra.md) |
-| Research | [Upstream registry](../research/upstream.md), [governance study](../research/repository-governance.md), [peer study](../research/peer-integrations.md), [tool evidence](../research/serena-rtk-evidence.md) |
+| Research | [Upstream registry](../research/upstream.md), [capability inventory](references/upstream-capability-inventory.md), [governance study](../research/repository-governance.md), [peer study](../research/peer-integrations.md), [tool evidence](../research/serena-rtk-evidence.md) |
 
 Update links when responsibilities move. Historical design proposals and research are not current enforcement state.
