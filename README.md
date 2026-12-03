@@ -1,12 +1,11 @@
 # Agent Skills
 
-A portable, model-aware collection of AI engineering skills and governance patterns. Prioritize reliable delivery and low context overhead without compromising security, tests, or correctness.
+跨專案 AI Agent 技能與治理庫。完整保存 Ponytail 上游，按需選擇程度與技能；Superpowers 採用差異分析後選擇性整合。
 
-跨專案通用的 AI Agent 技能與治理研究庫；以證據驗證、按需載入、最小必要流程為原則。
+- [AGENTS.md](AGENTS.md): minimal entry point
+- [Dynamic routing](docs/dynamic-routing.md)
+- [Upstream registry](research/upstream.md)
 
-## Initial research
+Fetch the full pinned Ponytail source with `git submodule update --init --recursive`. This only retrieves source; it does not activate plugins or hooks.
 
-- [Ponytail](https://github.com/DietrichGebert/ponytail): scope control and simpler implementations.
-- [Superpowers](https://github.com/obra/superpowers): structured engineering and verification workflows.
-
-This is an independent project, not an official distribution or fork of either upstream. Initial research and adoption decisions are reviewed in pull requests. No third-party code is bundled yet.
+Independent project; upstream license and attribution remain intact.
