@@ -19,3 +19,7 @@ This is a policy adaptation, not a host integration, installation script or meas
 - Compare accepted work at equal quality; include retries, cache, all agents and tool overhead; upstream byte reduction is not measured model billing.
 
 Sources: [ATS projection study](https://github.com/Supersynergy/agent-token-saver/blob/593149c3cd48b2c89fdd7ff6433c72a5df529378/docs/RTK.md), [ATS bounded contributions](https://github.com/Supersynergy/agent-token-saver/blob/593149c3cd48b2c89fdd7ff6433c72a5df529378/docs/SKILLS.md), [skill router](https://github.com/Supersynergy/agent-token-saver-skill-router/blob/613f58cf12c782793c3423a290dabedd7b804256/SKILL.md).
+
+## Model and speed budgets
+
+Keep one orchestration owner. When native Ultracode/workflow already owns fan-out, do not duplicate it with framework dispatch. Compare total observed use across controller, workers, reviews and retries, separating service tiers and quota pools. Preserve prompt-cache stability and avoid reloading entire controller context across model switches. Estimate is not quota enforcement. See model-orchestration.md.

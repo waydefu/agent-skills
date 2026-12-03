@@ -8,3 +8,8 @@
 - **Gate:** required acceptance predicate; a blocked or unexecuted gate is not passed.
 - **Ledger:** bounded persistent work state and evidence references, not a transcript archive.
 - **Adapter:** host-specific integration that implements the common runtime contract.
+
+- **Model topology:** number of models and separate agent roles; adaptive is a selection policy, not an extra model.
+- **Effort:** model reasoning control, independent of speed and simplification.
+- **Service speed:** provider execution tier, not reasoning quality.
+- **Orchestration owner:** native host or framework; only one may schedule a task's worker tree.

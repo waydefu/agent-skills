@@ -30,3 +30,7 @@ Both full upstream trees pinned; canonical local skills are the sole normal runt
 ## Peer integrations
 
 See [peer integrations](peer-integrations.md) and [ACKNOWLEDGMENTS](../ACKNOWLEDGMENTS.md) for exact additional source pins, selected mechanisms and deferred ports.
+
+## Model controls
+
+See [official model-mode sources](model-mode-sources.md) for dated source verification and platform boundaries.

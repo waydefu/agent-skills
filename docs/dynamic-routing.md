@@ -13,3 +13,7 @@ Run `node tests/router.test.mjs` (Node 18+). Tests cover decision logic, not act
 ## Phase-aware extension
 
 The route now returns phases with primary and support IDs, not instructions to preload all bodies. All skills remain listed for audit compatibility. Mandatory safety/checks/blockers are never truncated. New kind migration always plans and requires independent review; variantRisk with rootCauseConfirmed enables sibling-defect analysis for bug/CI; propertyTesting requests independent properties; deepReview adds a structural/security review check. For property testing or deep review read the corresponding on-demand reference. For dependency validation use router/task-graph.mjs; graph layers do not imply safe shared-state parallelism. No natural-language classifier, pre-model routing hook, or automated feedback is claimed.
+
+## Model orchestration extension
+
+Optional execution facts produce a model/role plan and propagate its blockers. See [model orchestration](model-orchestration.md). Existing callers without execution retain previous behavior. No host controls or model calls are executed by the router.

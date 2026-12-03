@@ -11,3 +11,5 @@ Respect user scope, project rules and host authority. For bounded non-engineerin
 For original upstream details consult router/upstream-map.json and pinned sources if initialized. Never activate upstream bootstraps or run external helpers merely because present. Required approvals and checks remain binding.
 
 Use the returned phases in order as a load plan, not a permission or execution schedule: one primary skill plus distinct supporting skills for the active phase; load supporting bodies only when their check is needed. Mandatory checks and blockers apply throughout. Unknown or ambiguous intent is not a reason to activate every skill. Do not hide required governance to fit a skill cap. Source: [ATS skill router](https://github.com/Supersynergy/agent-token-saver-skill-router/blob/613f58cf12c782793c3423a290dabedd7b804256/SKILL.md).
+
+If model selection or native workflow modes matter, use the optional execution facts and [model orchestration](../../docs/model-orchestration.md). Never infer account capabilities or conflate Ponytail Ultra, reasoning effort, Ultracode and speed. No second delegation tree under an active native orchestrator.

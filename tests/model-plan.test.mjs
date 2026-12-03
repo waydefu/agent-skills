@@ -1,0 +1,40 @@
+import {modelPlan} from '../router/model-plan.mjs';
+import {route} from '../router/route.mjs';
+function modelCases(modelPlan,route){
+  const profile=(units,effort="inherit",speed="inherit")=>({effort,speed,units});
+  const model=(id,units,roles=["controller","research","implementation","review"])=>({id,available:true,authorized:true,roles,profiles:[profile(units),profile(units*2,"high","fast")]});
+  const host={delegation:true,perAgentModel:true,effortControl:true,speedControl:true,nativeState:"off"};
+  const cfg={host,currentModel:"main",models:[model("main",10),model("worker",3,["research","implementation"]),model("reviewer",7,["review"])],lanes:[{id:"impl",role:"implementation"}],maxWorkers:3,maxConcurrent:2};
+  const task={kind:"feature",risk:"high",size:"large",budget:"ample",independentTasks:true,agentsAvailable:true,reviewAvailable:true};
+  const run=(t={},c={})=>{const f={...task,...t};return modelPlan(f,route(f),{...cfg,...c});};
+  let n=0;const check=(v,s)=>{if(!v)throw Error(s);n++;};
+  const v=run();check(v.actualMode==="heterogeneous"&&v.assignments.length===3&&v.estimatedUnits===20,"adaptive");check(v.assignments.find(x=>x.role==="review").id==="independent-review","review identity");
+  check(run({},{mode:"homogeneous"}).actualMode==="homogeneous","same model");check(run({},{mode:"single"}).blockers.includes("single-agent-conflicts-with-required-review"),"mandatory review");
+  check(run({risk:"low",size:"single"},{lanes:[],mode:"single"}).actualMode==="single","simple single");
+  check(run({},{host:{...host,perAgentModel:false}}).actualMode==="homogeneous","capability fallback");
+  check(run({},{host:{...host,perAgentModel:false},mode:"heterogeneous"}).blockers.includes("per-agent-model-control-unavailable"),"strict heterogeneous");
+  check(run({},{host:{...host,perAgentModel:false},mode:"heterogeneous",fallbackAuthorized:true}).actualMode==="homogeneous","authorized fallback");
+  check(run({},{host:{...host,nativeState:"on"}}).orchestrator==="native"&&run({},{host:{...host,nativeState:"on"}}).assignments.length===0,"one orchestrator");
+  check(run({},{host:{...host,nativeState:"on"},budgetLimit:100}).blockers.includes("native-budget-not-enforceable"),"native budget");
+  check(run({},{host:{...host,nativeState:"unknown"}}).blockers.includes("native-orchestration-state-unverified"),"unknown state");
+  check(run({},{orchestrator:"native"}).blockers.includes("native-workflow-not-active"),"native inactive");
+  check(run({},{speed:"fast",effort:"high"}).blockers.includes("premium-speed-not-authorized"),"premium consent");
+  check(run({},{speed:"fast",effort:"high",premiumAuthorized:true}).estimatedUnits===40,"premium estimate");
+  check(run({},{speed:"fast",effort:"high",premiumAuthorized:true,host:{...host,speedControl:false}}).blockers.includes("speed-control-unavailable"),"speed capability");
+  check(run({},{effort:"max"}).blockers.includes("no-qualified-profile:controller"),"unsupported effort");
+  check(run({},{budgetLimit:39,retryReserve:1}).blockers.includes("estimated-budget-exceeded"),"retry reservation");
+  check(run({},{budgetLimit:40,retryReserve:1}).estimatedUnits===40,"budget equality");
+  check(run({},{budgetLimit:20,usedUnits:1}).blockers.includes("estimated-budget-exceeded"),"prior use");
+  check(run({},{maxWorkers:1}).blockers.includes("worker-budget-exceeded"),"worker limit");
+  check(run({},{maxConcurrent:0}).blockers.includes("worker-budget-exceeded"),"zero concurrency");
+  check(run({},{lanes:[]}).blockers.includes("independent-lanes-not-specified"),"missing lanes");
+  check(run({},{models:[{...model("main",10),authorized:false}]}).blockers.includes("current-model-unavailable-or-unauthorized"),"authorization");
+  check(run({},{models:[{...model("main",10),profiles:[profile(null)]}],budgetLimit:100}).blockers.includes("budget-estimate-unknown"),"unknown estimate");
+  check(run({},{models:[model("main",10,["controller"]),model("worker",3,["implementation"])]}).blockers.includes("no-qualified-profile:review"),"competence gate");
+  check(run().dispatchAuthorized===false,"no dispatch permission");
+  check(run({approvalPending:true}).blockers.includes("approval-pending"),"existing gate");
+  let bad=false;try{run({},{lanes:[{id:"impl",role:"implementation"},{id:"impl",role:"research"}]});}catch(e){bad=e instanceof TypeError;}check(bad,"duplicate lane");
+  for(const budgetLimit of [-1,1.2,Infinity]){let ok=false;try{run({},{budgetLimit});}catch(e){ok=e instanceof TypeError;}check(ok,"invalid budget");}
+  return n;
+}
+console.log('PASS: '+modelCases(modelPlan,route)+' model planner assertions');

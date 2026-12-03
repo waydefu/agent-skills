@@ -14,3 +14,7 @@ One package, one bootstrap, one canonical catalog. Install only after reviewing/
 Use a local clone for first tests. Fetch both source trees with git submodule update --init --recursive. Retrieval only; no upstream install. Core local skills work without submodules. Run npm test (no npm install needed). Validate exactly one bootstrap, worker scoping, compaction, dynamic modes, no network/unexpected writes and missing-capability handling on each host. Not a published release.
 
 Original Ponytail Band/statusline/board, repo map, Superpowers visual companion, original eval/diagnostic scripts and other platform-specific helpers are retained in pinned trees, not native ports yet. Use only after separate review and authorization. Full source preservation is not full runtime feature parity. MIT attribution retained; independent project, not official upstream product.
+
+## Model-control boundary
+
+The pure model planner accepts verified host facts; manifests/hooks do not discover current models, quotas, effort or native workflow state or change these settings. Native control and live meter integration require further platform qualification. See model-orchestration.md.

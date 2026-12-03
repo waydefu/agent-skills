@@ -1,0 +1,99 @@
+// Pure advisory model/host selection. No calls, settings writes or entitlement discovery.
+export function modelPlan(task,route,config){
+  const isObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+  const fail=msg=>{throw new TypeError(msg);};
+  const strict=(o,keys,label)=>{if(!isObj(o)||Object.keys(o).some(k=>!keys.includes(k)))fail("invalid "+label);};
+  strict(config,["host","models","currentModel","mode","orchestrator","speed","effort","premiumAuthorized","fallbackAuthorized","budgetLimit","usedUnits","maxWorkers","maxConcurrent","retryReserve","lanes"],"execution config");
+  const h=config.host;
+  strict(h,["delegation","perAgentModel","effortControl","speedControl","nativeState"],"host");
+  for(const k of ["delegation","perAgentModel","effortControl","speedControl"])if(typeof h[k]!=="boolean")fail("missing verified host "+k);
+  if(!["off","on","unknown","unsupported"].includes(h.nativeState))fail("invalid native state");
+  const modes=["adaptive","single","homogeneous","heterogeneous"],speeds=["inherit","standard","fast","ultrafast"],efforts=["inherit","low","medium","high","xhigh","max"],roles=["controller","research","implementation","review"];
+  const mode=config.mode??"adaptive",orchestrator=config.orchestrator??"auto",speed=config.speed??"inherit",effort=config.effort??"inherit";
+  if(!modes.includes(mode)||!["auto","framework","native"].includes(orchestrator)||!speeds.includes(speed)||!efforts.includes(effort))fail("invalid model preference");
+  for(const k of ["premiumAuthorized","fallbackAuthorized"])if(k in config&&typeof config[k]!=="boolean")fail("invalid "+k);
+  const limit=config.budgetLimit??null,used=config.usedUnits??0,maxWorkers=config.maxWorkers??2,maxConcurrent=config.maxConcurrent??2,retryReserve=config.retryReserve??0;
+  const uint=x=>Number.isSafeInteger(x)&&x>=0;
+  if((limit!==null&&!uint(limit))||![used,maxWorkers,maxConcurrent,retryReserve].every(uint)||maxWorkers>100||maxConcurrent>100||retryReserve>10)fail("invalid budget or worker bounds");
+  if(!Array.isArray(config.models)||config.models.length>100||typeof config.currentModel!=="string"||!config.currentModel)fail("invalid model registry");
+  const ids=new Set();
+  for(const m of config.models){
+    strict(m,["id","available","authorized","roles","profiles"],"model");
+    if(typeof m.id!=="string"||!m.id||ids.has(m.id)||typeof m.available!=="boolean"||typeof m.authorized!=="boolean"||!Array.isArray(m.roles)||m.roles.some(x=>!roles.includes(x))||new Set(m.roles).size!==m.roles.length||!Array.isArray(m.profiles)||m.profiles.length>50)fail("invalid model record");
+    ids.add(m.id);const seen=new Set();
+    for(const p of m.profiles){strict(p,["effort","speed","units"],"profile");const key=p.effort+"/"+p.speed;if(!efforts.includes(p.effort)||!speeds.includes(p.speed)||seen.has(key)||!(p.units===null||uint(p.units)))fail("invalid profile");seen.add(key);}
+  }
+  const lanes=config.lanes??[];
+  if(!Array.isArray(lanes)||lanes.length>100)fail("invalid lanes");
+  const laneIds=new Set(["controller","independent-review"]);
+  for(const l of lanes){strict(l,["id","role"],"lane");if(typeof l.id!=="string"||!l.id||laneIds.has(l.id)||!["research","implementation"].includes(l.role))fail("invalid or duplicate lane");laneIds.add(l.id);}
+  const blockers=new Set(route.blockers),notes=[],assignments=[];
+  const mandatory=route.independentReview==="required";
+  const result=()=>({requestedMode:mode,actualMode:assignments.length===0?"unresolved":new Set(assignments.map(x=>x.model)).size>1?"heterogeneous":assignments.length>1?"homogeneous":"single",orchestrator:owner,assignments,estimatedUnits:estimate,budgetLimit:limit,usedUnits:used,maxConcurrent:concurrency,blockers:[...blockers],notes,advisoryOnly:true,dispatchAuthorized:false});
+  let owner="framework",estimate=null,concurrency=0;
+  if(h.nativeState==="unknown"){blockers.add("native-orchestration-state-unverified");return result();}
+  if(h.nativeState==="on"){
+    owner="native";
+    if(orchestrator==="framework")blockers.add("disable-native-before-framework-dispatch");
+    if(mode==="single"||mode==="homogeneous"||mode==="heterogeneous")blockers.add("native-topology-not-verified");
+    if(limit!==null)blockers.add("native-budget-not-enforceable");
+    if(mandatory)blockers.add("native-independent-review-not-verified");
+    notes.push("Native workflow owns delegation; no framework worker dispatch. Counts and costs are unknown. Native size guidance is not a hard cap.");
+    return result();
+  }
+  if(orchestrator==="native"){owner="none";blockers.add("native-workflow-not-active");return result();}
+  const eligible=config.models.filter(m=>m.available&&m.authorized);
+  const current=eligible.find(m=>m.id===config.currentModel);
+  if(!current){blockers.add("current-model-unavailable-or-unauthorized");return result();}
+  let requestedSpeed=speed,requestedEffort=effort;
+  if(["fast","ultrafast"].includes(speed)&&!config.premiumAuthorized){blockers.add("premium-speed-not-authorized");return result();}
+  if(speed!=="inherit"&&!h.speedControl){blockers.add("speed-control-unavailable");return result();}
+  if(effort!=="inherit"&&!h.effortControl){blockers.add("effort-control-unavailable");return result();}
+  const tasks=[{id:"controller",role:"controller"}];
+  const shouldDelegate=route.workflow==="subagent"&&mode!=="single";
+  if(shouldDelegate){
+    if(!h.delegation||!task.independentTasks){blockers.add("delegation-capability-or-independence-unverified");}
+    else if(lanes.length===0){blockers.add("independent-lanes-not-specified");}
+    else tasks.push(...lanes);
+  }else if(lanes.length)notes.push("Unused lanes: current workflow does not require worker delegation.");
+  if(mandatory){
+    if(!task.reviewAvailable||!h.delegation){blockers.add("independent-review-unavailable");}
+    else if(mode==="single"){blockers.add("single-agent-conflicts-with-required-review");}
+    else tasks.push({id:"independent-review",role:"review"});
+  }
+  if(tasks.length-1>maxWorkers||((tasks.length>1)&&maxConcurrent===0)){blockers.add("worker-budget-exceeded");return result();}
+  const topology=mode==="single"||mode==="homogeneous"||!h.perAgentModel?"same":"flexible";
+  if(mode==="heterogeneous"&&!h.perAgentModel){if(!config.fallbackAuthorized){blockers.add("per-agent-model-control-unavailable");return result();}notes.push("Explicit fallback to one model; heterogeneous control unavailable.");}
+  for(const t of tasks){
+    const pool=t.role==="controller"||topology==="same"?[current]:eligible;
+    const options=[];
+    for(const m of pool){
+      if(!m.roles.includes(t.role))continue;
+      for(const p of m.profiles){
+        if(p.effort!==requestedEffort||p.speed!==requestedSpeed)continue;
+        if((p.speed==="fast"||p.speed==="ultrafast")&&!config.premiumAuthorized)continue;
+        options.push({id:t.id,role:t.role,model:m.id,effort:p.effort,speed:p.speed,units:p.units});
+      }
+    }
+    options.sort((a,b)=>(a.units===null)-(b.units===null)||(a.units??0)-(b.units??0)||(a.model===current.id?-1:b.model===current.id?1:a.model.localeCompare(b.model)));
+    // Explicit heterogeneous mode prefers a qualified distinct worker where possible.
+    if(mode==="heterogeneous"&&topology==="flexible"&&t.role!=="controller"&&new Set(assignments.map(x=>x.model)).size===1){const other=options.find(x=>x.model!==current.id);if(other){assignments.push(other);continue;}}
+    if(!options.length){blockers.add("no-qualified-profile:"+t.role);continue;}
+    assignments.push(options[0]);
+  }
+  if(mode==="homogeneous"&&assignments.length<2)blockers.add("homogeneous-multi-agent-not-realized");
+  if(mode==="heterogeneous"&&new Set(assignments.map(x=>x.model)).size<2&&!config.fallbackAuthorized)blockers.add("heterogeneous-models-not-realized");
+  if(mode==="heterogeneous"&&new Set(assignments.map(x=>x.model)).size<2&&config.fallbackAuthorized)notes.push("Heterogeneous mode not realized; authorized same-model fallback only.");
+  if(assignments.length===tasks.length&&assignments.every(x=>x.units!==null)){
+    // Conservative reservation: every planned role may need retryReserve additional estimated runs.
+    const n=assignments.reduce((sum,x)=>sum+x.units,0)*(retryReserve+1);
+    if(Number.isSafeInteger(n)&&Number.isSafeInteger(used+n))estimate=n;
+    else blockers.add("estimate-overflow");
+  }
+  if(limit!==null&&(estimate===null||used+estimate>limit))blockers.add(estimate===null?"budget-estimate-unknown":"estimated-budget-exceeded");
+  if(estimate===null)notes.push("No complete comparable cost estimate; do not claim savings.");
+  if(requestedSpeed==="inherit")notes.push("Inherited speed is observed by host, not switched by planner; verify premium authorization before executing.");
+  if(requestedEffort==="inherit")notes.push("Inherited effort is not a known numeric reasoning budget.");
+  concurrency=Math.min(maxConcurrent,Math.max(0,assignments.length-1));
+  return result();
+}
