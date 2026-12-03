@@ -45,3 +45,44 @@ function modelCases(modelPlan,route){
   return n;
 }
 console.log('PASS: '+modelCases(modelPlan,route)+' model planner assertions');
+
+function heterogeneousCases(modelPlan,route){
+ const task={kind:"feature",risk:"high",size:"large",budget:"ample",independentTasks:true,agentsAvailable:true,reviewAvailable:true};
+ const model=(id,units,roles)=>({id,available:true,authorized:true,roles,profiles:[{effort:"inherit",speed:"inherit",units}]});
+ const host={delegation:true,perAgentModel:true,effortControl:true,speedControl:true,nativeState:"off"};
+ const cfg={host,currentModel:"main",mode:"heterogeneous",budgetLimit:25,maxWorkers:2,maxConcurrent:2,lanes:[{id:"impl",role:"implementation"}],models:[model("main",10,["controller","implementation","review"]),model("worker",30,["implementation"]),model("reviewer",2,["review"])]};
+ const run=(overrides={})=>route({...task,execution:{...cfg,...overrides}}).execution;
+ let n=0;const check=(ok,label)=>{if(!ok)throw Error(label);n++};
+ const first=run();
+ check(first.estimatedUnits===22&&first.blockers.length===0&&first.plannedMode==="heterogeneous","reported 25-unit regression: "+first.estimatedUnits+" "+first.blockers.join(","));
+ check(first.assignments.map(a=>a.model).join(",")==="main,main,reviewer","cheapest role choices");
+ check(run({budgetLimit:22}).blockers.length===0,"exact budget");
+ check(run({budgetLimit:21}).blockers.includes("estimated-budget-exceeded"),"genuinely over budget");
+ check(run({retryReserve:1,budgetLimit:45,usedUnits:1}).estimatedUnits===44&&run({retryReserve:1,budgetLimit:45,usedUnits:1}).blockers.length===0,"retry and used boundary");
+ check(run({retryReserve:1,budgetLimit:44,usedUnits:1}).blockers.includes("estimated-budget-exceeded"),"retry and prior usage retained");
+ const main=cfg.models[0];
+ const premium=[main,model("worker",30,["implementation"]),model("reviewer",12,["review"])];
+ const second=run({models:premium,budgetLimit:32});
+ check(second.estimatedUnits===32&&second.blockers.length===0&&second.assignments[2].model==="reviewer","minimum positive replacement delta");
+ const unknown=[main,model("unknown-worker",null,["implementation"]),model("reviewer",12,["review"])];
+ check(run({models:unknown,budgetLimit:32}).estimatedUnits===32,"known alternative preferred over unknown");
+ const unknownOnly=[main,model("unknown-worker",null,["implementation"])];
+ check(run({models:unknownOnly}).blockers.includes("budget-estimate-unknown")&&run({models:unknownOnly}).plannedMode==="heterogeneous","unknown strict alternative remains blocked");
+ check(run({models:[main]}).blockers.includes("heterogeneous-models-not-realized"),"strict impossible topology");
+ check(run({models:[main],fallbackAuthorized:true,budgetLimit:30}).plannedMode==="homogeneous"&&run({models:[main],fallbackAuthorized:true,budgetLimit:30}).blockers.length===0,"explicit fallback unchanged");
+ check(run({models:[main,{...model("cheap",0,["implementation"]),authorized:false},model("reviewer",12,["review"])],budgetLimit:32}).estimatedUnits===32,"unauthorized cheaper model excluded");
+ check(run({models:[main,model("worker",30,["implementation"]),{...model("reviewer",2,["review"]),available:false}],budgetLimit:25}).blockers.includes("estimated-budget-exceeded"),"unavailable cheaper model excluded");
+ check(run({models:[model("main",Number.MAX_SAFE_INTEGER,["controller","implementation","review"]),model("reviewer",1,["review"])],budgetLimit:Number.MAX_SAFE_INTEGER}).blockers.includes("estimate-overflow"),"overflow blocked");
+ // Independent exhaustive oracle: controller fixed; enumerate each eligible
+ // implementation/review pair, reject homogeneous pairs, compare minimum.
+ const values=[0,2,10,12,30,null];
+ for(const w of values)for(const v of values){
+  const models=[main,model("worker",w,["implementation"]),model("reviewer",v,["review"])];
+  const pairs=[[10,v],[w,10],[w,v]].filter(pair=>pair.every(x=>x!==null));
+  const expected=pairs.length?10+Math.min(...pairs.map(([x,y])=>x+y)):null;
+  const actual=run({models,budgetLimit:100});
+  check(actual.plannedMode==="heterogeneous"&&actual.estimatedUnits===expected&&(expected===null?actual.blockers.includes("budget-estimate-unknown"):actual.blockers.length===0),"oracle "+w+"/"+v);
+ }
+ return n;
+}
+console.log('PASS: '+heterogeneousCases(modelPlan,route)+' heterogeneous budget regression/oracle assertions');
