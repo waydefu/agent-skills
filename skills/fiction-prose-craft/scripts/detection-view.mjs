@@ -271,4 +271,6 @@ const CHAR_ALIASES = {
   "著": "着",
   "慾": "欲"
 }
-export function detectionView(text){return text.replace(/[\u3400-\u9fff]/gu,ch=>CHAR_ALIASES[ch]??ch);}
+// Match only curated, equal-length phrase aliases to preserve original UTF-16 offsets.
+const PHRASE_ALIASES={'心有餘悸':'心有余悸','彷彿':'仿佛','彷佛':'仿佛'};
+export function detectionView(text){return text.replace(/心有餘悸|彷[彿佛]/gu,phrase=>PHRASE_ALIASES[phrase]).replace(/[\u3400-\u9fff]/gu,ch=>CHAR_ALIASES[ch]??ch);}

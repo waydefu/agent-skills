@@ -35,9 +35,12 @@ export function modelPlan(task,route,config){
   const mandatory=route.independentReview==="required";
   const result=()=>({requestedMode:mode,plannedMode:assignments.length===0?"unresolved":new Set(assignments.map(x=>x.model)).size>1?"heterogeneous":assignments.length>1?"homogeneous":"single",orchestrator:owner,assignments,estimatedUnits:estimate,budgetLimit:limit,usedUnits:used,maxConcurrent:concurrency,blockers:[...blockers],notes,advisoryOnly:true,dispatchAuthorized:false});
   let owner="framework",estimate=null,concurrency=0;
-  const requestedProfiles=[{effort,speed},...Object.values(overrides).map(p=>({effort:p.effort??effort,speed:p.speed??speed}))];
-  const premiumRequested=requestedProfiles.some(p=>["fast","ultrafast"].includes(p.speed)||(p.speed==="inherit"&&["fast","ultrafast"].includes(h.observedSpeed)));
-  if(premiumRequested&&!config.premiumAuthorized){blockers.add("premium-speed-not-authorized");return result();}
+  const profileFor=role=>({effort:overrides[role]?.effort??effort,speed:overrides[role]?.speed??speed});
+  const requestsPremium=profiles=>profiles.some(p=>["fast","ultrafast"].includes(p.speed)||(p.speed==="inherit"&&["fast","ultrafast"].includes(h.observedSpeed)));
+  // Native orchestration may use roles the framework cannot enumerate.
+  if(["on","unknown"].includes(h.nativeState)&&!config.premiumAuthorized&&requestsPremium([{effort,speed},...Object.keys(overrides).map(profileFor)])){
+    blockers.add("premium-speed-not-authorized");return result();
+  }
   if(h.nativeState==="unknown"){blockers.add("native-orchestration-state-unverified");return result();}
   if(h.nativeState==="on"){
     owner="native";
@@ -52,8 +55,6 @@ export function modelPlan(task,route,config){
   const eligible=config.models.filter(m=>m.available&&m.authorized);
   const current=eligible.find(m=>m.id===config.currentModel);
   if(!current){blockers.add("current-model-unavailable-or-unauthorized");return result();}
-  if(requestedProfiles.some(p=>p.speed!=="inherit")&&!h.speedControl){blockers.add("speed-control-unavailable");return result();}
-  if(requestedProfiles.some(p=>p.effort!=="inherit")&&!h.effortControl){blockers.add("effort-control-unavailable");return result();}
   const tasks=[{id:"controller",role:"controller"}];
   const shouldDelegate=route.workflow==="subagent"&&mode!=="single";
   if(shouldDelegate){
@@ -66,12 +67,16 @@ export function modelPlan(task,route,config){
     else if(mode==="single"){blockers.add("single-agent-conflicts-with-required-review");}
     else tasks.push({id:"independent-review",role:"review"});
   }
+  const requestedProfiles=tasks.map(t=>profileFor(t.role));
+  if(requestsPremium(requestedProfiles)&&!config.premiumAuthorized){blockers.add("premium-speed-not-authorized");return result();}
+  if(requestedProfiles.some(p=>p.speed!=="inherit")&&!h.speedControl){blockers.add("speed-control-unavailable");return result();}
+  if(requestedProfiles.some(p=>p.effort!=="inherit")&&!h.effortControl){blockers.add("effort-control-unavailable");return result();}
   if(tasks.length-1>maxWorkers||((tasks.length>1)&&maxConcurrent===0)){blockers.add("worker-budget-exceeded");return result();}
   const topology=mode==="single"||mode==="homogeneous"||!h.perAgentModel?"same":"flexible";
   if(mode==="heterogeneous"&&!h.perAgentModel){if(!config.fallbackAuthorized){blockers.add("per-agent-model-control-unavailable");return result();}notes.push("Explicit fallback to one model; heterogeneous control unavailable.");}
   const alternatives=new Map();
   for(const t of tasks){
-    const requestedSpeed=overrides[t.role]?.speed??speed,requestedEffort=overrides[t.role]?.effort??effort;
+    const {speed:requestedSpeed,effort:requestedEffort}=profileFor(t.role);
     const pool=t.role==="controller"||topology==="same"?[current]:eligible;
     const options=[];
     for(const m of pool){

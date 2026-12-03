@@ -10,7 +10,7 @@ One explicitly installed package per supported host, one canonical catalog, one 
 
 | Track | Scope / acceptance | Issue |
 | --- | --- | --- |
-| R0 — baseline | Governance, pure JS planners and 26 canonical entries exist. Finish #14/#15/#16 and index #16 after #14. Preserve audit #7/#8 and fixes #6/#13. | [#7](https://github.com/waydefu/agent-skills/issues/7), [#11](https://github.com/waydefu/agent-skills/issues/11) |
+| R0 — baseline | Governance, pure JS planners and 26 canonical entries exist. #14/#15 merged and #16 evidence indexed; headless evidence does not qualify a host. Preserve audit #7/#8 and fixes #6/#13. | [#7](https://github.com/waydefu/agent-skills/issues/7), [#11](https://github.com/waydefu/agent-skills/issues/11) |
 | R1 — install and use | First qualified host (Claude Code first), reliable discovery and routing, install/update/uninstall/rollback, identity and one bootstrap. Expand by actual host support. | [#17](https://github.com/waydefu/agent-skills/issues/17) |
 | R2 — upstream parity | Inventory Ponytail/Superpowers capabilities; port, replace, optionally integrate or defer with evidence. Pinned source is not runtime parity. | [#18](https://github.com/waydefu/agent-skills/issues/18) |
 | R3 — planning/execution | Fix contract composition, model/tool selection, then authorized bounded host delegation, durable handoff and writer isolation. | [#19](https://github.com/waydefu/agent-skills/issues/19) |
