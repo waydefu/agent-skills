@@ -14,8 +14,11 @@ export function route(input) {
   if(Object.hasOwn(input,"mode")&&!["off","lite","full","ultra"].includes(input.mode)) throw new TypeError("Invalid mode");
   const f=input,k=f.kind;
   if(k==="repository-scout"&&f.writes)throw new TypeError("repository scout is read-only");
-  const writes=Boolean(f.writes)||["edit","feature","bug","refactor","release","skill","migration"].includes(k);
-  const engineering=writes||["ci","gate","review","audit","feedback","governance","markdown","collaboration"].includes(k);
+  const legacyWrites=["edit","feature","bug","refactor","release","skill","migration"].includes(k);
+  const readOnly=f.writes===false;
+  const writes=f.writes??legacyWrites;
+  // Read-only engineering still has the same risk and independent-review requirements.
+  const engineering=writes||legacyWrites||["ci","gate","review","audit","feedback","governance","markdown","collaboration"].includes(k);
   const high=f.risk==="high";
   const skills=new Set(), checks=new Set(), blockers=new Set();
   const add=(id)=>skills.add(id);
@@ -25,11 +28,14 @@ export function route(input) {
   if(k==="fiction")mode="off";
   if(writes&&mode!=="off") add("ponytail");
   if(writes||k==="ci"){add("safe-git-ci-discipline");checks.add("bind-head-and-authority");}
-  if(k==="bug"||k==="ci"){add("evidence-first-debugging");checks.add("reproduce-and-classify");}
+  if(k==="bug"||k==="ci"){
+    add("evidence-first-debugging");checks.add("reproduce-and-classify");
+    if(readOnly)checks.add("diagnosis-only-stop-before-write");
+  }
   if(f.externalEvidence)add("no-guess-search");
   if(k==="gate"){add("evidence-first-gate-test-design");checks.add("negative-and-legal-boundary-tests");}
   if(writes||f.verificationClaim||["ci","release","gate"].includes(k)){add("verification-integrity");checks.add("claim-bound-evidence");}
-  if(f.behaviorChange||["bug","feature","refactor"].includes(k))checks.add("regression-or-behavior-test");
+  if(!readOnly&&(f.behaviorChange||["bug","feature","refactor"].includes(k)))checks.add("regression-or-behavior-test");
   if(k==="governance"){add("repository-governance-bootstrap");checks.add("inventory-governance-and-live-settings");if(writes)checks.add("verify-governance-changes");}
   if(k==="markdown"){add("markdown-governance");checks.add("check-document-authority-and-index");}
   if(k==="collaboration"||f.crossModelCollaboration){add("repository-agent-collaboration");checks.add("bind-task-owner-worktree-and-evidence");}

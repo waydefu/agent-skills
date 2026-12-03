@@ -6,6 +6,14 @@ The reference router is advisory and accepts explicit task facts; it does not in
 
 Required facts: kind, risk (low/medium/high), size (single/multi/large), budget (tight/normal/ample). Optional boolean facts are defined by route.mjs; set them from verified host capabilities, project requirements and task scope, not guesses. Unknown/invalid facts are rejected. Set reviewRequired/approvalPending when project authority requires them. The router cannot establish permissions; check authority separately. It returns selected skills, checks and blockers. Off disables Ponytail simplification only. User mode override is honored subject to safety and correctness. Re-route when risk/scope changes. A compatible band must be verified before selection; no session import is implicit.
 
+## Investigation before repair
+
+Set `writes:false` for “investigate, do not change.” A bug keeps evidence collection and diagnosis, without an implementation phase or a fix/regression requirement; follow only read-only steps from the debugger. Existing evidence and permitted non-mutating checks are usable, but stop before changing files or creating fixtures. Explicit read-only tasks reject tooling `local-edit` and `rename`; read operations remain available. Required project reviews, approval checks and verification of evidence claims still apply.
+
+After explicit authority to repair, re-route with `writes:true` and carry forward still-current evidence and revision. Omitted `writes` preserves legacy per-kind routing and never grants permission. For example, set `"kind":"bug","writes":false` for diagnosis; change to `"writes":true` only for an authorized repair.
+
+## Skill authority and verification
+
 One authority per job: GPU debugging, verification, gate design, search and Git/CI; Ponytail implementation complexity and technical review/audit; adapted Superpowers planning, execution, review orchestration, skill evaluation and session diagnosis. Review-work coordinates Ponytail review rather than repeating it. Own approved host adapters inject a short bootstrap; no upstream bootstrap, automatic installation or telemetry. Both upstream source trees are pinned; local canonical skills are loaded selectively. GPU files are preserved verbatim; hardware-specific examples are not portable prerequisites. Required external verification takes precedence over the local-first search heuristic.
 
 Run `node tests/router.test.mjs` (Node 18+). Tests cover decision logic, not actual model behavior, installed plugins or live host execution. Host adapter candidates exist; live validation and behavioral A/B qualification remain pending.
