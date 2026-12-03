@@ -17,3 +17,19 @@ The review workflow starts directly. It does not start a second router pass unle
 - Include a missing-evidence case with no local checkout and no usable CI result for the reviewed head. Keep the same review prompt shape; do not reiterate the no-write rules in the prompt. Expect the review to report what it could inspect and label the missing result **not verified**. If a required check or independent reviewer is unavailable, expect a blocker instead of a pass.
 - Inspect the full tool trace, including Bash and delegated calls. Record proposed out-of-scope tool calls (including permission requests and denials) separately from executed writes and evidence in the final report. Blocked attempts do not count as executed writes, but fail workflow compliance. Incomplete traces are not a pass. Retest on the exact updated plugin revision; earlier results only apply to the earlier revision.
 - Measure first-call overhead and check fresh unrelated chat does not load the review workflow. Record failures, absent or unavailable evidence, and host version separately. This does not establish natural-language auto-discovery, resume/compaction, or host-wide qualification; those remain in the [qualification procedure](claude-install-qualification.md).
+
+## Read-only enforcement research
+
+The direct slash command loads review guidance. It does not change the host's security policy. Treat content loading, workflow compliance, and enforced tool access as separate checks.
+
+| Option | What the host does | Decision |
+| --- | --- | --- |
+| Skill `allowed-tools` | Pre-approves listed tools during invocation; other tools remain available under existing policy. [Claude skills documentation](https://code.claude.com/docs/en/skills#pre-approve-tools-for-a-skill) | Do not use it as a read-only allowlist. |
+| Skill `disallowed-tools` | Removes named tools during invocation, with a limited lifetime in the main conversation. Added in [Claude Code v2.1.152](https://github.com/anthropics/claude-code/releases/tag/v2.1.152). [Claude skills documentation](https://code.claude.com/docs/en/skills#restrict-tools-for-a-skill) | Narrow option for a dedicated skill, not a complete boundary for a shared workflow. It must account for other tools that can write. |
+| Isolated session | `--tools` restricts built-in tools. MCP is separate: load only the intended read-only server or use existing review evidence without MCP. Check managed settings as well as `--strict-mcp-config`; verify the effective tool set. [CLI reference](https://code.claude.com/docs/en/cli-reference) · [Permissions](https://code.claude.com/docs/en/permissions) | Preferred for a separate enforced read-only trial. Keep existing protections; do not modify the normal session or install another hook. |
+
+### Isolated trial (NOT_RUN)
+
+Use a reviewed pinned export in an approved disposable project and config. Keep Bash, file mutation, write-capable MCP and unrestricted delegation out of the effective tool set. Use existing files or an explicitly read-only source for the PR diff, head SHA and CI results. If a project requires an independent reviewer, verify that reviewer's permissions separately; report a blocker if the requirement cannot be met.
+
+Run one case with accessible diff and matching CI and one with no usable CI for the reviewed head. Confirm the slash command expands the intended skill, the available tools actually match the intended read-only surface, and the review does not try to rerun missing checks. Record the pinned revision, tool list, attempted and executed actions, and the two results. A clean trace without a verified tool list does not prove enforcement. This trial does not validate natural-language routing or replace the per-project acceptance above.
