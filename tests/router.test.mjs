@@ -91,3 +91,64 @@ assert.ok(gated.checks.includes("verify-required-authorization"));
 assert.ok(gated.blockers.includes("approval-pending"));
 assert.ok(!gated.checks.includes("regression-or-behavior-test"));
 console.log("PASS: explicit read-only public CLI contract");
+
+const scopedReview=(reviewScope,extra={})=>fromCli({kind:"review",reviewScope,...extra});
+const prose=scopedReview("fiction");
+assert.equal(prose.reviewScope,"fiction");
+assert.deepEqual(prose.skills,["fiction-prose-craft"]);
+assert.deepEqual(prose.phases,[{phase:"review",primary:"fiction-prose-craft",support:[]}]);
+assert.ok(prose.checks.includes("review-prose-coherence-and-voice"));
+assert.ok(!prose.checks.includes("review-spec-quality-and-risk"));
+const technical=scopedReview("technical");
+assert.deepEqual(technical.skills,["review-work","ponytail-review"]);
+assert.deepEqual(technical.phases,fromCli({kind:"review"}).phases);
+assert.deepEqual(scopedReview("technical",{kind:"audit"}).skills,["review-work","ponytail-audit"]);
+assert.deepEqual(scopedReview("technical",{kind:"feedback"}).skills,["review-work"]);
+const mixedReview=scopedReview("mixed");
+assert.deepEqual(mixedReview.phases,[{phase:"review",primary:"review-work",support:["ponytail-review","fiction-prose-craft"]}]);
+assert.ok(mixedReview.checks.includes("bind-prose-and-code-review-targets"));
+const legacyReview=fromCli({kind:"review",fictionProse:true});
+assert.equal(legacyReview.reviewScope,undefined);
+assert.deepEqual(legacyReview.skills,["fiction-prose-craft","review-work","ponytail-review"]);
+assert.deepEqual(legacyReview.phases.map(x=>x.phase),["design","review"]);
+const deepProse=scopedReview("fiction",{deepReview:true});
+assert.ok(deepProse.checks.includes("deep-plot-pov-and-continuity-review"));
+assert.ok(!deepProse.checks.includes("deep-structural-and-security-review"));
+assert.ok(scopedReview("mixed",{deepReview:true}).checks.includes("deep-structural-and-security-review"));
+for(const facts of [
+  {reviewScope:"all"},{reviewScope:null},{kind:"bug",reviewScope:"fiction"},
+  {reviewScope:"technical",fictionProse:true},{reviewScope:"fiction",fictionProse:false},
+  {reviewScope:"fiction",webDesign:true},{kind:"audit",reviewScope:"fiction",webDesign:true},{kind:"feedback",reviewScope:"fiction",webDesign:true},
+  {reviewScope:"mixed",writes:true},{reviewScope:"fiction",tooling:{operation:"local-edit"}},
+  {reviewScope:"mixed",tooling:{operation:"rename"}},
+]){
+  const result=runCli({kind:"review",...facts});
+  assert.equal(result.status,2,JSON.stringify(facts));
+  assert.equal(result.stdout,"");
+}
+for(const facts of [{risk:"high"},{reviewRequired:true}]){
+  const unavailable=scopedReview("fiction",facts);
+  assert.equal(unavailable.independentReview,"required");
+  assert.ok(unavailable.blockers.includes("independent-review-unavailable"));
+  assert.deepEqual(unavailable.phases,prose.phases);
+}
+const execution={
+  host:{delegation:true,perAgentModel:true,effortControl:true,speedControl:true,nativeState:"off"},
+  currentModel:"main",maxWorkers:1,maxConcurrent:1,models:[
+    {id:"main",available:true,authorized:true,roles:["controller"],profiles:[{speed:"inherit",effort:"inherit",units:1}]},
+    {id:"reviewer",available:true,authorized:true,roles:["review"],profiles:[{speed:"inherit",effort:"inherit",units:1}]},
+  ],
+};
+const requiredProse=scopedReview("fiction",{reviewRequired:true,reviewAvailable:true,execution});
+assert.equal(requiredProse.workflow,"direct");
+assert.ok(requiredProse.execution.assignments.some(x=>x.id==="independent-review"));
+assert.ok(!requiredProse.blockers.includes("independent-review-unavailable"));
+assert.equal(requiredProse.execution.dispatchAuthorized,false);
+const nativeProse=scopedReview("fiction",{reviewRequired:true,reviewAvailable:true,execution:{...execution,host:{...execution.host,nativeState:"on"}}});
+assert.equal(nativeProse.execution.orchestrator,"native");
+assert.deepEqual(nativeProse.execution.assignments,[]);
+assert.ok(nativeProse.blockers.includes("native-independent-review-not-verified"));
+assert.deepEqual(scopedReview("fiction",{webDesign:false}).skills,prose.skills);
+assert.ok(scopedReview("mixed",{webDesign:true}).skills.includes("web-design-engineering"));
+assert.ok(scopedReview("technical",{webDesign:true}).skills.includes("web-design-engineering"));
+console.log("PASS: scoped prose, technical and mixed review CLI contract");

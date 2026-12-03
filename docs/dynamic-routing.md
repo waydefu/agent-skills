@@ -36,4 +36,14 @@ Markdown: kind `markdown` selects markdown-governance. Collaboration: kind `coll
 
 Domain routes: kind `web-design`, `fiction`, `repository-scout` default read-only; web/fiction writes require explicit writes=true. `webDesign:true` / `fictionProse:true` can supplement an existing engineering kind. Scout rejects writes=true; separate authorized task needed for execution or adoption. Standalone fiction forces code-simplification mode off and does not load Ponytail technical review. Domain checks are advisory; no runtime/browser/network authorization. See [domain research](../research/domain-skills.md).
 
+## Scoped review
+
+For `kind:"review"`, `"audit"`, or `"feedback"`, use optional `reviewScope`:
+
+- `fiction`: load the fiction skill in the review phase for story facts, POV, voice and continuity. No code-diff method is selected for the manuscript.
+- `technical`: use the existing engineering review for code.
+- `mixed`: use one review brief with separate manuscript and code targets. Apply fiction criteria to the manuscript and engineering criteria to the code; load each skill once.
+
+Omitting `reviewScope` preserves existing outputs, including the additive `fictionProse:true` hint. Do not pass a contradictory hint with an explicit scope: `reviewScope:"fiction"` rejects `webDesign:true`. For manuscript and web/code review together use `mixed`; technical web review may use `technical` with `webDesign:true`. Scoped review is read-only; perform authorized fixes as a separate task. Required reviewer checks, unavailable-reviewer blockers, and native orchestration boundaries still apply across all scopes.
+
 Scout also rejects write tooling operations `rename` and `local-edit` at the tool planner boundary, including CLI composition; read operations remain advisory.
