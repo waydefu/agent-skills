@@ -1,0 +1,20 @@
+{
+  "name": "waydefu-agent-skills",
+  "owner": {
+    "name": "waydefu"
+  },
+  "plugins": [
+    {
+      "name": "agent-skills",
+      "version": "0.2.0",
+      "description": "Unified risk-based engineering skills, planning, verification and complexity control.",
+      "author": {
+        "name": "waydefu"
+      },
+      "homepage": "https://github.com/waydefu/agent-skills",
+      "repository": "https://github.com/waydefu/agent-skills",
+      "license": "MIT",
+      "source": "./"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# Dynamic routing
+
+The reference router is advisory and accepts explicit task facts; it does not infer natural-language intent, grant authority, run skills or install hooks. Start with [registry](../router/registry.json), not skill bodies. Use [context efficiency](context-efficiency.md) for memory and tool loading.
+
+`node router/cli.mjs '{"kind":"feature","risk":"medium","size":"multi","budget":"tight","reviewAvailable":true}'`
+
+Required facts: kind, risk (low/medium/high), size (single/multi/large), budget (tight/normal/ample). Optional boolean facts are defined by route.mjs; set them from verified host capabilities, project requirements and task scope, not guesses. Unknown/invalid facts are rejected. Set reviewRequired/approvalPending when project authority requires them. The router cannot establish permissions; check authority separately. It returns selected skills, checks and blockers. Off disables Ponytail simplification only. User mode override is honored subject to safety and correctness. Re-route when risk/scope changes. A compatible band must be verified before selection; no session import is implicit.
+
+One authority per job: GPU debugging, verification, gate design, search and Git/CI; Ponytail implementation complexity and technical review/audit; adapted Superpowers planning, execution, review orchestration, skill evaluation and session diagnosis. Review-work coordinates Ponytail review rather than repeating it. Own approved host adapters inject a short bootstrap; no upstream bootstrap, automatic installation or telemetry. Both upstream source trees are pinned; local canonical skills are loaded selectively. GPU files are preserved verbatim; hardware-specific examples are not portable prerequisites. Required external verification takes precedence over the local-first search heuristic.
+
+Run `node tests/router.test.mjs` (Node 18+). Tests cover decision logic, not actual model behavior, installed plugins or live host execution. Host adapter candidates exist; live validation and behavioral A/B qualification remain pending.
+
+## Phase-aware extension
+
+The route now returns phases with primary and support IDs, not instructions to preload all bodies. All skills remain listed for audit compatibility. Mandatory safety/checks/blockers are never truncated. New kind migration always plans and requires independent review; variantRisk with rootCauseConfirmed enables sibling-defect analysis for bug/CI; propertyTesting requests independent properties; deepReview adds a structural/security review check. For property testing or deep review read the corresponding on-demand reference. For dependency validation use router/task-graph.mjs; graph layers do not imply safe shared-state parallelism. No natural-language classifier, pre-model routing hook, or automated feedback is claimed.
+
+## Model orchestration extension
+
+Optional execution facts produce a model/role plan and propagate its blockers. See [model orchestration](model-orchestration.md). Existing callers without execution retain previous behavior. No host controls or model calls are executed by the router.
+
+## Tool planning
+
+Optional tooling facts select navigation and output preview via router/tool-plan.mjs; see examples/tool-routing.json and tooling-setup.md. Verified means host capability checked for the current operation, language and worktree, not merely installed. No installation or dispatch permission. RTK defaults raw unless a qualified summary contract and original evidence are supplied. Existing routes without tooling unchanged.

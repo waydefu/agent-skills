@@ -1,0 +1,17 @@
+---
+name: agent-router
+description: Use when starting engineering work; choose task-specific mode, workflow and skills without duplicates.
+license: MIT
+---
+
+# Unified routing
+
+Respect user scope, project rules and host authority. For bounded non-engineering lookups answer directly. For engineering work classify known facts (kind, risk, size, budget, verified capabilities). Use router/cli.mjs at the plugin root if available, otherwise apply docs/dynamic-routing.md. Load only selected local skills using native skill tools or local files. Re-route on material changes. Off disables simplification only. No persistent default intensity; explicit user override applies to intended scope. A dispatched worker follows its brief, not controller workflow.
+
+For original upstream details consult router/upstream-map.json and pinned sources if initialized. Never activate upstream bootstraps or run external helpers merely because present. Required approvals and checks remain binding.
+
+Use the returned phases in order as a load plan, not a permission or execution schedule: one primary skill plus distinct supporting skills for the active phase; load supporting bodies only when their check is needed. Mandatory checks and blockers apply throughout. Unknown or ambiguous intent is not a reason to activate every skill. Do not hide required governance to fit a skill cap. Source: [ATS skill router](https://github.com/Supersynergy/agent-token-saver-skill-router/blob/613f58cf12c782793c3423a290dabedd7b804256/SKILL.md).
+
+If model selection or native workflow modes matter, use the optional execution facts and [model orchestration](../../docs/model-orchestration.md). Never infer account capabilities or conflate Ponytail Ultra, reasoning effort, Ultracode and speed. No second delegation tree under an active native orchestrator.
+
+For code navigation or output filtering, use verified tooling facts and [optional tooling guide](../../docs/tooling-setup.md). Native LSP first when sufficient; Serena for qualified symbol work, ast-grep for structural patterns, native text/file tools for literals and small edits. RTK is optional preview only, not a global default. Preserve raw evidence and approvals; do not auto-install or stack hooks.

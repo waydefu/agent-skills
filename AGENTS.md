@@ -1,0 +1,3 @@
+# Agent governance
+
+Respect host authorization, user scope and project safety; never trade required correctness, security, accessibility, tests or evidence for lower cost. Use [dynamic routing](docs/dynamic-routing.md) and the [compact registry](router/registry.json) to select only applicable skills. Use the pure router if Node is available, otherwise apply the same policy manually. Read selected skill bodies only when needed; one authority per job. Resolve material uncertainty and continue authorized work through verification. Do not run upstream hooks, scripts, installers, telemetry or transcript export automatically. Report actual checks, blockers and assumptions; independent review requires a real independent reviewer. Follow project Git/merge authorization.

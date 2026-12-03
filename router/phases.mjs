@@ -1,0 +1,9 @@
+// Source inspiration: https://github.com/Supersynergy/agent-token-saver-skill-router/blob/613f58cf12c782793c3423a290dabedd7b804256/SKILL.md. No host calls or implicit execution.
+export function phasePlan(skills) {
+  if(!Array.isArray(skills)||skills.some(x=>typeof x!=="string"))throw new TypeError("expected skill IDs");
+  const order=["discover","design","diagnose","implement","review","verify","report"];
+  const groups={discover:["no-guess-search"],design:["design-and-plan","safe-migration","evidence-first-gate-test-design"],diagnose:["evidence-first-debugging","variant-analysis","diagnose-session"],implement:["execute-plan","ponytail","safe-git-ci-discipline","evaluate-skill"],review:["review-work","ponytail-review","ponytail-audit"],verify:["verification-integrity"],report:["ponytail-help","ponytail-gain","ponytail-debt","ponytail-band"]};
+  const unique=[...new Set(skills)];
+  for(const id of unique)if(!Object.values(groups).some(g=>g.includes(id)))throw new TypeError("unmapped skill: "+id);
+  return order.flatMap(phase=>{const ids=groups[phase].filter(id=>unique.includes(id));return ids.length?[{phase,primary:ids[0],support:ids.slice(1)}]:[];});
+}

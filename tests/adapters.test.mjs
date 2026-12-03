@@ -1,0 +1,10 @@
+import {readFileSync} from 'node:fs';
+import {hookPayload,inject} from '../hooks/core.mjs';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const bootstrap=read('../hooks/bootstrap.txt').trim(),worker=read('../hooks/worker.txt').trim();
+function adapterCases(hookPayload,inject,bootstrap,worker){let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error("mismatch");n++;};for(const h of ["claude","codex","muse"]){const x=hookPayload(h,"SessionStart",bootstrap);eq(h==="muse"?x.additionalContext:x.hookSpecificOutput.additionalContext,bootstrap);}eq(hookPayload("claude","SubagentStart",worker).hookSpecificOutput.additionalContext,worker);for(const v of [1,2]){const m=v===1?[{info:{role:"user"},parts:[{type:"text",text:"hi"}]}]:[{role:"user",content:[{type:"text",text:"hi"}]}];eq(inject(m,bootstrap,v),true);eq(inject(m,bootstrap,v),false);eq((v===1?m[0].parts:m[0].content).length,2);eq(inject([],bootstrap,v),false);}for(const args of [["bad","SessionStart",bootstrap],["claude","bad",bootstrap],["claude","SessionStart","x".repeat(1201)]]){let bad=false;try{hookPayload(...args)}catch(e){bad=e instanceof TypeError}eq(bad,true);}return n;}
+console.log('PASS: '+adapterCases(hookPayload,inject,bootstrap,worker)+' adapter core assertions');
+const registry=JSON.parse(read('../router/registry.json'));
+for(const [id,v] of Object.entries(registry)){if(!read('../'+v.path).includes('name: '+id))throw Error('missing skill '+id);}
+for(const p of ['.claude-plugin/plugin.json','.codex-plugin/plugin.json','.antigravity-plugin/plugin.json','.muse-plugin/plugin.json']){const m=JSON.parse(read('../'+p));if(m.name!=='agent-skills'||m.version!=='0.2.0')throw Error(p);}
+console.log('PASS: local paths and manifest identities');
