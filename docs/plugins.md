@@ -18,3 +18,5 @@ Original Ponytail Band/statusline/board, repo map, Superpowers visual companion,
 ## Model-control boundary
 
 The pure model planner accepts verified host facts; manifests/hooks do not discover current models, quotas, effort or native workflow state or change these settings. Native control and live meter integration require further platform qualification. See model-orchestration.md.
+
+Optional external tools: [Serena, native LSP, ast-grep and RTK setup](tooling-setup.md). No MCP registration, command rewrite or external installer is executed by this plugin. Only one rewrite owner; verify host permissions and project scope.

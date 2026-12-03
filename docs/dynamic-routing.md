@@ -17,3 +17,7 @@ The route now returns phases with primary and support IDs, not instructions to p
 ## Model orchestration extension
 
 Optional execution facts produce a model/role plan and propagate its blockers. See [model orchestration](model-orchestration.md). Existing callers without execution retain previous behavior. No host controls or model calls are executed by the router.
+
+## Tool planning
+
+Optional tooling facts select navigation and output preview via router/tool-plan.mjs; see examples/tool-routing.json and tooling-setup.md. Verified means host capability checked for the current operation, language and worktree, not merely installed. No installation or dispatch permission. RTK defaults raw unless a qualified summary contract and original evidence are supplied. Existing routes without tooling unchanged.

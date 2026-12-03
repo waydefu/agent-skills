@@ -23,3 +23,7 @@ Sources: [ATS projection study](https://github.com/Supersynergy/agent-token-save
 ## Model and speed budgets
 
 Keep one orchestration owner. When native Ultracode/workflow already owns fan-out, do not duplicate it with framework dispatch. Compare total observed use across controller, workers, reviews and retries, separating service tiers and quota pools. Preserve prompt-cache stability and avoid reloading entire controller context across model switches. Estimate is not quota enforcement. See model-orchestration.md.
+
+## Optional navigation and compression
+
+Use [tooling setup](tooling-setup.md) and [evidence review](../research/serena-rtk-evidence.md). Tool schemas, index startup, repeated reads and extra model turns can outweigh compression. Use a single navigation backend for a task when sufficient. Treat local counters as estimates, not billed use or quota. Do not filter acceptance evidence.

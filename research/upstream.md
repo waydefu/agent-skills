@@ -34,3 +34,7 @@ See [peer integrations](peer-integrations.md) and [ACKNOWLEDGMENTS](../ACKNOWLED
 ## Model controls
 
 See [official model-mode sources](model-mode-sources.md) for dated source verification and platform boundaries.
+
+## Optional tools
+
+[Serena / RTK evidence review](serena-rtk-evidence.md) records dated official docs, independent benchmarks, community observations and local qualification plan. No source code imported or external binary installed.

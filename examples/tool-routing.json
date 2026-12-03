@@ -1,0 +1,15 @@
+{
+  "kind": "refactor",
+  "risk": "medium",
+  "size": "multi",
+  "budget": "tight",
+  "tooling": {
+    "operation": "references",
+    "nativeLsp": "unavailable",
+    "serena": "verified",
+    "textSearch": "verified",
+    "projectVerified": true,
+    "languageVerified": true,
+    "worktreeIsolated": true
+  }
+}
