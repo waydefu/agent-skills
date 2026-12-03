@@ -31,7 +31,7 @@ const PATTERNS = {
   semicolon: /[；;]/gu,
   colon: /[：:]/gu,
   enumComma: /、/gu,
-  simile: /仿佛|宛如|犹如|宛若|恍若|好似|恍如|如同|好像|像是|似乎/gu,
+  simile: /[仿彷][佛彿]|宛如|犹如|宛若|恍若|好似|恍如|如同|好像|像是|似乎/gu,
   redupAdverb: /([\u4e00-\u9fff])\1地(?=[\u4e00-\u9fff])/gu,
   de: /的/gu,
   le: /了/gu,

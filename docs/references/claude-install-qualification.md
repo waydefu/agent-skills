@@ -2,6 +2,8 @@
 
 Refs [#17](https://github.com/waydefu/agent-skills/issues/17), [#11](https://github.com/waydefu/agent-skills/issues/11). This is a test procedure, not a supported-release announcement. Every host check starts NOT_RUN. See [official plugin testing](https://code.claude.com/docs/en/plugins), [plugin lifecycle](https://code.claude.com/docs/en/plugins-reference) and [settings](https://code.claude.com/docs/en/settings); confirm the installed CLI supports each operation.
 
+[Local lifecycle results and fixed-snapshot procedure](claude-local-lifecycle.md) cover install mechanics only.
+
 ## 1. Preflight and session-only load
 
 Use an explicitly approved disposable config and two scratch projects with different local rules, never an active worktree or live F8 config. Keep authentication/trust requirements and managed policy; do not copy credentials or private transcripts into evidence. Detect existing same-name or overlapping Ponytail/Superpowers integrations; stop rather than silently disabling them.
@@ -15,6 +17,7 @@ node --version
 claude --version
 npm test
 npm run check:governance
+claude plugin validate /absolute/path/to/reviewed/agent-skills
 ```
 
 Verify checkout identity and tests before allowing hooks. In a scratch project, with the approved isolated configuration already selected, run `claude --plugin-dir /absolute/path/to/reviewed/agent-skills`. This is session-scoped testing, not marketplace installation. Check the actual plugin root and namespaced `/agent-skills:agent-router`; confirm one controller bootstrap and no competing rule source. Explicitly load router through the host skill tool; if unavailable use the verified package file or manual route policy. Never invent a package path.

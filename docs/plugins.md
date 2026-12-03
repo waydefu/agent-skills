@@ -1,6 +1,6 @@
 # Unified plugin adapters (v0.2.0 development)
 
-One package, one bootstrap, one canonical catalog. Install only after reviewing/approving hooks. Disable overlapping native Ponytail/Superpowers plugins in the same host to avoid double injection. No network, telemetry, global config edits or automatic transcript imports in our hooks. Node 18+ for JS hooks; Hermes uses Python.
+One package, one bootstrap, one canonical catalog. Install only after reviewing and approving hooks. If another integration owns the same bootstrap, report the overlap and stop. Disable it only with explicit owner approval. Our hooks do not use the network, transmit telemetry, edit global config or import transcripts. Node 18+ for JS hooks; Hermes uses Python.
 
 | Host | Candidate integration | Qualification |
 | --- | --- | --- |
@@ -11,7 +11,9 @@ One package, one bootstrap, one canonical catalog. Install only after reviewing/
 | OpenCode | V1 config/message transform; V2 skill registration and context hooks | Host API tests pending; skip injection if identity unavailable |
 | Muse | manifest + SessionStart command | Install and hook approval pending |
 
-Use a local clone for first tests. Fetch both source trees with git submodule update --init --recursive. Retrieval only; no upstream install. Core local skills work without submodules. Run npm test (no npm install needed). Validate exactly one bootstrap, worker scoping, compaction, dynamic modes, no network/unexpected writes and missing-capability handling on each host. Not a published release.
+Use a reviewed, pinned checkout for first tests. Run `npm test`; core does not need npm install or upstream submodules. Retrieve upstream sources only for approved comparisons; do not install upstream plugins. This is not a published release.
+
+For each host, record the commit and host version. Check that the effective context contains one controller after startup, resume and compaction, and that workers receive a bounded brief without a second controller. Use sanitized host evidence, not model claims. A repeated hook event does not by itself prove duplicate context; mark unobservable states NOT_RUN. Verify modes, missing capabilities, no unexpected network or writes, removal and rollback before claiming host support.
 
 Original Ponytail Band/statusline/board, repo map, Superpowers visual companion, original eval/diagnostic scripts and other platform-specific helpers are retained in pinned trees, not native ports yet. Use only after separate review and authorization. Full source preservation is not full runtime feature parity. MIT attribution retained; independent project, not official upstream product.
 
