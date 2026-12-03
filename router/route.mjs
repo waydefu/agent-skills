@@ -12,8 +12,8 @@ export function route(input) {
   for(const [k,values] of Object.entries(required)) if(!values.includes(input[k])) throw new TypeError("Invalid or missing "+k);
   for(const k of flags) if(Object.hasOwn(input,k)&&typeof input[k]!=="boolean") throw new TypeError("Invalid "+k);
   if(Object.hasOwn(input,"mode")&&!["off","lite","full","ultra"].includes(input.mode)) throw new TypeError("Invalid mode");
-  const f=input,k=f.kind,scope=f.reviewScope;
-  const scoped=Object.hasOwn(f,"reviewScope");
+  const f=input,k=f.kind;
+  const scoped=Object.hasOwn(f,"reviewScope"),scope=scoped?f.reviewScope:undefined;
   if(scoped){
     if(!["review","audit","feedback"].includes(k)||!["fiction","technical","mixed"].includes(scope))throw new TypeError("invalid reviewScope for task kind");
     if(f.writes===true)throw new TypeError("scoped review is read-only; re-route separately for an authorized change");
