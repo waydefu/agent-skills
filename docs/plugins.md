@@ -4,7 +4,7 @@ One package, one bootstrap, one canonical catalog. Install only after reviewing 
 
 | Host | Candidate integration | Qualification |
 | --- | --- | --- |
-| Claude Code | local marketplace, manifest, SessionStart/SubagentStart hooks | Live install pending |
+| Claude Code | local marketplace, manifest, SessionStart/SubagentStart hooks | Live install pending; [qualification procedure](references/claude-install-qualification.md) |
 | Codex | manifest + own hook config | Host trust and validation pending |
 | Antigravity | native manifest + router metadata | agy plugin validate, discovery pending; no native hook claimed |
 | Hermes | Python skill registration and pre_llm_call, first top-level turn | Mock/live validation pending; rehydrate ledger after compaction |
