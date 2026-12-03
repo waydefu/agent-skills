@@ -1,0 +1,37 @@
+{
+  "repository": "example/project",
+  "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "controller": "lead",
+  "tasks": [
+    {
+      "id": "router-change",
+      "owner": "worker-a",
+      "role": "implementation",
+      "status": "active",
+      "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "worktree": "lane-a",
+      "writePaths": [
+        "router"
+      ]
+    },
+    {
+      "id": "docs-change",
+      "owner": "worker-b",
+      "role": "implementation",
+      "status": "active",
+      "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "worktree": "lane-b",
+      "writePaths": [
+        "docs"
+      ]
+    },
+    {
+      "id": "review",
+      "owner": "reviewer",
+      "role": "review",
+      "status": "pending",
+      "base": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "writePaths": []
+    }
+  ]
+}

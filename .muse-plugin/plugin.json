@@ -93,6 +93,14 @@
       {
         "id": "repository-governance-bootstrap",
         "path": "skills/repository-governance-bootstrap/SKILL.md"
+      },
+      {
+        "id": "markdown-governance",
+        "path": "skills/markdown-governance/SKILL.md"
+      },
+      {
+        "id": "repository-agent-collaboration",
+        "path": "skills/repository-agent-collaboration/SKILL.md"
       }
     ],
     "commands": [],

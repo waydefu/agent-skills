@@ -12,3 +12,5 @@ Agent Skills is an advisory engineering framework: explicit task facts -> pure r
 | Governance | [skill](../skills/repository-governance-bootstrap/SKILL.md), [core](../skills/repository-governance-bootstrap/scripts/governance-core.mjs), [checker](../scripts/check-governance.mjs), [labels](../governance/labels.json) | [governance tests](../tests/governance.test.mjs), actual settings read-back |
 
 Keep pure planners free of host side effects. External tools are optional. Pinned upstream trees are reference material; do not activate competing upstream bootstraps. Verify current symbols/callers before editing. No generated full graph is needed at this scale.
+
+Document and cross-model coordination: [Markdown policy](governance/MARKDOWN.md), [collaboration protocol](governance/COLLABORATION.md), [tests](../tests/document-collaboration.test.mjs). Shared registry, gate and architecture changes are serial integration tasks; disjoint paths alone do not prove semantic independence.

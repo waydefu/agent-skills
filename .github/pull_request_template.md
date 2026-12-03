@@ -17,3 +17,5 @@ Affected modules, invariants, risk, source attribution, non-goals.
 - [ ] Index/registry/docs updated if responsibilities changed
 - [ ] Any change to required gates, permissions or release process explicitly identified
 - [ ] Unverified items and remaining risks stated (not silently waived)
+
+If multiple agents/models contributed: controller/task IDs, base/head, scope, handoff and independent review evidence (sanitized). Do not publish private prompts or fabricate authorship. Document authority/index changes when relevant.

@@ -13,3 +13,5 @@ CI final-gate on all PRs + main push; real npm test, governance check, YAML pars
 5. Verify a subsequent docs-only PR runs required checks; test failure controls in disposable repository, do not attempt destructive main changes. Capture live settings, actual check source, exact head and outstanding items. If a required check cannot run, fix configuration rather than bypass. Keep previous settings snapshot for authorized rollback; never remove protections automatically.
 
 Status: PR files and local core tests are separate from live activation; no settings or labels changed by PR creation. No stable release, paid service or actual host installation assumed. See [portable SOP](../../skills/repository-governance-bootstrap/references/SOP.md).
+
+Cross-model baseline: [Markdown policy](MARKDOWN.md), [collaboration protocol](COLLABORATION.md), authority registry and advisory conflict checks. No duplicate per-host rule files or live coordination service installed.

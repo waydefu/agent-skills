@@ -1,5 +1,6 @@
 import {readFileSync,existsSync,readdirSync,lstatSync} from 'node:fs';
 import path from 'node:path';
+import {documentInventory} from '../skills/markdown-governance/scripts/document-core.mjs';
 import {fileURLToPath} from 'node:url';
 import {labelPlan} from '../skills/repository-governance-bootstrap/scripts/governance-core.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -14,6 +15,11 @@ for(const id of expected){const p='skills/'+id+'/SKILL.md';if(id!=='agent-router
 const muse=JSON.parse(read('.muse-plugin/plugin.json')).capabilities.skills;
 if(JSON.stringify(muse.map(x=>x.id).sort())!==JSON.stringify(expected)||muse.some(x=>x.path!=='skills/'+x.id+'/SKILL.md'))throw Error('Muse catalog drift');
 labelPlan(JSON.parse(read('governance/labels.json')),[]);
+const policy=JSON.parse(read('governance/documents.json'));
+documentInventory(policy,[]);
+const docPaths=[...new Set([...policy.authorities.map(a=>a.path),'CLAUDE.md','GEMINI.md','.github/copilot-instructions.md'])];
+const records=[];for(const p of docPaths){const full=path.join(root,p);if(existsSync(full)){if(!lstatSync(full).isFile())throw Error('Non-regular document: '+p);records.push({path:p,content:read(p)});}}
+const report=documentInventory(policy,records);if(report.issues.length)throw Error('Document policy: '+JSON.stringify(report.issues));
 for(const p of ['README.md','docs/INDEX.md','docs/ARCHITECTURE.md']){for(const m of read(p).matchAll(/\]\(([^)]+)\)/g)){const target=m[1].split('#')[0];if(!target||/^[a-z][a-z0-9+.-]*:/i.test(target))continue;const resolved=path.resolve(root,path.dirname(p),target);if(!resolved.startsWith(root)||!existsSync(resolved))throw Error('Broken local link: '+p+' -> '+target);}}
 for(const name of readdirSync(path.join(root,'.github/workflows'))){if(!/\.ya?ml$/.test(name))continue;const p='.github/workflows/'+name;for(const m of read(p).matchAll(/^\s*(?:-\s*)?uses:\s*([^\s#]+)/gm)){if(!/@[a-f0-9]{40}$/.test(m[1]))throw Error('Unpinned external action in '+p);}}
 console.log('Governance file/catalog/index/label/action-pin checks passed; live settings not evaluated.');

@@ -78,5 +78,13 @@
   "repository-governance-bootstrap": {
     "source": "Local governance synthesis",
     "path": "skills/repository-governance-bootstrap/SKILL.md"
+  },
+  "markdown-governance": {
+    "source": "Local governance synthesis",
+    "path": "skills/markdown-governance/SKILL.md"
+  },
+  "repository-agent-collaboration": {
+    "source": "Local governance synthesis",
+    "path": "skills/repository-agent-collaboration/SKILL.md"
   }
 }

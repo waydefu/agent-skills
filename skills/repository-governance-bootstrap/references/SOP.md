@@ -23,3 +23,6 @@ A single type, priority, status, risk per work item when useful; multiple areas 
 
 ## Reusable tools
 scripts/governance-core.mjs exports labelPlan and governanceInventory (pure, no side effects). Supply actual file paths and observed facts. Unknown settings stay unknown. For this repo see scripts/labels.mjs (read-only default; explicit approved --apply), governance/labels.json and docs/governance/SETUP.md. Adapt templates to target repo; do not blindly copy this project's Node commands.
+
+
+Standard and above: define Markdown authority/index and lightweight handoff; use markdown-governance. For parallel/cross-model work use repository-agent-collaboration for ownership, worktrees, integration and handoff. Single-agent projects need no artificial team or lock service.
