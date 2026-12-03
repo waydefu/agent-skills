@@ -1,12 +1,12 @@
 // Renwei MIT (mol), filesystem helpers removed; original column offsets retained.
-// 由 shared/zh-text.mjs 同步生成，不要直接修改；改源文件后运行 npm run sync。
+// Local portable adaptation; quote state is document-scoped.
 
 
 const HAN_G = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/gu;
 const LETTER = /[\p{L}\p{N}]/u;
 const LETTER_G = /[\p{L}\p{N}]/gu;
-const CN_NUM = '0-9零〇一二两三四五六七八九十百千万';
-const CHAPTER_TITLE = new RegExp(`^第\\s*[${CN_NUM}]+\\s*[章回节卷集](?:\\s|$|[：:，,、·\\-—])`, 'u');
+const CN_NUM = '0-9零〇一二两兩三四五六七八九十百千万萬';
+const CHAPTER_TITLE = new RegExp(`^第\\s*[${CN_NUM}]+\\s*[章回节節卷集](?:\\s|$|[：:，,、·\\-—])`, 'u');
 
 const TERMINAL = new Set(['。', '！', '？', '!', '?']);
 const ELLIPSIS = new Set(['…', '⋯']);
@@ -51,6 +51,7 @@ export function paragraphs(text) {
   const out = [];
   let fence = false;
   let comment = false;
+  const quoteState = { depth: 0, straight: false };
   for (let i = skipUntil + 1; i < lines.length; i++) {
     const t = lines[i].trim();
     if (/^(```|~~~)/.test(t)) {
@@ -71,7 +72,7 @@ export function paragraphs(text) {
     if (/^([-*_=]\s*){3,}$/.test(t)) continue;
     if (isChapterTitle(t)) continue;
     const body=t.replace(/^>\s?/, '');
-    out.push({ line: i + 1, columnOffset: lines[i].indexOf(t)+t.length-body.length, text: body });
+    out.push({ line: i + 1, columnOffset: lines[i].indexOf(t)+t.length-body.length, text: body, mask: dialogueMask(body, quoteState) });
   }
   return out;
 }
@@ -118,10 +119,9 @@ export function sentences(text) {
 }
 
 /** 返回与 text 等长的数组，1 表示该位置在引号（对话）里。 */
-export function dialogueMask(text) {
+export function dialogueMask(text, state = { depth: 0, straight: false }) {
   const mask = new Uint8Array(text.length);
-  let depth = 0;
-  let straight = false;
+  let { depth, straight } = state;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (OPEN_QUOTES.has(c)) {
@@ -137,6 +137,8 @@ export function dialogueMask(text) {
       mask[i] = depth > 0 || straight ? 1 : 0;
     }
   }
+  state.depth = depth;
+  state.straight = straight;
   return mask;
 }
 
@@ -153,8 +155,9 @@ export function maskText(text, mask, keep) {
 export function dialogueRatio(paras) {
   let inside = 0;
   let total = 0;
+  const state = { depth: 0, straight: false };
   for (const p of paras) {
-    const mask = dialogueMask(p.text);
+    const mask = p.mask ?? dialogueMask(p.text, state);
     for (let i = 0; i < p.text.length; i++) {
       if (isLetter(p.text[i])) {
         total++;

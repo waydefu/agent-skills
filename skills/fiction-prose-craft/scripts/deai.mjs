@@ -140,7 +140,7 @@ export function analyzeText(text, rules, book, { file = null, allow = [] } = {})
 
   const hitsByRule = new Map();
   paras.forEach((p, idx) => {
-    const mask = dialogueMask(p.text);
+    const mask = p.mask;
     const raw = [];
     for (const rule of rules) {
       if (rule.position === 'end' && idx < endFrom) continue;
@@ -192,7 +192,7 @@ export function analyzeText(text, rules, book, { file = null, allow = [] } = {})
   for (const p of paras) {
     const ss = sentences(p.text);
     for (const s of ss) sentLens.push(countLetters(s));
-    const mask = dialogueMask(p.text);
+    const mask = p.mask;
     let letters = 0;
     let inside = 0;
     for (let i = 0; i < p.text.length; i++) {

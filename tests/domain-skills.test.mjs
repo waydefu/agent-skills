@@ -1,7 +1,10 @@
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {toolPlan} from '../router/tool-plan.mjs';
 import {route} from '../router/route.mjs';
 import {buildRules,matchRule,analyzeText} from '../skills/fiction-prose-craft/scripts/deai.mjs';
-import {fingerprint} from '../skills/fiction-prose-craft/scripts/fingerprint.mjs';
+import {fingerprint,drift,compareTexts,renderDrift,renderCompare,renderFingerprint} from '../skills/fiction-prose-craft/scripts/fingerprint.mjs';
 import {detectionView} from '../skills/fiction-prose-craft/scripts/detection-view.mjs';
 const book=JSON.parse(readFileSync(new URL('../skills/fiction-prose-craft/data/rules.json',import.meta.url),'utf8'));
 const rules=buildRules(book);let n=0;const check=(v,m)=>{if(!v)throw Error(m);n++;};
@@ -22,4 +25,48 @@ check(route({...task,kind:'feature',webDesign:true}).skills.includes('web-design
 check(route({...task,kind:'review',fictionProse:true}).skills.includes('fiction-prose-craft'),'fiction review composition');
 const prose=route({...task,kind:'fiction',writes:true,size:'multi'});check(prose.skills.includes('safe-git-ci-discipline')&&prose.skills.includes('verification-integrity')&&!prose.skills.includes('ponytail')&&!prose.skills.includes('ponytail-review'),'fiction write discipline without code polish');
 blocked=false;try{route({...task,kind:'repository-scout',writes:true})}catch(e){blocked=e instanceof TypeError;}check(blocked,'scout write rejected');
+
+const reject=(fn,cls,label)=>{let err;try{fn()}catch(e){err=e;}check(err instanceof cls,label);};
+const scout={...task,kind:'repository-scout'};
+for(const op of ['rename','local-edit']){
+  reject(()=>route({...scout,tooling:{operation:op}}),TypeError,'scout route '+op);
+  reject(()=>toolPlan(scout,{operation:op}),TypeError,'scout toolPlan '+op);
+}
+for(const op of ['literal','references','symbol','structure','none','logs'])check(route({...scout,tooling:{operation:op}}).tooling.advisoryOnly,'scout read '+op);
+check(route({...task,kind:'edit',tooling:{operation:'local-edit'}}).tooling.navigation==='native-file-tools','authorized edit unaffected');
+const single='「門沒鎖。然而，雨停了。」', multi='「門沒鎖。\n然而，雨停了。」';
+for(const s of [single,multi,'「門沒鎖。\r\n  > 然而，雨停了。」','“門沒鎖。\n『然而，雨停了。』”','"門沒鎖。\n然而，雨停了。"']){
+  const out=report(s), hit=out.rules.find(r=>r.id==='dialogue.essay-connector')?.hits[0];
+  check(Boolean(hit)&&!out.rules.some(r=>r.id==='connector.common'),'multiline dialogue rules');
+  check(out.dialogueRatio===1&&fingerprint([s]).dialogueRatio===1,'multiline dialogue ratio');
+  check(s.split('\n')[hit.line-1].slice(hit.column-1,hit.column-1+hit.match.length)==='然而','multiline original coordinates');
+}
+check(report('「門沒鎖。\n然而，雨停了。」\n然而，天亮了。').rules.some(r=>r.id==='connector.common'),'closing quote restores narrative');
+check(fingerprint(['「門沒鎖。','然而，雨停了。']).dialogueRatio===0.38,'new document resets quotes');
+check(fingerprint(['"門沒鎖。','然而，雨停了。']).dialogueRatio===0.38,'straight quote resets at document boundary');
+for(const texts of [[],[''],[' \r\n'],['# 標題\n第二節'],['第一萬章'],['---\nname: 範例\n---\n# 標題']]){
+  const empty=fingerprint(texts);
+  check(empty.status==='insufficient-evidence','empty/title fingerprint');
+  check(drift(empty,fp).status==='insufficient-evidence'&&drift(fp,empty).offCount===null,'empty drift');
+  check(drift(empty,empty).verdict==='证据不足','two empty samples');
+  check(compareTexts(texts,[single]).status==='insufficient-evidence','empty compare');
+  check(renderFingerprint(empty).includes('证据不足')&&renderDrift(drift(empty,fp),'test').includes('证据不足')&&renderCompare(compareTexts(texts,[single])).includes('证据不足'),'empty render');
+}
+reject(()=>fingerprint(['字'.repeat(100001),'字'.repeat(100000)]),RangeError,'aggregate overflow');
+reject(()=>fingerprint(Array(33).fill('字')),RangeError,'document count');
+reject(()=>fingerprint([null]),TypeError,'invalid document');
+reject(()=>compareTexts(['字'.repeat(100001)],['字'.repeat(100000)]),RangeError,'comparison aggregate overflow');
+reject(()=>compareTexts(Array(16).fill('字'),Array(17).fill('字')),RangeError,'comparison document count');
+check(fingerprint(Array(32).fill('字')).han===32,'legal doc boundary');
+check(fingerprint(['字。'.repeat(100000)]).han===100000,'legal aggregate boundary');
+check(drift(fp,fp).status==='ok'&&drift(fp,fp).offCount===0,'nonempty drift unchanged');
+
+// Exercise the actual CLI contract (native Node only).
+const cli=fileURLToPath(new URL('../router/cli.mjs',import.meta.url));
+for(const op of ['local-edit','rename','literal','references']){
+  const result=spawnSync(process.execPath,[cli,JSON.stringify({...scout,tooling:{operation:op}})],{encoding:'utf8',timeout:10000});
+  if(['local-edit','rename'].includes(op))check(result.status===2&&/read-only/.test(result.stderr)&&!result.stdout,'CLI rejects '+op);
+  else check(result.status===0&&JSON.parse(result.stdout).tooling.advisoryOnly,'CLI accepts '+op);
+}
 console.log('PASS: '+n+' domain rule, Traditional, fingerprint and routing assertions');
+

@@ -27,3 +27,5 @@ Repository governance: kind `governance` selects repository-governance-bootstrap
 Markdown: kind `markdown` selects markdown-governance. Collaboration: kind `collaboration` or `crossModelCollaboration:true` selects repository-agent-collaboration. Standalone kinds default read-only; writes=true activates write governance. These skills complement execution/model/review planning.
 
 Domain routes: kind `web-design`, `fiction`, `repository-scout` default read-only; web/fiction writes require explicit writes=true. `webDesign:true` / `fictionProse:true` can supplement an existing engineering kind. Scout rejects writes=true; separate authorized task needed for execution or adoption. Standalone fiction forces code-simplification mode off and does not load Ponytail technical review. Domain checks are advisory; no runtime/browser/network authorization. See [domain research](../research/domain-skills.md).
+
+Scout also rejects write tooling operations `rename` and `local-edit` at the tool planner boundary, including CLI composition; read operations remain advisory.

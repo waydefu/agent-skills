@@ -2,7 +2,6 @@
 import {
   paragraphs,
   sentences,
-  dialogueMask,
   countHan,
   countLetters,
   isLetter,
@@ -100,6 +99,23 @@ function topGrams(grams, han, limit) {
     .map(([gram, c]) => ({ gram, count: c, per10k: han ? round((c * 10000) / han, 1) : 0 }));
 }
 
+// Validate before parsing, joining or allocating n-gram maps. Limits are conservative,
+// not measured device performance guarantees.
+const MAX_UNITS = 200000;
+const MAX_DOCUMENTS = 32;
+function validateCorpora(...groups) {
+  let units = 0, docs = 0;
+  for (const texts of groups) {
+    if (!Array.isArray(texts)) throw new TypeError('Expected an array of prose strings');
+    docs += texts.length;
+    if (docs > MAX_DOCUMENTS) throw new RangeError('At most 32 documents per operation');
+    for (const text of texts) {
+      if (typeof text !== 'string') throw new TypeError('Expected prose string');
+      units += text.length;
+      if (units > MAX_UNITS) throw new RangeError('At most 200000 total UTF-16 units per operation');
+    }
+  }
+}
 function corpus(texts) {
   const paras = texts.flatMap((t) => paragraphs(t));
   return { paras, joined: paras.map((p) => p.text).join('\n') };
@@ -107,6 +123,7 @@ function corpus(texts) {
 
 /** 计算一份或多份文字合起来的文风指纹。 */
 export function fingerprint(texts, sources = []) {
+  validateCorpora(texts);
   const { paras, joined } = corpus(texts);
   const han = countHan(joined);
   const per1000 = (n) => (han ? round((n * 1000) / han, 1) : 0);
@@ -121,7 +138,7 @@ export function fingerprint(texts, sources = []) {
   let dialogueLetters = 0;
   for (const p of paras) {
     const ss = sentences(p.text);
-    const mask = dialogueMask(p.text);
+    const mask = p.mask;
     let pl = 0;
     let pin = 0;
     for (let i = 0; i < p.text.length; i++) {
@@ -152,6 +169,7 @@ export function fingerprint(texts, sources = []) {
   const avg = mean(lens);
   return {
     version: 1,
+    status: han > 0 && n > 0 ? 'ok' : 'insufficient-evidence',
     sources,
     han,
     sentences: n,
@@ -219,7 +237,12 @@ export const METRICS = [
   { key: 'density.le', label: '“了”/百字', get: (f) => f.density.le, mode: 'rel', tol: 0.25 },
 ];
 
+function hasEvidence(f) {
+  return f != null && f.status !== 'insufficient-evidence' && Number.isFinite(f.han) && f.han > 0 && Number.isFinite(f.sentences) && f.sentences > 0;
+}
+
 export function diffMetrics(base, current) {
+  if (!hasEvidence(base) || !hasEvidence(current)) return [];
   return METRICS.map((m) => {
     const a = m.get(base);
     const b = m.get(current);
@@ -238,16 +261,19 @@ export function diffMetrics(base, current) {
 
 /** 和基线比：≥3 项偏离算文风漂移。 */
 export function drift(base, current) {
+  if (!hasEvidence(base) || !hasEvidence(current)) return { status: 'insufficient-evidence', metrics: [], offCount: null, verdict: '证据不足', baseHan: base?.han ?? 0, currentHan: current?.han ?? 0 };
   const metrics = diffMetrics(base, current);
   const offCount = metrics.filter((m) => m.off).length;
   const verdict = offCount >= 3 ? '文风漂移' : offCount > 0 ? '轻微偏离' : '和基线一致';
-  return { metrics, offCount, verdict, baseHan: base.han, currentHan: current.han };
+  return { status: 'ok', metrics, offCount, verdict, baseHan: base.han, currentHan: current.han };
 }
 
 /** 对比学习：原稿 A 和改稿 B 的指标差异，以及改稿里删掉、新加的高频片段。 */
 export function compareTexts(textsA, textsB, names = ['原稿', '改稿']) {
+  validateCorpora(textsA, textsB);
   const fa = fingerprint(textsA);
   const fb = fingerprint(textsB);
+  if (!hasEvidence(fa) || !hasEvidence(fb)) return { status: 'insufficient-evidence', names, a: fa, b: fb, metrics: [], removed: [], added: [] };
   const ca = ngramCounts(corpus(textsA).joined);
   const cb = ngramCounts(corpus(textsB).joined);
   const shifted = (from, to, fromHan, toHan) => {
@@ -262,6 +288,7 @@ export function compareTexts(textsA, textsB, names = ['原稿', '改稿']) {
     return (frequent.length >= 3 ? frequent : out).slice(0, 12);
   };
   return {
+    status: 'ok',
     names,
     a: fa,
     b: fb,
@@ -298,6 +325,7 @@ function metricTable(metrics, headA, headB, withStatus) {
 }
 
 export function renderFingerprint(fp) {
+  if (!hasEvidence(fp)) return '证据不足：需要含汉字正文的样本。';
   const p = fp.punctuation;
   const d = fp.density;
   const out = [
@@ -318,6 +346,7 @@ export function renderFingerprint(fp) {
 }
 
 export function renderCompare(result) {
+  if (result.status === 'insufficient-evidence') return '证据不足：原稿和改稿均须含汉字正文。';
   const [na, nb] = result.names;
   const out = [
     `━━ 对比学习 ━━`,
@@ -333,6 +362,7 @@ export function renderCompare(result) {
 }
 
 export function renderDrift(result, label) {
+  if (result.status === 'insufficient-evidence') return '证据不足：基线和本文均须含汉字正文。';
   const out = [
     `━━ 文风漂移检查：${label} ━━`,
     `结论：${result.verdict}（${result.offCount} 项偏离，3 项及以上算漂移）`,
