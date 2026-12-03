@@ -13,3 +13,5 @@ Start with [AGENTS](../AGENTS.md) for authority and [architecture](ARCHITECTURE.
 | Research | [Upstream registry](../research/upstream.md), [governance study](../research/repository-governance.md), [peer study](../research/peer-integrations.md), [tool evidence](../research/serena-rtk-evidence.md) |
 
 Update links when responsibilities move. Historical design proposals and research are not current enforcement state.
+
+Temporary negative-control link: [missing](nonexistent-p0-negative-control.md)
