@@ -9,7 +9,7 @@ Agent Skills is an advisory engineering framework: explicit task facts -> pure r
 | Tool selection | [tool plan](../router/tool-plan.mjs), [evidence view](../tools/evidence-view.mjs) | [tool tests](../tests/tool-plan.test.mjs), [peer tests](../tests/peer-integration.test.mjs) |
 | Plugin bootstrap | [hook core](../hooks/core.mjs), [session hook](../hooks/session-start.mjs), host manifests | [adapter tests](../tests/adapters.test.mjs); live validation separate |
 | Dependency planning | [task graph](../router/task-graph.mjs) | [peer tests](../tests/peer-integration.test.mjs) |
-| Governance | [skill](../skills/repository-governance-bootstrap/SKILL.md), [core](../skills/repository-governance-bootstrap/scripts/governance-core.mjs), [checker](../scripts/check-governance.mjs), [labels](../governance/labels.json) | [governance tests](../tests/governance.test.mjs), actual settings read-back |
+| Governance | [live setup](governance/SETUP.md), [skill](../skills/repository-governance-bootstrap/SKILL.md), [core](../skills/repository-governance-bootstrap/scripts/governance-core.mjs), [checker](../scripts/check-governance.mjs), [labels](../governance/labels.json), [label sync](../scripts/labels.mjs) | [governance tests](../tests/governance.test.mjs), active Ruleset `28637243` and live read-back evidence |
 
 Keep pure planners free of host side effects. External tools are optional. Pinned upstream trees are reference material; do not activate competing upstream bootstraps. Verify current symbols/callers before editing. No generated full graph is needed at this scale.
 
