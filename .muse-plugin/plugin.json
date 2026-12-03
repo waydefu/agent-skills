@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "name": "agent-skills",
+  "displayName": "Agent Skills",
+  "version": "0.2.0",
+  "description": "Unified risk-based engineering skills, planning, verification and complexity control.",
+  "compat": {
+    "source": "native",
+    "manifestDir": ".muse-plugin"
+  },
+  "capabilities": {
+    "skills": [
+      {
+        "id": "evidence-first-debugging",
+        "path": "skills/evidence-first-debugging/SKILL.md"
+      },
+      {
+        "id": "evidence-first-gate-test-design",
+        "path": "skills/evidence-first-gate-test-design/SKILL.md"
+      },
+      {
+        "id": "verification-integrity",
+        "path": "skills/verification-integrity/SKILL.md"
+      },
+      {
+        "id": "safe-git-ci-discipline",
+        "path": "skills/safe-git-ci-discipline/SKILL.md"
+      },
+      {
+        "id": "no-guess-search",
+        "path": "skills/no-guess-search/SKILL.md"
+      },
+      {
+        "id": "design-and-plan",
+        "path": "skills/design-and-plan/SKILL.md"
+      },
+      {
+        "id": "execute-plan",
+        "path": "skills/execute-plan/SKILL.md"
+      },
+      {
+        "id": "review-work",
+        "path": "skills/review-work/SKILL.md"
+      },
+      {
+        "id": "evaluate-skill",
+        "path": "skills/evaluate-skill/SKILL.md"
+      },
+      {
+        "id": "diagnose-session",
+        "path": "skills/diagnose-session/SKILL.md"
+      },
+      {
+        "id": "ponytail",
+        "path": "skills/ponytail/SKILL.md"
+      },
+      {
+        "id": "ponytail-review",
+        "path": "skills/ponytail-review/SKILL.md"
+      },
+      {
+        "id": "ponytail-audit",
+        "path": "skills/ponytail-audit/SKILL.md"
+      },
+      {
+        "id": "ponytail-debt",
+        "path": "skills/ponytail-debt/SKILL.md"
+      },
+      {
+        "id": "ponytail-gain",
+        "path": "skills/ponytail-gain/SKILL.md"
+      },
+      {
+        "id": "ponytail-help",
+        "path": "skills/ponytail-help/SKILL.md"
+      },
+      {
+        "id": "ponytail-band",
+        "path": "skills/ponytail-band/SKILL.md"
+      },
+      {
+        "id": "agent-router",
+        "path": "skills/agent-router/SKILL.md"
+      }
+    ],
+    "commands": [],
+    "hooks": [
+      {
+        "id": "session-start",
+        "event": "SessionStart",
+        "command": [
+          "node",
+          "hooks/session-start.mjs",
+          "muse",
+          "SessionStart"
+        ],
+        "timeoutMs": 5000
+      }
+    ],
+    "mcpServers": [],
+    "reminders": []
+  }
+}

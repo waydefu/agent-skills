@@ -1,0 +1,30 @@
+{
+  "name": "agent-skills",
+  "version": "0.2.0",
+  "description": "Unified risk-based engineering skills, planning, verification and complexity control.",
+  "author": {
+    "name": "waydefu"
+  },
+  "homepage": "https://github.com/waydefu/agent-skills",
+  "repository": "https://github.com/waydefu/agent-skills",
+  "license": "MIT",
+  "skills": "./skills/",
+  "hooks": "./hooks/codex-hooks.json",
+  "interface": {
+    "displayName": "Agent Skills",
+    "shortDescription": "Unified engineering skill router",
+    "longDescription": "Unified risk-based engineering skills, planning, verification and complexity control.",
+    "developerName": "waydefu",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/waydefu/agent-skills",
+    "defaultPrompt": [
+      "Plan and implement this feature.",
+      "Review this change."
+    ]
+  }
+}

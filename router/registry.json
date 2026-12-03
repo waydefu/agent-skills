@@ -40,33 +40,31 @@
     "path": "skills/diagnose-session/SKILL.md"
   },
   "ponytail": {
-    "source": "Ponytail",
-    "path": "upstream/ponytail/skills/ponytail/SKILL.md"
+    "source": "Ponytail adaptation",
+    "path": "skills/ponytail/SKILL.md"
   },
   "ponytail-review": {
-    "source": "Ponytail",
-    "path": "upstream/ponytail/skills/ponytail-review/SKILL.md"
+    "source": "Ponytail adaptation",
+    "path": "skills/ponytail-review/SKILL.md"
   },
   "ponytail-audit": {
-    "source": "Ponytail",
-    "path": "upstream/ponytail/skills/ponytail-audit/SKILL.md"
+    "source": "Ponytail adaptation",
+    "path": "skills/ponytail-audit/SKILL.md"
   },
   "ponytail-debt": {
-    "source": "Ponytail",
-    "path": "upstream/ponytail/skills/ponytail-debt/SKILL.md"
+    "source": "Ponytail adaptation",
+    "path": "skills/ponytail-debt/SKILL.md"
   },
   "ponytail-gain": {
-    "source": "Ponytail",
-    "path": "upstream/ponytail/skills/ponytail-gain/SKILL.md"
+    "source": "Ponytail adaptation",
+    "path": "skills/ponytail-gain/SKILL.md"
   },
   "ponytail-help": {
-    "source": "Ponytail",
-    "path": "upstream/ponytail/skills/ponytail-help/SKILL.md"
+    "source": "Ponytail adaptation",
+    "path": "skills/ponytail-help/SKILL.md"
   },
   "ponytail-band": {
-    "source": "Ponytail",
-    "path": "upstream/ponytail/README.md",
-    "command": "/ponytail band",
-    "requires": "verified compatible host; no import"
+    "source": "Ponytail adaptation",
+    "path": "skills/ponytail-band/SKILL.md"
   }
 }

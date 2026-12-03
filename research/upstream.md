@@ -11,7 +11,7 @@
 - Repository: https://github.com/obra/superpowers
 - License: MIT (upstream repository).
 - Research pin: 22f0b463e7a5e579904dd6211a520321035526f7
-- Status: five local workflow adaptations derived from pinned source, with MIT notice and source links; native plugin/bootstrap not imported. Reference router implemented; runtime and behavioral evaluation pending.
+- Status: complete pinned Superpowers source via submodule; five local workflow adaptations and unified bootstrap. Native upstream plugin preserved as source, not activated. Local host adapter candidates added; qualification pending.
 - [Source study](superpowers-source-study.md) and [routing proposal](../docs/superpowers-routing-proposal.md).
 
 Upstream claims are not local benchmarks. Review pinned source, provenance, licenses and executable behavior before activation. Update pins only through reviewed PRs; never track a floating branch for runtime installation.
@@ -22,3 +22,7 @@ Upstream claims are not local benchmarks. Review pinned source, provenance, lice
 - Scope: five portable skill files listed in skills/README.md, copied verbatim from skills/portable/; MIT copyright preserved in skills/LICENSE-GPU.
 - Excluded: historical Gate A skills, hardware-specific deployment scripts, private/local memory and configuration, runtime evidence and credentials.
 - Context efficiency guidance derived from evidence/session/agent-config/GPT-OPTIMIZATION-20261129.md and PROMPT-OPTIMIZATION-20261129.md; not an import of local configurations or a benchmark claim for this repository.
+
+## Unified package
+
+Both full upstream trees pinned; canonical local skills are the sole normal runtime catalog. Local manifests/hooks are independent implementations. Auxiliary tools and live host feature parity pending. See docs/plugins.md and router/upstream-map.json.

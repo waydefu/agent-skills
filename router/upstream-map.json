@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "sources": {
+    "ponytail": {
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "version": "5.3.3",
+      "root": "upstream/ponytail",
+      "skills": {
+        "ponytail": [
+          "ponytail"
+        ],
+        "ponytail-review": [
+          "ponytail-review"
+        ],
+        "ponytail-audit": [
+          "ponytail-audit"
+        ],
+        "ponytail-debt": [
+          "ponytail-debt"
+        ],
+        "ponytail-gain": [
+          "ponytail-gain"
+        ],
+        "ponytail-help": [
+          "ponytail-help"
+        ],
+        "ponytail-band": [
+          "ponytail-band"
+        ]
+      }
+    },
+    "superpowers": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "version": "7.0.2",
+      "root": "upstream/superpowers",
+      "skills": {
+        "using-superpowers": [
+          "agent-router"
+        ],
+        "brainstorming": [
+          "design-and-plan"
+        ],
+        "writing-plans": [
+          "design-and-plan"
+        ],
+        "executing-plans": [
+          "execute-plan"
+        ],
+        "subagent-driven-development": [
+          "execute-plan",
+          "review-work"
+        ],
+        "dispatching-parallel-agents": [
+          "execute-plan"
+        ],
+        "test-driven-development": [
+          "execute-plan",
+          "evidence-first-debugging"
+        ],
+        "systematic-debugging": [
+          "evidence-first-debugging"
+        ],
+        "verification-before-completion": [
+          "verification-integrity"
+        ],
+        "requesting-code-review": [
+          "review-work",
+          "ponytail-review"
+        ],
+        "receiving-code-review": [
+          "review-work"
+        ],
+        "using-git-worktrees": [
+          "safe-git-ci-discipline"
+        ],
+        "finishing-a-development-branch": [
+          "safe-git-ci-discipline",
+          "verification-integrity"
+        ],
+        "writing-skills": [
+          "evaluate-skill"
+        ],
+        "diagnosing-superpowers": [
+          "diagnose-session"
+        ]
+      }
+    },
+    "gpu": {
+      "commit": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
+      "skills": [
+        "evidence-first-debugging",
+        "evidence-first-gate-test-design",
+        "verification-integrity",
+        "safe-git-ci-discipline",
+        "no-guess-search"
+      ]
+    }
+  },
+  "policy": "Canonical local skills are active; exact upstream skills and helpers are opt-in references. No native upstream bootstrap."
+}
