@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "entryByteLimit": 4096,
+  "authorities": [
+    {
+      "topic": "project authority",
+      "path": "AGENTS.md"
+    },
+    {
+      "topic": "documentation navigation",
+      "path": "docs/INDEX.md"
+    },
+    {
+      "topic": "architecture",
+      "path": "docs/ARCHITECTURE.md"
+    },
+    {
+      "topic": "repository settings",
+      "path": "docs/governance/SETUP.md"
+    },
+    {
+      "topic": "document lifecycle",
+      "path": "docs/governance/MARKDOWN.md"
+    },
+    {
+      "topic": "cross-model coordination",
+      "path": "docs/governance/COLLABORATION.md"
+    },
+    {
+      "topic": "skill routing",
+      "path": "docs/dynamic-routing.md"
+    },
+    {
+      "topic": "model selection",
+      "path": "docs/model-orchestration.md"
+    },
+    {
+      "topic": "security reporting",
+      "path": "SECURITY.md"
+    },
+    {
+      "topic": "task handoff schema",
+      "path": "docs/ledger-template.md"
+    },
+    {
+      "topic": "source attribution",
+      "path": "research/upstream.md"
+    }
+  ]
+}

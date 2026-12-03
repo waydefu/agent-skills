@@ -1,6 +1,6 @@
 # Portable skills
 
-Load the matching SKILL.md only after deciding the task needs it. All five source files are preserved verbatim from [GPU at 9376bc3](https://github.com/waydefu/GPU/tree/9376bc3da56e583efc2a06cb7dda2045c8a1b111/skills/portable). [MIT notice](LICENSE-GPU).
+Load the matching SKILL.md only after deciding the task needs it. All five source instruction bodies are preserved from [GPU at 9376bc3](https://github.com/waydefu/GPU/tree/9376bc3da56e583efc2a06cb7dda2045c8a1b111/skills/portable). [MIT notice](LICENSE-GPU).
 
 | Skill | Trigger |
 | --- | --- |
@@ -26,7 +26,7 @@ These are local adaptations, not verbatim upstream skills. [MIT notice](LICENSE-
 
 ## Provenance
 
-| File | Original Git blob |
+| File | Original Git blob (before compatibility normalization) |
 | --- | --- |
 | evidence-first-gate-test-design/SKILL.md | `4d7046061180da9272e63269614962e2e94d81a1` |
 | verification-integrity/SKILL.md | `db162a6f364642cf1bda4f0cac92c4c5a38a88fb` |
@@ -43,3 +43,12 @@ Six Ponytail command skills plus metrics guidance are local canonical entries. a
 - [variant-analysis](variant-analysis/SKILL.md): confirmed root cause, sibling defects.
 - [safe-migration](safe-migration/SKILL.md): staged compatibility and rollback.
 - Existing planning, execution and review skills now link to on-demand architecture, property-testing and deep-review references. No additional bootstrap.
+
+## Repository governance
+
+- [repository-governance-bootstrap](repository-governance-bootstrap/SKILL.md): initialize/audit/upgrade/reconcile/optimize solo public repository governance. Portable SOP and non-destructive planners; administrative changes require separate approval.
+
+- [markdown-governance](markdown-governance/SKILL.md): document authority, lifecycle, scoped rules and indexes.
+- [repository-agent-collaboration](repository-agent-collaboration/SKILL.md): cross-model ownership, isolated writers, handoff and integration.
+
+GPU frontmatter is normalized for the Agent Skills specification: version/author/platforms and related_skills become string metadata. Original pinned source paths, blob hashes and adaptation notes are in the registry. Instruction bodies are unchanged. CI parses actual YAML and validates allowed keys, name, description and metadata types.

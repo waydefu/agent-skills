@@ -1,10 +1,11 @@
 ---
 name: safe-git-ci-discipline
 description: Change Git and CI safely without weakening gates.
-version: 0.1.0
-author: waydefu, Hermes Agent
 license: MIT
-platforms: [linux, macos, windows]
+metadata:
+  version: "0.1.0"
+  author: "waydefu, Hermes Agent"
+  platforms: "linux, macos, windows"
 ---
 
 # Safe Git and CI Discipline

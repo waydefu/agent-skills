@@ -69,6 +69,7 @@ export function modelPlan(task,route,config){
   if(tasks.length-1>maxWorkers||((tasks.length>1)&&maxConcurrent===0)){blockers.add("worker-budget-exceeded");return result();}
   const topology=mode==="single"||mode==="homogeneous"||!h.perAgentModel?"same":"flexible";
   if(mode==="heterogeneous"&&!h.perAgentModel){if(!config.fallbackAuthorized){blockers.add("per-agent-model-control-unavailable");return result();}notes.push("Explicit fallback to one model; heterogeneous control unavailable.");}
+  const alternatives=new Map();
   for(const t of tasks){
     const requestedSpeed=overrides[t.role]?.speed??speed,requestedEffort=overrides[t.role]?.effort??effort;
     const pool=t.role==="controller"||topology==="same"?[current]:eligible;
@@ -82,10 +83,29 @@ export function modelPlan(task,route,config){
       }
     }
     options.sort((a,b)=>(a.units===null)-(b.units===null)||(a.units??0)-(b.units??0)||(a.model===current.id?-1:b.model===current.id?1:a.model.localeCompare(b.model)));
-    // Explicit heterogeneous mode prefers a qualified distinct worker where possible.
-    if(mode==="heterogeneous"&&topology==="flexible"&&t.role!=="controller"&&new Set(assignments.map(x=>x.model)).size===1){const other=options.find(x=>x.model!==current.id);if(other){assignments.push(other);continue;}}
     if(!options.length){blockers.add("no-qualified-profile:"+t.role);continue;}
     assignments.push(options[0]);
+    if(t.role!=="controller"){
+      const other=options.find(x=>x.model!==current.id);
+      if(other)alternatives.set(t.id,other);
+    }
+  }
+  // Independent additive role costs: first take every cheapest qualified
+  // option. If that already satisfies diversity, it is globally minimal.
+  // Otherwise a single distinct worker suffices; choose the least extra
+  // cost across ALL roles, never forcing the first eligible role to switch.
+  if(mode==="heterogeneous"&&topology==="flexible"&&assignments.length===tasks.length&&assignments.every(a=>a.model===current.id)){
+    let best=null;
+    for(let i=0;i<assignments.length;i++){
+      const a=assignments[i],other=alternatives.get(a.id);
+      if(!other)continue;
+      // Prefer a fully known estimate whenever possible. Unknown is not zero
+      // cost. BigInt keeps delta comparisons exact at safe-integer boundaries.
+      const unknownDelta=Number(other.units===null)-Number(a.units===null);
+      const knownDelta=BigInt(other.units??0)-BigInt(a.units??0);
+      if(!best||unknownDelta<best.unknownDelta||(unknownDelta===best.unknownDelta&&knownDelta<best.knownDelta))best={i,other,unknownDelta,knownDelta};
+    }
+    if(best)assignments[best.i]=best.other;
   }
   if(mode==="homogeneous"&&assignments.length<2)blockers.add("homogeneous-multi-agent-not-realized");
   if(mode==="heterogeneous"&&new Set(assignments.map(x=>x.model)).size<2&&!config.fallbackAuthorized)blockers.add("heterogeneous-models-not-realized");

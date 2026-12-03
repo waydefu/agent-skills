@@ -1,12 +1,12 @@
 ---
 name: evidence-first-gate-test-design
 description: Design gates that reject false green and false red.
-version: 0.1.0
-author: waydefu, Hermes Agent
 license: MIT
-platforms: [linux, macos, windows]
 metadata:
-  related_skills: [verification-integrity, evidence-first-debugging]
+  version: "0.1.0"
+  author: "waydefu, Hermes Agent"
+  platforms: "linux, macos, windows"
+  related_skills: "verification-integrity, evidence-first-debugging"
 ---
 
 # Evidence-First Gate Test Design

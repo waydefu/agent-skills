@@ -1,23 +1,43 @@
 {
   "evidence-first-debugging": {
     "source": "GPU",
-    "path": "skills/evidence-first-debugging/SKILL.md"
+    "path": "skills/evidence-first-debugging/SKILL.md",
+    "sourceBlob": "5be86b1ca6adb4a5ca394a763389e0f798f1ac69",
+    "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
+    "sourcePath": "skills/portable/evidence-first-debugging/SKILL.md",
+    "adaptation": "frontmatter compatibility; original body preserved"
   },
   "evidence-first-gate-test-design": {
     "source": "GPU",
-    "path": "skills/evidence-first-gate-test-design/SKILL.md"
+    "path": "skills/evidence-first-gate-test-design/SKILL.md",
+    "sourceBlob": "4d7046061180da9272e63269614962e2e94d81a1",
+    "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
+    "sourcePath": "skills/portable/evidence-first-gate-test-design/SKILL.md",
+    "adaptation": "frontmatter compatibility; original body preserved"
   },
   "verification-integrity": {
     "source": "GPU",
-    "path": "skills/verification-integrity/SKILL.md"
+    "path": "skills/verification-integrity/SKILL.md",
+    "sourceBlob": "db162a6f364642cf1bda4f0cac92c4c5a38a88fb",
+    "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
+    "sourcePath": "skills/portable/verification-integrity/SKILL.md",
+    "adaptation": "frontmatter compatibility; original body preserved"
   },
   "safe-git-ci-discipline": {
     "source": "GPU",
-    "path": "skills/safe-git-ci-discipline/SKILL.md"
+    "path": "skills/safe-git-ci-discipline/SKILL.md",
+    "sourceBlob": "45a52cf440c91b3fc9aee48fe33ef709e5b4e25a",
+    "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
+    "sourcePath": "skills/portable/safe-git-ci-discipline/SKILL.md",
+    "adaptation": "frontmatter compatibility; original body preserved"
   },
   "no-guess-search": {
     "source": "GPU",
-    "path": "skills/no-guess-search/SKILL.md"
+    "path": "skills/no-guess-search/SKILL.md",
+    "sourceBlob": "17bd5b14f0d7c57bc5d7307d3d598c98df252059",
+    "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
+    "sourcePath": "skills/portable/no-guess-search/SKILL.md",
+    "adaptation": "frontmatter compatibility; original body preserved"
   },
   "design-and-plan": {
     "source": "Superpowers adaptation",
@@ -74,5 +94,17 @@
   "safe-migration": {
     "source": "DMI/Matt Pocock-derived adaptation",
     "path": "skills/safe-migration/SKILL.md"
+  },
+  "repository-governance-bootstrap": {
+    "source": "Local governance synthesis",
+    "path": "skills/repository-governance-bootstrap/SKILL.md"
+  },
+  "markdown-governance": {
+    "source": "Local governance synthesis",
+    "path": "skills/markdown-governance/SKILL.md"
+  },
+  "repository-agent-collaboration": {
+    "source": "Local governance synthesis",
+    "path": "skills/repository-agent-collaboration/SKILL.md"
   }
 }

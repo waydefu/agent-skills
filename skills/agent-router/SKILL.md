@@ -15,3 +15,5 @@ Use the returned phases in order as a load plan, not a permission or execution s
 If model selection or native workflow modes matter, use the optional execution facts and [model orchestration](../../docs/model-orchestration.md). Never infer account capabilities or conflate Ponytail Ultra, reasoning effort, Ultracode and speed. No second delegation tree under an active native orchestrator.
 
 For code navigation or output filtering, use verified tooling facts and [optional tooling guide](../../docs/tooling-setup.md). Native LSP first when sufficient; Serena for qualified symbol work, ast-grep for structural patterns, native text/file tools for literals and small edits. RTK is optional preview only, not a global default. Preserve raw evidence and approvals; do not auto-install or stack hooks.
+
+Use kind markdown for document governance; kind collaboration or crossModelCollaboration=true with actual task kind for repository coordination. Standalone kinds default read-only; writes=true only for authorized changes. Do not preload collaboration for ordinary single-agent work.

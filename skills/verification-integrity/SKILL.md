@@ -1,10 +1,11 @@
 ---
 name: verification-integrity
 description: Prove every green signal ran on the intended inputs.
-version: 0.1.0
-author: waydefu, Hermes Agent
 license: MIT
-platforms: [linux, macos, windows]
+metadata:
+  version: "0.1.0"
+  author: "waydefu, Hermes Agent"
+  platforms: "linux, macos, windows"
 ---
 
 # Verification Integrity

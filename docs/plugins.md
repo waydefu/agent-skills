@@ -20,3 +20,7 @@ Original Ponytail Band/statusline/board, repo map, Superpowers visual companion,
 The pure model planner accepts verified host facts; manifests/hooks do not discover current models, quotas, effort or native workflow state or change these settings. Native control and live meter integration require further platform qualification. See model-orchestration.md.
 
 Optional external tools: [Serena, native LSP, ast-grep and RTK setup](tooling-setup.md). No MCP registration, command rewrite or external installer is executed by this plugin. Only one rewrite owner; verify host permissions and project scope.
+
+## OpenCode explicit opt-in
+
+The package entrypoint is index.js; the implementation lives under adapters/opencode, outside automatic .opencode/plugins discovery. Merely opening this repository must not install/activate its own plugin. For a disposable qualification workspace, review the exact checkout, then configure the absolute local package directory in the host plugin list (V1 plugin; V2 plugins). Do not copy the JS file or install both discovery mechanisms. The combined default export follows the documented V1 server/V2 setup contract; older V1 versions may require function exports, so support is not claimed without testing. Remove the explicit config entry to roll back. The V2 transform preserves existing skill IDs; unknown session identity skips injection. Mock tests do not prove native loading. Current official reference: https://opencode.ai/docs/build/plugins/server/ and pinned Superpowers source at 22f0b463e7a5e579904dd6211a520321035526f7.

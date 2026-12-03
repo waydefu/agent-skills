@@ -1,0 +1,19 @@
+name: Task or feature
+description: Propose a bounded change, research task or governance improvement
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Outcome and reason
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope, dependencies, non-goals and risks
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance and evidence
+    validations:
+      required: true

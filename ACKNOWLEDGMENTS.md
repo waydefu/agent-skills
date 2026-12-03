@@ -12,3 +12,5 @@ Additional influences (pinned source and per-file attribution in [peer integrati
 Indirect credit via DMI: [Trail of Bits skills](https://github.com/trailofbits/skills) and [Addy Osmani agent-skills](https://github.com/addyosmani/agent-skills). No direct code copied from these indirect sources. Respect their separate licenses. Local implementations and upstream measurements are distinct.
 
 Optional tooling research: [Serena](https://github.com/oraios/serena), [RTK](https://github.com/rtk-ai/rtk), [ast-grep](https://github.com/ast-grep/ast-grep); evidence sources and limitations in research/serena-rtk-evidence.md. These tools remain separate packages, not bundled or relicensed.
+
+Governance synthesis: GPU, WORLD-UNBOUND and Research- project governance and official GitHub documentation. Exact source pins, selected patterns and limitations in research/repository-governance.md.

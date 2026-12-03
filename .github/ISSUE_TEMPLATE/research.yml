@@ -1,0 +1,19 @@
+name: Research
+description: Study an upstream tool, technique or evidence source
+body:
+  - type: input
+    id: source
+    attributes:
+      label: Source URL or revision
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Research question and applicability
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence, license, limitations and proposed integration

@@ -4,9 +4,9 @@ import { toolPlan } from './tool-plan.mjs';
 // Pure advisory routing. No file, network, shell or host side effects.
 export function route(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Expected task facts object");
-  const kinds=["lookup","edit","feature","bug","refactor","review","audit","ci","release","gate","skill","session","help","metrics","debt","gain","feedback","migration"];
+  const kinds=["lookup","edit","feature","bug","refactor","review","audit","ci","release","gate","skill","session","help","metrics","debt","gain","feedback","migration","governance","markdown","collaboration"];
   const required={kind:kinds,risk:["low","medium","high"],size:["single","multi","large"],budget:["tight","normal","ample"]};
-  const flags=["writes","behaviorChange","ambiguous","independentTasks","agentsAvailable","reviewAvailable","reviewRequired","externalEvidence","verificationClaim","approvalPending","simplify","bandAvailable","readAuthorized","variantRisk","rootCauseConfirmed","propertyTesting","deepReview"];
+  const flags=["writes","behaviorChange","ambiguous","independentTasks","agentsAvailable","reviewAvailable","reviewRequired","externalEvidence","verificationClaim","approvalPending","simplify","bandAvailable","readAuthorized","variantRisk","rootCauseConfirmed","propertyTesting","deepReview","crossModelCollaboration"];
   const allowed=[...Object.keys(required),...flags,"mode","execution","tooling"];
   for(const k of Object.keys(input)) if(!allowed.includes(k)) throw new TypeError("Unknown task fact: "+k);
   for(const [k,values] of Object.entries(required)) if(!values.includes(input[k])) throw new TypeError("Invalid or missing "+k);
@@ -14,7 +14,7 @@ export function route(input) {
   if(Object.hasOwn(input,"mode")&&!["off","lite","full","ultra"].includes(input.mode)) throw new TypeError("Invalid mode");
   const f=input,k=f.kind;
   const writes=Boolean(f.writes)||["edit","feature","bug","refactor","release","skill","migration"].includes(k);
-  const engineering=writes||["ci","gate","review","audit","feedback"].includes(k);
+  const engineering=writes||["ci","gate","review","audit","feedback","governance","markdown","collaboration"].includes(k);
   const high=f.risk==="high";
   const skills=new Set(), checks=new Set(), blockers=new Set();
   const add=(id)=>skills.add(id);
@@ -28,6 +28,9 @@ export function route(input) {
   if(k==="gate"){add("evidence-first-gate-test-design");checks.add("negative-and-legal-boundary-tests");}
   if(writes||f.verificationClaim||["ci","release","gate"].includes(k)){add("verification-integrity");checks.add("claim-bound-evidence");}
   if(f.behaviorChange||["bug","feature","refactor"].includes(k))checks.add("regression-or-behavior-test");
+  if(k==="governance"){add("repository-governance-bootstrap");checks.add("inventory-governance-and-live-settings");if(writes)checks.add("verify-governance-changes");}
+  if(k==="markdown"){add("markdown-governance");checks.add("check-document-authority-and-index");}
+  if(k==="collaboration"||f.crossModelCollaboration){add("repository-agent-collaboration");checks.add("bind-task-owner-worktree-and-evidence");}
   if(k==="migration"){add("safe-migration");checks.add("coexistence-rollback-and-consumer-evidence");}
   if(f.variantRisk&&["bug","ci"].includes(k)){if(f.rootCauseConfirmed){add("variant-analysis");checks.add("classify-sibling-defects");}else checks.add("confirm-root-cause-before-variant-search");}
   if(f.propertyTesting){add("evidence-first-gate-test-design");checks.add("independent-property-and-replay");}
