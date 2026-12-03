@@ -4,11 +4,11 @@
 
 | 執行地 | 要分清楚的事 |
 | --- | --- |
-| Termux Native | Android／Bionic。記憶體不足時 Android 可能終止整個 Termux；資源未知時先單 controller、零子代理。GPU 記載的記憶體門檻只是 F8 派工前提之一。 |
+| Termux Native | Android／Bionic。記憶體不足時 Android 可能終止整個 Termux；資源未知時先單 controller、零子代理。依 GPU 既有規則，啟動子代理前 `MemAvailable ≥ 1500 MB`；重工作業經 `f8-heavy`。記憶體門檻只是必要條件之一，不代表取得派工授權。 |
 | Ubuntu PRoot | glibc 使用者空間，共用 Android 核心。假 root 不會取得 Android 系統權限或隔離。路徑、連結及量測須綁定實際執行層。 |
 | 從手機發起 Cloud | 檔案、權限和指令在 Cloud。Cloud 通過不等於 F8 通過。 |
 
-F8 的日用狀態與操作權威在 GPU：[三條紅線](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/HANDOFF.md#L87-L91)、[Android／Termux 限制](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/docs/F8-MACHINE-LIMITS.md#L7-L21)、[PRoot 限制](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/docs/F8-MACHINE-LIMITS.md#L34-L51)。不碰 Stable `:1`、保護 ADB `5037`，凍結證據不重跑或改寫。日常讀技能不需要 ADB、部署、重啟桌面或改 hooks。
+F8 的日用狀態與操作權威在 GPU：[三條紅線](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/HANDOFF.md#L87-L91)、[Android／Termux 限制](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/docs/F8-MACHINE-LIMITS.md#L7-L21)、[PRoot 限制](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/docs/F8-MACHINE-LIMITS.md#L34-L51)。不碰 Stable `:1`；若另行獲准操作 ADB，只使用獨立 server 通道 `-P 5038`，不終止或重用既有 `5037`；凍結證據不重跑或改寫。兩個數值是 ADB server 通訊埠，不是手機偵錯端點。日常讀技能不需要 ADB、部署、重啟桌面或改 hooks。
 
 ## 一份技能來源，兩個專案驗收
 
