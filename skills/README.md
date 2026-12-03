@@ -43,3 +43,7 @@ Six Ponytail command skills plus metrics guidance are local canonical entries. a
 - [variant-analysis](variant-analysis/SKILL.md): confirmed root cause, sibling defects.
 - [safe-migration](safe-migration/SKILL.md): staged compatibility and rollback.
 - Existing planning, execution and review skills now link to on-demand architecture, property-testing and deep-review references. No additional bootstrap.
+
+## Repository governance
+
+- [repository-governance-bootstrap](repository-governance-bootstrap/SKILL.md): initialize/audit/upgrade/reconcile/optimize solo public repository governance. Portable SOP and non-destructive planners; administrative changes require separate approval.

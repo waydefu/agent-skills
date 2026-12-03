@@ -74,5 +74,9 @@
   "safe-migration": {
     "source": "DMI/Matt Pocock-derived adaptation",
     "path": "skills/safe-migration/SKILL.md"
+  },
+  "repository-governance-bootstrap": {
+    "source": "Local governance synthesis",
+    "path": "skills/repository-governance-bootstrap/SKILL.md"
   }
 }

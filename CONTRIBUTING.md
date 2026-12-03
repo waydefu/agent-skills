@@ -1,0 +1,3 @@
+# Contributing
+
+Start with [AGENTS](AGENTS.md), [architecture](docs/ARCHITECTURE.md) and [governance setup](docs/governance/SETUP.md). Use a focused issue or PR, describe scope and acceptance, work on a branch, preserve licenses and provide exact evidence. Run npm test and npm run check:governance (Node 18+; CI Node 22). No external tool installation or host configuration is required for core tests. Disclose untested adapters and failed/blocked checks. Never weaken gates to obtain green. Do not post secrets or private vulnerability details; see [SECURITY](SECURITY.md). Merge and release remain maintainer decisions.

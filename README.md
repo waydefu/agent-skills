@@ -2,6 +2,7 @@
 
 自有跨平台 Agent 工程外掛。完整鎖定 Ponytail 5.3.3 與 Superpowers 7.0.2 來源，保留 GPU 五項原始技能，統一為動態選擇、去重的本地技能與自有 Plugin/Hook。
 
+- [Documentation index](docs/INDEX.md) · [Architecture](docs/ARCHITECTURE.md) · [Governance setup](docs/governance/SETUP.md)
 - [Plugins and qualification](docs/plugins.md)
 - [Dynamic routing](docs/dynamic-routing.md) · [registry](router/registry.json) · [full source map](router/upstream-map.json)
 - [Model orchestration and native workflow modes](docs/model-orchestration.md)

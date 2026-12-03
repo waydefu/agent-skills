@@ -38,3 +38,7 @@ See [official model-mode sources](model-mode-sources.md) for dated source verifi
 ## Optional tools
 
 [Serena / RTK evidence review](serena-rtk-evidence.md) records dated official docs, independent benchmarks, community observations and local qualification plan. No source code imported or external binary installed.
+
+## Repository governance
+
+See [repository governance research](repository-governance.md) for source pins, actual ruleset read-back and GitHub official guidance.

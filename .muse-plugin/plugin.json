@@ -89,6 +89,10 @@
       {
         "id": "safe-migration",
         "path": "skills/safe-migration/SKILL.md"
+      },
+      {
+        "id": "repository-governance-bootstrap",
+        "path": "skills/repository-governance-bootstrap/SKILL.md"
       }
     ],
     "commands": [],

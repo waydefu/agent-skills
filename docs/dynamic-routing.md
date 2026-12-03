@@ -21,3 +21,5 @@ Optional execution facts produce a model/role plan and propagate its blockers. S
 ## Tool planning
 
 Optional tooling facts select navigation and output preview via router/tool-plan.mjs; see examples/tool-routing.json and tooling-setup.md. Verified means host capability checked for the current operation, language and worktree, not merely installed. No installation or dispatch permission. RTK defaults raw unless a qualified summary contract and original evidence are supplied. Existing routes without tooling unchanged.
+
+Repository governance: kind `governance` selects repository-governance-bootstrap. Default read-only audit; set writes=true for explicitly authorized modifications. Existing Git and verification rules remain binding. Administrative settings are never authorized by a route.
