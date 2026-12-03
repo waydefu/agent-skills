@@ -42,3 +42,7 @@ See [official model-mode sources](model-mode-sources.md) for dated source verifi
 ## Repository governance
 
 See [repository governance research](repository-governance.md) for source pins, actual ruleset read-back and GitHub official guidance.
+
+## Compatibility repair
+
+GPU instruction bodies remain unchanged; four files normalize legacy top-level metadata and array-valued related_skills into specification-compatible string metadata. Original GPU revision, paths and original blob IDs remain in the registry. no-guess-search needs no normalization. See https://agentskills.io/specification. OpenCode adapter moved out of automatic discovery, with explicit package entrypoint based on https://opencode.ai/docs/build/plugins/server/; no live installation claimed.

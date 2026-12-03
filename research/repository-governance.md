@@ -12,3 +12,7 @@ Baseline Agent Skills main at 1ca44a1: no workflow files in tree and rulesets em
 ## Markdown / cross-model extension (2026-12-03)
 
 Official sources reviewed: [AGENTS.md](https://agents.md/) scoped guidance; [Claude Code memory](https://code.claude.com/docs/en/memory) native AGENTS support conditional on settings/legacy files; [Codex instructions](https://developers.openai.com/codex/guides/agents-md) hierarchy; [OpenCode](https://opencode.ai/docs/instructions/) native AGENTS/fallback; [Antigravity rules](https://antigravity.google/docs/rules/) scoped triggers. Prefer canonical authority and only necessary verified bridges. GPU and Superpowers evidence/isolation inform cross-model contracts; no external code copied. Pure checks cover declared invariants only; no locking or dispatch.
+
+## Review repair
+
+At 0019b78, CI run 47051427277 failed before job creation (plain YAML command with colon-space); CodeQL alone is insufficient. Fix block scalar commands. Agent Skills specification (https://agentskills.io/specification) requires allowed frontmatter keys and string metadata; preserve original source provenance and body while normalizing GPU legacy fields. OpenCode official server plugin contract (https://opencode.ai/docs/build/plugins/server/) and pinned upstream inform explicit package loading; no automatic workspace plugin. Actual host behavior still requires qualification.

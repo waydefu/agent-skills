@@ -25,6 +25,10 @@ jobs:
       - name: Check governance integrity
         run: npm run check:governance
       - name: Parse workflow and issue forms
-        run: ruby -ryaml -e 'ARGV.each { |p| YAML.safe_load(File.read(p), aliases: false); puts "YAML OK #{p}" }' .github/workflows/*.yml .github/ISSUE_TEMPLATE/*.yml .github/dependabot.yml
+        run: |
+          ruby -ryaml -e 'ARGV.each { |p| YAML.safe_load(File.read(p), aliases: false); puts "YAML OK #{p}" }' .github/workflows/*.yml .github/ISSUE_TEMPLATE/*.yml .github/dependabot.yml
+      - name: Validate Agent Skills frontmatter
+        run: ruby scripts/check-skills.rb
       - name: Check Hermes Python syntax without execution
-        run: python3 -c "import ast,pathlib; ast.parse(pathlib.Path('.hermes-plugin/__init__.py').read_text())"
+        run: |
+          python3 -c "import ast,pathlib; ast.parse(pathlib.Path('.hermes-plugin/__init__.py').read_text())"

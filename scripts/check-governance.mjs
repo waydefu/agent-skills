@@ -7,6 +7,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const read=p=>readFileSync(path.join(root,p),'utf8');
 const required=['README.md','LICENSE','NOTICE','AGENTS.md','SECURITY.md','CONTRIBUTING.md','docs/INDEX.md','docs/ARCHITECTURE.md','docs/governance/SETUP.md','docs/adr/0001-governance-baseline.md','.github/workflows/ci.yml','.github/workflows/codeql.yml','.github/ISSUE_TEMPLATE/bug.yml','.github/ISSUE_TEMPLATE/task.yml','.github/pull_request_template.md','.github/dependabot.yml','governance/labels.json'];
 for(const p of required){if(!existsSync(path.join(root,p))||!lstatSync(path.join(root,p)).isFile())throw Error('Missing regular file: '+p);}
+if(existsSync(path.join(root,'.opencode/plugins/agent-skills.js')))throw Error('Unexpected automatic OpenCode activation');
 const registry=JSON.parse(read('router/registry.json'));
 const skills=readdirSync(path.join(root,'skills'),{withFileTypes:true}).filter(x=>x.isDirectory()).map(x=>x.name).sort();
 const expected=[...Object.keys(registry),'agent-router'].sort();

@@ -15,3 +15,4 @@ CI final-gate on all PRs + main push; real npm test, governance check, YAML pars
 Status: PR files and local core tests are separate from live activation; no settings or labels changed by PR creation. No stable release, paid service or actual host installation assumed. See [portable SOP](../../skills/repository-governance-bootstrap/references/SOP.md).
 
 Cross-model baseline: [Markdown policy](MARKDOWN.md), [collaboration protocol](COLLABORATION.md), authority registry and advisory conflict checks. No duplicate per-host rule files or live coordination service installed.
+CI repair: prior workflow parse failure (0 jobs) is not a passing test; CodeQL is separate. Fix YAML commands with block scalars and add parsed skill metadata validation. OpenCode activation is explicit, not a repository auto-discovery side effect. Runtime installation remains unqualified.
