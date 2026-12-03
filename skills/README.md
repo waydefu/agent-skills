@@ -37,3 +37,9 @@ These are local adaptations, not verbatim upstream skills. [MIT notice](LICENSE-
 ## Unified plugin catalog
 
 Six Ponytail command skills plus metrics guidance are local canonical entries. agent-router is the single bootstrap entry, not a task-route capability. ../router/upstream-map.json maps all 15 upstream Superpowers skills and both source pins. Upstream helpers remain references, not duplicate runtime registrations.
+
+## Peer additions
+
+- [variant-analysis](variant-analysis/SKILL.md): confirmed root cause, sibling defects.
+- [safe-migration](safe-migration/SKILL.md): staged compatibility and rollback.
+- Existing planning, execution and review skills now link to on-demand architecture, property-testing and deep-review references. No additional bootstrap.

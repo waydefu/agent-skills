@@ -26,3 +26,7 @@ Upstream claims are not local benchmarks. Review pinned source, provenance, lice
 ## Unified package
 
 Both full upstream trees pinned; canonical local skills are the sole normal runtime catalog. Local manifests/hooks are independent implementations. Auxiliary tools and live host feature parity pending. See docs/plugins.md and router/upstream-map.json.
+
+## Peer integrations
+
+See [peer integrations](peer-integrations.md) and [ACKNOWLEDGMENTS](../ACKNOWLEDGMENTS.md) for exact additional source pins, selected mechanisms and deferred ports.

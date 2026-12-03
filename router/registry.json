@@ -66,5 +66,13 @@
   "ponytail-band": {
     "source": "Ponytail adaptation",
     "path": "skills/ponytail-band/SKILL.md"
+  },
+  "variant-analysis": {
+    "source": "DMI-derived adaptation",
+    "path": "skills/variant-analysis/SKILL.md"
+  },
+  "safe-migration": {
+    "source": "DMI/Matt Pocock-derived adaptation",
+    "path": "skills/safe-migration/SKILL.md"
   }
 }

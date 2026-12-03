@@ -1,16 +1,17 @@
+import { phasePlan } from './phases.mjs';
 // Pure advisory routing. No file, network, shell or host side effects.
 export function route(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Expected task facts object");
-  const kinds=["lookup","edit","feature","bug","refactor","review","audit","ci","release","gate","skill","session","help","metrics","debt","gain","feedback"];
+  const kinds=["lookup","edit","feature","bug","refactor","review","audit","ci","release","gate","skill","session","help","metrics","debt","gain","feedback","migration"];
   const required={kind:kinds,risk:["low","medium","high"],size:["single","multi","large"],budget:["tight","normal","ample"]};
-  const flags=["writes","behaviorChange","ambiguous","independentTasks","agentsAvailable","reviewAvailable","reviewRequired","externalEvidence","verificationClaim","approvalPending","simplify","bandAvailable","readAuthorized"];
+  const flags=["writes","behaviorChange","ambiguous","independentTasks","agentsAvailable","reviewAvailable","reviewRequired","externalEvidence","verificationClaim","approvalPending","simplify","bandAvailable","readAuthorized","variantRisk","rootCauseConfirmed","propertyTesting","deepReview"];
   const allowed=[...Object.keys(required),...flags,"mode"];
   for(const k of Object.keys(input)) if(!allowed.includes(k)) throw new TypeError("Unknown task fact: "+k);
   for(const [k,values] of Object.entries(required)) if(!values.includes(input[k])) throw new TypeError("Invalid or missing "+k);
   for(const k of flags) if(Object.hasOwn(input,k)&&typeof input[k]!=="boolean") throw new TypeError("Invalid "+k);
   if(Object.hasOwn(input,"mode")&&!["off","lite","full","ultra"].includes(input.mode)) throw new TypeError("Invalid mode");
   const f=input,k=f.kind;
-  const writes=Boolean(f.writes)||["edit","feature","bug","refactor","release","skill"].includes(k);
+  const writes=Boolean(f.writes)||["edit","feature","bug","refactor","release","skill","migration"].includes(k);
   const engineering=writes||["ci","gate","review","audit","feedback"].includes(k);
   const high=f.risk==="high";
   const skills=new Set(), checks=new Set(), blockers=new Set();
@@ -25,17 +26,21 @@ export function route(input) {
   if(k==="gate"){add("evidence-first-gate-test-design");checks.add("negative-and-legal-boundary-tests");}
   if(writes||f.verificationClaim||["ci","release","gate"].includes(k)){add("verification-integrity");checks.add("claim-bound-evidence");}
   if(f.behaviorChange||["bug","feature","refactor"].includes(k))checks.add("regression-or-behavior-test");
-  const planned=writes&&(f.size!=="single"||f.ambiguous||high);
+  if(k==="migration"){add("safe-migration");checks.add("coexistence-rollback-and-consumer-evidence");}
+  if(f.variantRisk&&["bug","ci"].includes(k)){if(f.rootCauseConfirmed){add("variant-analysis");checks.add("classify-sibling-defects");}else checks.add("confirm-root-cause-before-variant-search");}
+  if(f.propertyTesting){add("evidence-first-gate-test-design");checks.add("independent-property-and-replay");}
+  const planned=writes&&(f.size!=="single"||f.ambiguous||high||k==="migration");
   if(planned){add("design-and-plan");add("execute-plan");workflow=f.size==="large"&&f.independentTasks&&f.agentsAvailable&&(high||f.budget==="ample")?"subagent":"inline";checks.add("plan-ledger");}
   if(f.ambiguous&&writes)checks.add("resolve-material-design-decisions");
   if(k==="skill"){add("evaluate-skill");checks.add("frozen-behavior-evaluation");}
-  const mandatoryReview=Boolean(f.reviewRequired)||(engineering&&high)||k==="release";
-  if(mandatoryReview||planned||k==="review"||k==="audit"||k==="feedback"){
+  const mandatoryReview=Boolean(f.reviewRequired)||(engineering&&high)||k==="release"||k==="migration";
+  if(mandatoryReview||planned||f.deepReview||k==="review"||k==="audit"||k==="feedback"){
     add("review-work");
     checks.add("review-spec-quality-and-risk");
     if(k!=="feedback")add(k==="audit"?"ponytail-audit":"ponytail-review");
     if(mandatoryReview&&!f.reviewAvailable)blockers.add("independent-review-unavailable");
   }
+  if(f.deepReview)checks.add("deep-structural-and-security-review");
   if(workflow==="subagent"&&!f.reviewAvailable){workflow="inline";blockers.add("subagent-review-unavailable");}
   if(k==="session"){add("diagnose-session");if(!f.readAuthorized)blockers.add("session-read-authorization-required");}
   if(k==="help")add("ponytail-help");
@@ -44,5 +49,5 @@ export function route(input) {
   if(k==="metrics"){if(f.bandAvailable)add("ponytail-band");else blockers.add("compatible-band-unavailable");}
   if(f.approvalPending||k==="release")checks.add("verify-required-authorization");
   if(f.approvalPending)blockers.add("approval-pending");
-  return {mode,workflow,skills:[...skills],checks:[...checks],blockers:[...blockers],independentReview:mandatoryReview?"required":planned?"recommended":"conditional",advisoryOnly:true};
+  return {mode,workflow,skills:[...skills],phases:phasePlan([...skills]),checks:[...checks],blockers:[...blockers],independentReview:mandatoryReview?"required":planned?"recommended":"conditional",advisoryOnly:true};
 }

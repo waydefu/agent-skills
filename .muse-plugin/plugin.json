@@ -81,6 +81,14 @@
       {
         "id": "agent-router",
         "path": "skills/agent-router/SKILL.md"
+      },
+      {
+        "id": "variant-analysis",
+        "path": "skills/variant-analysis/SKILL.md"
+      },
+      {
+        "id": "safe-migration",
+        "path": "skills/safe-migration/SKILL.md"
       }
     ],
     "commands": [],

@@ -7,6 +7,6 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node tests/router.test.mjs && node tests/adapters.test.mjs"
+    "test": "node tests/router.test.mjs && node tests/adapters.test.mjs && node tests/peer-integration.test.mjs"
   }
 }

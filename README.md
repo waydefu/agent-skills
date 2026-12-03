@@ -5,6 +5,7 @@
 - [Plugins and qualification](docs/plugins.md)
 - [Dynamic routing](docs/dynamic-routing.md) · [registry](router/registry.json) · [full source map](router/upstream-map.json)
 - [Skill index](skills/README.md) · [Ledger](docs/ledger-template.md)
+- [Peer research and adoption](research/peer-integrations.md) · [Acknowledgments](ACKNOWLEDGMENTS.md)
 - [Superpowers research](research/superpowers-source-study.md) · [Provenance](research/upstream.md)
 
 ```sh
