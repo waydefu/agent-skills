@@ -12,6 +12,18 @@ Load the matching SKILL.md only after deciding the task needs it. All five sourc
 
 See [routing](../docs/dynamic-routing.md) for portability and precedence. These are guidance files, not installed plugins. A source reference to a local memory or device is optional and must not be treated as available in another environment. Do not load all five automatically or duplicate equivalent Superpowers/Ponytail workflows.
 
+## Integrated Superpowers adaptations
+
+| Skill | Trigger |
+| --- | --- |
+| [design-and-plan](design-and-plan/SKILL.md) | Nontrivial design or implementation plan |
+| [execute-plan](execute-plan/SKILL.md) | Authorized multi-step implementation |
+| [review-work](review-work/SKILL.md) | Review coordination or feedback |
+| [evaluate-skill](evaluate-skill/SKILL.md) | Skill authoring/evaluation |
+| [diagnose-session](diagnose-session/SKILL.md) | Authorized session investigation |
+
+These are local adaptations, not verbatim upstream skills. [MIT notice](LICENSE-Superpowers). GPU remains primary for debugging/verification/Git. Ponytail is primary for technical review; review-work adds orchestration and spec checks without duplicating review.
+
 ## Provenance
 
 | File | Original Git blob |

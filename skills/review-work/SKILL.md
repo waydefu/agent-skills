@@ -1,0 +1,15 @@
+---
+name: review-work
+description: Coordinate one spec-and-quality review and evaluate reviewer feedback.
+license: MIT
+---
+
+# review-work
+
+Bind requirements, base/head and affected code. Choose exactly one technical review method for scope (Ponytail Review for diff, Audit for repo). Add spec compliance, security, correctness, regressions, integration and acceptance to the same review brief rather than dispatching another equivalent reviewer. Independent review means a separate actual reviewer; self-review must be labeled as such. Respect host and user requirements; missing mandatory reviewer blocks completion.
+
+For feedback, inspect the referenced code and tests, classify severity, validate claims and fix valid issues in focused batches; explain disagreements with evidence. Re-review changed ranges for fixes, then whole branch when required. Record unresolved findings, decisions and limitations. Required safety and verification issues cannot be deferred to satisfy a retry cap. Use verification-integrity for verdicts, safe-git-ci-discipline for merge authorization.
+
+## Provenance
+
+Locally adapted from [requesting-code-review](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/requesting-code-review), [receiving-code-review](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/receiving-code-review), [subagent-driven-development](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development). See [upstream license](../LICENSE-Superpowers). This is not the upstream skill or its native plugin.

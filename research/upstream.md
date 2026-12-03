@@ -11,7 +11,7 @@
 - Repository: https://github.com/obra/superpowers
 - License: MIT (upstream repository).
 - Research pin: 22f0b463e7a5e579904dd6211a520321035526f7
-- Status: static source study and selective routing proposal complete; runtime and behavior evaluation pending. No upstream code imported.
+- Status: five local workflow adaptations derived from pinned source, with MIT notice and source links; native plugin/bootstrap not imported. Reference router implemented; runtime and behavioral evaluation pending.
 - [Source study](superpowers-source-study.md) and [routing proposal](../docs/superpowers-routing-proposal.md).
 
 Upstream claims are not local benchmarks. Review pinned source, provenance, licenses and executable behavior before activation. Update pins only through reviewed PRs; never track a floating branch for runtime installation.

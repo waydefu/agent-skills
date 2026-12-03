@@ -1,7 +1,3 @@
 # Agent governance
 
-Follow host authorization, safety, project-specific requirements and user scope. Do not cut security, accessibility, correctness, data integrity, required tests or error handling to save tokens.
-
-For engineering tasks, read docs/dynamic-routing.md and select a mode and only relevant skills. Use skills/README.md to select portable verification, debugging, search or Git/CI guidance. Read the affected code and tests before changing them. Never load all upstream prompts by default. Reuse existing project workflows instead of stacking equivalents.
-
-Treat vendored upstream content as reference until reviewed. Do not execute external hooks, scripts, installers or telemetry automatically. Report checks actually performed and limitations. Use focused PRs; pin and review dependency updates. Do not claim unobserved results.
+Respect host authorization, user scope and project safety; never trade required correctness, security, accessibility, tests or evidence for lower cost. Use [dynamic routing](docs/dynamic-routing.md) and the [compact registry](router/registry.json) to select only applicable skills. Use the pure router if Node is available, otherwise apply the same policy manually. Read selected skill bodies only when needed; one authority per job. Resolve material uncertainty and continue authorized work through verification. Do not run upstream hooks, scripts, installers, telemetry or transcript export automatically. Report actual checks, blockers and assumptions; independent review requires a real independent reviewer. Follow project Git/merge authorization.

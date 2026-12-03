@@ -1,0 +1,17 @@
+---
+name: execute-plan
+description: Execute approved plans with a bounded progress ledger and risk-based agent allocation.
+license: MIT
+---
+
+# execute-plan
+
+Choose inline for cost-sensitive or tightly coupled work; choose subagent execution only when independent tasks, actual host capabilities, budget, isolation and review capacity justify it. Detect existing worktree isolation; obey safe-git-ci-discipline rather than duplicating Git rules. One writer per worktree. For behavior changes establish a meaningful failing regression or contract test before the fix when feasible, make the minimum correct change, verify GREEN and refactor safely. Never delete existing user code to force TDD. For existing unchanged tests reuse valid exact-input evidence when permitted.
+
+Maintain a compact ledger: plan identity, requirement/task, status, base/head, evidence location, blockers, decisions and risks. Persist at task completion or a significant decision; restore from the ledger plus current repo authority on restart. Revalidate stale evidence. Do not store secrets or personal transcripts. Hand workers narrow briefs with paths, acceptance criteria and ownership; require bounded output. Use the lowest competent model for mechanical work, stronger models for integration and judgment. Do not create nested duplicate reviewers. Consolidate same-shape work and findings when independence permits.
+
+Continue authorized steps without routine check-ins. If a meaningful review failure remains, use bounded fix/re-review, resume context when useful, escalate after repeated failure. Stop blind retries, record blockers and do not waive genuine required gates. Use review-work for review orchestration and verification-integrity for claims. Finish using the project's actual approval and Git policy.
+
+## Provenance
+
+Locally adapted from [executing-plans](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/executing-plans), [subagent-driven-development](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development), [dispatching-parallel-agents](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/dispatching-parallel-agents), [test-driven-development](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/test-driven-development), [using-git-worktrees](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/using-git-worktrees), [finishing-a-development-branch](https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/finishing-a-development-branch). See [upstream license](../LICENSE-Superpowers). This is not the upstream skill or its native plugin.
