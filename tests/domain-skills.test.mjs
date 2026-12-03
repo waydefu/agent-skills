@@ -11,6 +11,17 @@ const rules=buildRules(book);let n=0;const check=(v,m)=>{if(!v)throw Error(m);n+
 for(const r of rules){for(const s of r.match??[])check(matchRule(r,s).length>0,r.id+' positive');for(const s of r.nomatch??[])check(matchRule(r,s).length===0,r.id+' negative');}
 const simp='他的眼中闪过一丝复杂的情绪。',trad='他的眼中閃過一絲複雜的情緒。';
 const report=s=>analyzeText(s,rules,book);
+const idiom='  > 😀 她仍心有餘悸。';
+const idiomHit=report(idiom).rules.find(r=>r.id==='cliche.emotion-idiom')?.hits[0];
+check(idiomHit?.match==='心有餘悸'&&idiom.slice(idiomHit.column-1,idiomHit.column-1+idiomHit.match.length)===idiomHit.match,'curated idiom preserves UTF-16 source');
+const simileDensity=fingerprint(['雨聲仿佛遠去。']).density.simile;
+check(simileDensity>0,'baseline simile detected');
+for(const alias of ['仿佛','仿彿','彷佛','彷彿']){
+  const text='雨聲'+alias+'遠去。';
+  check(report(text).rules.find(r=>r.id==='structure.simile-density')?.hits[0]?.match===alias,'simile alias preserved');
+  check(fingerprint([text]).density.simile===simileDensity,'simile alias parity');
+}
+check(detectionView('餘糧、彷徨').includes('餘')&&detectionView('餘糧、彷徨').includes('彷'),'no global coercion');
 check(report(simp).index===6&&report(trad).index===6,'original Traditional regression');
 for(const r of report('  > '+trad).rules)for(const h of r.hits)check(('  > '+trad).slice(h.column-1,h.column-1+h.match.length)===h.match,'original offset');
 check(detectionView(trad).length===trad.length,'length preserved');
