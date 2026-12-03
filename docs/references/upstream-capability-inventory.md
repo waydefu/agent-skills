@@ -20,3 +20,17 @@ Static review at Agent Skills `21504f9` for [#18](https://github.com/waydefu/age
 | Host adapters and hooks | Pinned reference and separate local candidates | Qualify install, discovery and rollback per host in #17. |
 
 Prioritize bounded metrics and trigger fixtures before ports. Keep core install independent of optional helpers and upstream trees.
+
+## Next selective port: trigger-evidence fixtures
+
+Use the evidence questions in the [pinned upstream test](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/tests/explicit-skill-requests/run-test.sh#L59-L114) as reference. Do not copy or run its runner. Build original, deterministic fixtures for [evaluate-skill](../../skills/evaluate-skill/SKILL.md) with no subprocess, raw transcript, network or added permission.
+
+| Fixture | What counts |
+| --- | --- |
+| Direct slash | Host expansion with exact revision, namespace and body digest. Zero Skill events can be expected. |
+| Ordinary prompt | Successful Skill call for the expected canonical name. Bind tool and arguments to one event and pair success with that call ID. Check event order against required prerequisites. |
+| Manual fallback | Read of the verified file may count as fallback, never as native invocation. |
+| Negative lookup | Complete evidence shows no unrelated skill or extra router. |
+| Bad or absent evidence | Wrong digest, namespace, a failed call or unexpected router fails its expected case. Truncated or missing evidence is NOT_VERIFIED. |
+
+Offline fixture success qualifies the evidence checker only. Live acceptance remains with #17. The optional statusline, Board, repo-map hook and visual companion stay deferred for the reasons above; preserve pins and MIT provenance.

@@ -272,5 +272,5 @@ const CHAR_ALIASES = {
   "慾": "欲"
 }
 // Match only curated, equal-length phrase aliases to preserve original UTF-16 offsets.
-const PHRASE_ALIASES={'心有餘悸':'心有余悸','彷彿':'仿佛','彷佛':'仿佛'};
-export function detectionView(text){return text.replace(/心有餘悸|彷[彿佛]/gu,phrase=>PHRASE_ALIASES[phrase]).replace(/[\u3400-\u9fff]/gu,ch=>CHAR_ALIASES[ch]??ch);}
+const PHRASE_ALIASES={'心有餘悸':'心有余悸','彷彿':'仿佛','彷佛':'仿佛','熱淚盈眶':'热泪盈眶','淚流滿面':'泪流满面','如釋重負':'如释重负'};
+export function detectionView(text){return text.replace(/心有餘悸|彷[彿佛]|熱淚盈眶|淚流滿面|如釋重負/gu,phrase=>PHRASE_ALIASES[phrase]).replace(/[\u3400-\u9fff]/gu,ch=>CHAR_ALIASES[ch]??ch);}
