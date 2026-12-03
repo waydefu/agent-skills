@@ -17,3 +17,5 @@ If model selection or native workflow modes matter, use the optional execution f
 For code navigation or output filtering, use verified tooling facts and [optional tooling guide](../../docs/tooling-setup.md). Native LSP first when sufficient; Serena for qualified symbol work, ast-grep for structural patterns, native text/file tools for literals and small edits. RTK is optional preview only, not a global default. Preserve raw evidence and approvals; do not auto-install or stack hooks.
 
 Use kind markdown for document governance; kind collaboration or crossModelCollaboration=true with actual task kind for repository coordination. Standalone kinds default read-only; writes=true only for authorized changes. Do not preload collaboration for ordinary single-agent work.
+
+For web design use kind web-design or webDesign=true; fiction kind fiction or fictionProse=true; unfamiliar external repo use read-only repository-scout. Do not load domain skills for unrelated tasks. No domain route authorizes a browser, network scan, downloader, or execution of foreign code.

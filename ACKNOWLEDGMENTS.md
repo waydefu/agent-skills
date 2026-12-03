@@ -14,3 +14,5 @@ Indirect credit via DMI: [Trail of Bits skills](https://github.com/trailofbits/s
 Optional tooling research: [Serena](https://github.com/oraios/serena), [RTK](https://github.com/rtk-ai/rtk), [ast-grep](https://github.com/ast-grep/ast-grep); evidence sources and limitations in research/serena-rtk-evidence.md. These tools remain separate packages, not bundled or relicensed.
 
 Governance synthesis: GPU, WORLD-UNBOUND and Research- project governance and official GitHub documentation. Exact source pins, selected patterns and limitations in research/repository-governance.md.
+
+Domain methods: Impeccable, Emil Kowalski, Vercel, Anthropic, Renwei (mol), General Novel Skill, Write Skill, Data-System-School, Project Audit and OpenSSF Scorecard. Exact pins and license scope in [domain study](research/domain-skills.md). Renwei-derived code/data retain the original MIT notice in skills/fiction-prose-craft/LICENSE-Renwei. Other domain workflows are independent local synthesis, no external executable integration.

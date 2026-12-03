@@ -52,3 +52,11 @@ Six Ponytail command skills plus metrics guidance are local canonical entries. a
 - [repository-agent-collaboration](repository-agent-collaboration/SKILL.md): cross-model ownership, isolated writers, handoff and integration.
 
 GPU frontmatter is normalized for the Agent Skills specification: version/author/platforms and related_skills become string metadata. Original pinned source paths, blob hashes and adaptation notes are in the registry. Instruction bodies are unchanged. CI parses actual YAML and validates allowed keys, name, description and metadata types.
+
+## Domain skills
+
+- [web-design-engineering](web-design-engineering/SKILL.md): visual direction, UI/UX, motion and rendered acceptance.
+- [fiction-prose-craft](fiction-prose-craft/SKILL.md): Chinese fiction expression, voice, continuity and optional pure text checks.
+- [repository-scout](repository-scout/SKILL.md): read-only external repository evaluation.
+
+No new hooks, launchers, browsers, network scans or dependencies. See [source pins](../research/domain-skills.md).

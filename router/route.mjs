@@ -4,15 +4,16 @@ import { toolPlan } from './tool-plan.mjs';
 // Pure advisory routing. No file, network, shell or host side effects.
 export function route(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Expected task facts object");
-  const kinds=["lookup","edit","feature","bug","refactor","review","audit","ci","release","gate","skill","session","help","metrics","debt","gain","feedback","migration","governance","markdown","collaboration"];
+  const kinds=["lookup","edit","feature","bug","refactor","review","audit","ci","release","gate","skill","session","help","metrics","debt","gain","feedback","migration","governance","markdown","collaboration","web-design","fiction","repository-scout"];
   const required={kind:kinds,risk:["low","medium","high"],size:["single","multi","large"],budget:["tight","normal","ample"]};
-  const flags=["writes","behaviorChange","ambiguous","independentTasks","agentsAvailable","reviewAvailable","reviewRequired","externalEvidence","verificationClaim","approvalPending","simplify","bandAvailable","readAuthorized","variantRisk","rootCauseConfirmed","propertyTesting","deepReview","crossModelCollaboration"];
+  const flags=["writes","behaviorChange","ambiguous","independentTasks","agentsAvailable","reviewAvailable","reviewRequired","externalEvidence","verificationClaim","approvalPending","simplify","bandAvailable","readAuthorized","variantRisk","rootCauseConfirmed","propertyTesting","deepReview","crossModelCollaboration","webDesign","fictionProse"];
   const allowed=[...Object.keys(required),...flags,"mode","execution","tooling"];
   for(const k of Object.keys(input)) if(!allowed.includes(k)) throw new TypeError("Unknown task fact: "+k);
   for(const [k,values] of Object.entries(required)) if(!values.includes(input[k])) throw new TypeError("Invalid or missing "+k);
   for(const k of flags) if(Object.hasOwn(input,k)&&typeof input[k]!=="boolean") throw new TypeError("Invalid "+k);
   if(Object.hasOwn(input,"mode")&&!["off","lite","full","ultra"].includes(input.mode)) throw new TypeError("Invalid mode");
   const f=input,k=f.kind;
+  if(k==="repository-scout"&&f.writes)throw new TypeError("repository scout is read-only");
   const writes=Boolean(f.writes)||["edit","feature","bug","refactor","release","skill","migration"].includes(k);
   const engineering=writes||["ci","gate","review","audit","feedback","governance","markdown","collaboration"].includes(k);
   const high=f.risk==="high";
@@ -21,6 +22,7 @@ export function route(input) {
   let workflow="direct";
   let mode=f.mode??(!writes?"off":f.simplify&&k==="refactor"?"ultra":f.size==="single"&&!high?"lite":"full");
   if(f.ambiguous&&writes&&f.mode===undefined) mode="off";
+  if(k==="fiction")mode="off";
   if(writes&&mode!=="off") add("ponytail");
   if(writes||k==="ci"){add("safe-git-ci-discipline");checks.add("bind-head-and-authority");}
   if(k==="bug"||k==="ci"){add("evidence-first-debugging");checks.add("reproduce-and-classify");}
@@ -31,6 +33,9 @@ export function route(input) {
   if(k==="governance"){add("repository-governance-bootstrap");checks.add("inventory-governance-and-live-settings");if(writes)checks.add("verify-governance-changes");}
   if(k==="markdown"){add("markdown-governance");checks.add("check-document-authority-and-index");}
   if(k==="collaboration"||f.crossModelCollaboration){add("repository-agent-collaboration");checks.add("bind-task-owner-worktree-and-evidence");}
+  if(k==="web-design"||f.webDesign){add("web-design-engineering");checks.add("verify-visual-and-interaction-evidence");}
+  if(k==="fiction"||f.fictionProse){add("fiction-prose-craft");checks.add("preserve-story-facts-and-voice");}
+  if(k==="repository-scout"){add("repository-scout");checks.add("pin-revision-and-trace-source");}
   if(k==="migration"){add("safe-migration");checks.add("coexistence-rollback-and-consumer-evidence");}
   if(f.variantRisk&&["bug","ci"].includes(k)){if(f.rootCauseConfirmed){add("variant-analysis");checks.add("classify-sibling-defects");}else checks.add("confirm-root-cause-before-variant-search");}
   if(f.propertyTesting){add("evidence-first-gate-test-design");checks.add("independent-property-and-replay");}
@@ -42,7 +47,7 @@ export function route(input) {
   if(mandatoryReview||planned||f.deepReview||k==="review"||k==="audit"||k==="feedback"){
     add("review-work");
     checks.add("review-spec-quality-and-risk");
-    if(k!=="feedback")add(k==="audit"?"ponytail-audit":"ponytail-review");
+    if(k!=="feedback"&&k!=="fiction")add(k==="audit"?"ponytail-audit":"ponytail-review");
     if(mandatoryReview&&!f.reviewAvailable)blockers.add("independent-review-unavailable");
   }
   if(f.deepReview)checks.add("deep-structural-and-security-review");
