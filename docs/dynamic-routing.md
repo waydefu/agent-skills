@@ -33,7 +33,7 @@ Imported skills are preserved verbatim. Host policies, explicit user requests to
 
 See [context efficiency](context-efficiency.md) for progressive disclosure and tool/memory routing.
 
-Superpowers: compare against existing project workflows; selectively adopt planning, reproducible debugging, test-driven changes, independent review and completion evidence where they add value. Do not duplicate governance or override upstream instructions silently.
+Superpowers: see the [source study](../research/superpowers-source-study.md) and [unified routing proposal](superpowers-routing-proposal.md). Selective adoption only after evaluation; do not activate the upstream bootstrap automatically. Do not duplicate governance or override upstream instructions silently.
 
 Record a short decision (mode, selected skills, reason, checks) in task handoff; no extra report for trivial changes unless needed. Do not load skill bodies just to choose among them.
 

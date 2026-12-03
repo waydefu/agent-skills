@@ -6,6 +6,8 @@
 - [Dynamic routing](docs/dynamic-routing.md)
 - [Portable skills index](skills/README.md)
 - [Context efficiency guidance](docs/context-efficiency.md)
+- [Superpowers source study](research/superpowers-source-study.md)
+- [Unified routing proposal](docs/superpowers-routing-proposal.md)
 - [Upstream registry](research/upstream.md)
 
 Fetch the full pinned Ponytail source with `git submodule update --init --recursive`. This only retrieves source; it does not activate plugins or hooks.
