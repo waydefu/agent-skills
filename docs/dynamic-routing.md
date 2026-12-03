@@ -25,6 +25,14 @@ Mode is a simplification policy, not model reasoning effort. High-risk changes r
 
 The complete upstream tree is available for discovery; this table is an initial index of documented commands, not an exhaustive directory manifest. Other upstream capabilities remain available after inspection. Read the pinned skill instructions only when applicable. Use native host invocation if supported; otherwise read the skill as reference, never pretend a command ran. Band import, installation, hooks and telemetry require explicit authorization and security review.
 
+## GPU-derived portable skills
+
+Use the short [skill index](../skills/README.md). Select safe-git-ci-discipline for repository writes/CI, evidence-first-debugging for a proven or suspected defect, no-guess-search when authoritative external verification is needed, evidence-first-gate-test-design when designing a gate or oracle, and verification-integrity when making a verification claim. Multiple may apply; load each only as needed and reuse overlapping evidence. Off disables Ponytail simplification, not required verification or governance.
+
+Imported skills are preserved verbatim. Host policies, explicit user requests to research, current project authority and authorization take precedence. Local GPU paths, memory identifiers, named model tiers and hardware-specific crash examples are illustrative, not portable dependencies. Mandatory external verification must not be delayed by the no-guess-search heuristic. Where a tool cannot perform a required check, report the limitation; never invent shell state or a passed test.
+
+See [context efficiency](context-efficiency.md) for progressive disclosure and tool/memory routing.
+
 Superpowers: compare against existing project workflows; selectively adopt planning, reproducible debugging, test-driven changes, independent review and completion evidence where they add value. Do not duplicate governance or override upstream instructions silently.
 
 Record a short decision (mode, selected skills, reason, checks) in task handoff; no extra report for trivial changes unless needed. Do not load skill bodies just to choose among them.

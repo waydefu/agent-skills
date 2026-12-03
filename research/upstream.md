@@ -13,3 +13,10 @@
 - Status: research reference only. Selective adoption pending capability overlap and compatibility review. No upstream code imported.
 
 Upstream claims are not local benchmarks. Review pinned source, provenance, licenses and executable behavior before activation. Update pins only through reviewed PRs; never track a floating branch for runtime installation.
+
+## GPU portable skills
+- Repository: https://github.com/waydefu/GPU
+- Source commit: 9376bc3da56e583efc2a06cb7dda2045c8a1b111
+- Scope: five portable skill files listed in skills/README.md, copied verbatim from skills/portable/; MIT copyright preserved in skills/LICENSE-GPU.
+- Excluded: historical Gate A skills, hardware-specific deployment scripts, private/local memory and configuration, runtime evidence and credentials.
+- Context efficiency guidance derived from evidence/session/agent-config/GPT-OPTIMIZATION-20261129.md and PROMPT-OPTIMIZATION-20261129.md; not an import of local configurations or a benchmark claim for this repository.

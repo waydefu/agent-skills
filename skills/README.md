@@ -1,0 +1,23 @@
+# Portable skills
+
+Load the matching SKILL.md only after deciding the task needs it. All five source files are preserved verbatim from [GPU at 9376bc3](https://github.com/waydefu/GPU/tree/9376bc3da56e583efc2a06cb7dda2045c8a1b111/skills/portable). [MIT notice](LICENSE-GPU).
+
+| Skill | Trigger |
+| --- | --- |
+| [safe-git-ci-discipline](safe-git-ci-discipline/SKILL.md) | Repository write, commit, PR, CI failure or shared worktree |
+| [evidence-first-debugging](evidence-first-debugging/SKILL.md) | Bug, crash, regression, timeout or unresolved defect |
+| [no-guess-search](no-guess-search/SKILL.md) | Uncertain external API/version or an unproven next step |
+| [evidence-first-gate-test-design](evidence-first-gate-test-design/SKILL.md) | Gate, oracle, asynchronous ordering or fault-injection design |
+| [verification-integrity](verification-integrity/SKILL.md) | CI, artifact, deployment, runtime or benchmark verdict |
+
+See [routing](../docs/dynamic-routing.md) for portability and precedence. These are guidance files, not installed plugins. A source reference to a local memory or device is optional and must not be treated as available in another environment. Do not load all five automatically or duplicate equivalent Superpowers/Ponytail workflows.
+
+## Provenance
+
+| File | Original Git blob |
+| --- | --- |
+| evidence-first-gate-test-design/SKILL.md | `4d7046061180da9272e63269614962e2e94d81a1` |
+| verification-integrity/SKILL.md | `db162a6f364642cf1bda4f0cac92c4c5a38a88fb` |
+| safe-git-ci-discipline/SKILL.md | `45a52cf440c91b3fc9aee48fe33ef709e5b4e25a` |
+| evidence-first-debugging/SKILL.md | `5be86b1ca6adb4a5ca394a763389e0f798f1ac69` |
+| no-guess-search/SKILL.md | `17bd5b14f0d7c57bc5d7307d3d598c98df252059` |
