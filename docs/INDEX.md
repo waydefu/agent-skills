@@ -3,6 +3,7 @@ Start with [AGENTS](../AGENTS.md) for authority and [architecture](ARCHITECTURE.
 
 | Topic | Reference |
 | --- | --- |
+| Product roadmap | [Delivery sequence and release gates](ROADMAP.md) |
 | Governance | [Live setup, evidence and rollback](governance/SETUP.md), [bootstrap skill](../skills/repository-governance-bootstrap/SKILL.md) |
 | Markdown and collaboration | [Markdown policy](governance/MARKDOWN.md), [cross-model protocol](governance/COLLABORATION.md) |
 | Domain skills | [Web design](../skills/web-design-engineering/SKILL.md), [fiction](../skills/fiction-prose-craft/SKILL.md), [repo scout](../skills/repository-scout/SKILL.md), [source study](../research/domain-skills.md) |
