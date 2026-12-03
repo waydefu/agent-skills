@@ -1,4 +1,7 @@
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
 import {hookPayload,inject} from '../hooks/core.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const bootstrap=read('../hooks/bootstrap.txt').trim(),worker=read('../hooks/worker.txt').trim();
@@ -8,3 +11,27 @@ const registry=JSON.parse(read('../router/registry.json'));
 for(const [id,v] of Object.entries(registry)){if(!read('../'+v.path).includes('name: '+id))throw Error('missing skill '+id);}
 for(const p of ['.claude-plugin/plugin.json','.codex-plugin/plugin.json','.antigravity-plugin/plugin.json','.muse-plugin/plugin.json']){const m=JSON.parse(read('../'+p));if(m.name!=='agent-skills'||m.version!=='0.2.0')throw Error(p);}
 console.log('PASS: local paths and manifest identities');
+
+ // Exercise the actual command entry, not only its pure helper.
+ const hook=fileURLToPath(new URL('../hooks/session-start.mjs',import.meta.url));
+ const run=(host,event)=>spawnSync(process.execPath,[hook,host,event],{encoding:'utf8',timeout:5000,cwd:fileURLToPath(new URL('../tests/',import.meta.url)),input:'{}'});
+ assert.match(bootstrap,/explicitly load agent-router/);
+ assert.match(bootstrap,/skills\/agent-router\/SKILL\.md/);
+ assert.match(bootstrap,/docs\/dynamic-routing\.md/);
+ assert.ok(bootstrap.length<=1200);
+ for(const host of ['claude','codex','muse']){
+   for(const event of ['SessionStart','SubagentStart']){
+     const result=run(host,event),context=event==='SessionStart'?bootstrap:worker;
+     assert.equal(result.status,0,result.stderr);
+     assert.equal(result.stderr,'');
+     assert.deepEqual(JSON.parse(result.stdout),hookPayload(host,event,context));
+   }
+ }
+ for(const [host,event] of [['unknown','SessionStart'],['claude','unknown']]){
+   const result=run(host,event);
+   assert.equal(result.status,1);
+   assert.equal(result.stdout,'');
+   assert.match(result.stderr,/agent-skills hook:/);
+ }
+ assert.notEqual(worker,bootstrap);
+ console.log('PASS: actual Node hook entry, controller/worker payload and negative cases; live host NOT_RUN');
