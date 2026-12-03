@@ -41,7 +41,23 @@ function modelCases(modelPlan,route){
   check(run({},{host:{...host,observedSpeed:"fast"}}).blockers.includes("premium-speed-not-authorized"),"inherited premium");
   check(run({},{host:{...host,nativeState:"on"},speed:"fast"}).blockers.includes("premium-speed-not-authorized"),"native premium consent");
   check(run({},{rolePreferences:{review:{effort:"max"}}}).blockers.includes("no-qualified-profile:review"),"role effort not available");
-  const integrated=route({...task,execution:{...cfg,maxWorkers:1}});check(integrated.blockers.includes("worker-budget-exceeded")&&integrated.execution.dispatchAuthorized===false,"route propagates blockers");
+  // Validate capabilities only for roles in a known framework plan.
+const singleTask={risk:"low",size:"single"};
+const inactiveResearch={mode:"single",lanes:[{id:"investigate",role:"research"}],rolePreferences:{research:{speed:"ultrafast",effort:"max"}}};
+const inactivePlan=run(singleTask,{...inactiveResearch,host:{...host,speedControl:false,effortControl:false}});
+check(inactivePlan.assignments.length===1&&inactivePlan.estimatedUnits===10&&inactivePlan.blockers.length===0,"inactive research cannot block a single controller");
+check(run({},{rolePreferences:{research:{speed:"fast",effort:"max"}},host:{...host,speedControl:false,effortControl:false}}).blockers.length===0,"inactive research ignored when other workers are active");
+const activeResearch={lanes:inactiveResearch.lanes,rolePreferences:inactiveResearch.rolePreferences};
+check(run({},activeResearch).blockers.includes("premium-speed-not-authorized"),"active research still requires premium consent");
+check(run({},{...activeResearch,premiumAuthorized:true,host:{...host,speedControl:false}}).blockers.includes("speed-control-unavailable"),"active research requires speed control");
+check(run({},{...activeResearch,premiumAuthorized:true,host:{...host,effortControl:false}}).blockers.includes("effort-control-unavailable"),"active research requires effort control");
+for(const nativeState of ["on","unknown"]){
+  check(run(singleTask,{...inactiveResearch,host:{...host,nativeState}}).blockers.includes("premium-speed-not-authorized"),"do not discount premium when native roles cannot be verified");
+}
+check(run(singleTask,{...inactiveResearch,premiumAuthorized:true,host:{...host,nativeState:"unknown"}}).blockers.includes("native-orchestration-state-unverified"),"premium authorization does not verify native state");
+check(run(singleTask,{mode:"single",speed:"fast",effort:"max",rolePreferences:{controller:{speed:"inherit",effort:"inherit"}},host:{...host,speedControl:false,effortControl:false}}).assignments.length===1,"effective controller overrides shadow inactive defaults");
+
+const integrated=route({...task,execution:{...cfg,maxWorkers:1}});check(integrated.blockers.includes("worker-budget-exceeded")&&integrated.execution.dispatchAuthorized===false,"route propagates blockers");
   return n;
 }
 console.log('PASS: '+modelCases(modelPlan,route)+' model planner assertions');

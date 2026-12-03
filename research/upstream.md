@@ -1,5 +1,7 @@
 # Upstream registry
 
+See the [capability inventory](../docs/references/upstream-capability-inventory.md) for local equivalents, deferred runtime ports and their acceptance limits.
+
 ## Ponytail
 - Repository: https://github.com/DietrichGebert/ponytail
 - Pinned commit: ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10
