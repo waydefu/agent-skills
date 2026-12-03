@@ -118,6 +118,7 @@ assert.ok(scopedReview("mixed",{deepReview:true}).checks.includes("deep-structur
 for(const facts of [
   {reviewScope:"all"},{reviewScope:null},{kind:"bug",reviewScope:"fiction"},
   {reviewScope:"technical",fictionProse:true},{reviewScope:"fiction",fictionProse:false},
+  {reviewScope:"fiction",webDesign:true},{kind:"audit",reviewScope:"fiction",webDesign:true},{kind:"feedback",reviewScope:"fiction",webDesign:true},
   {reviewScope:"mixed",writes:true},{reviewScope:"fiction",tooling:{operation:"local-edit"}},
   {reviewScope:"mixed",tooling:{operation:"rename"}},
 ]){
@@ -147,4 +148,7 @@ const nativeProse=scopedReview("fiction",{reviewRequired:true,reviewAvailable:tr
 assert.equal(nativeProse.execution.orchestrator,"native");
 assert.deepEqual(nativeProse.execution.assignments,[]);
 assert.ok(nativeProse.blockers.includes("native-independent-review-not-verified"));
+assert.deepEqual(scopedReview("fiction",{webDesign:false}).skills,prose.skills);
+assert.ok(scopedReview("mixed",{webDesign:true}).skills.includes("web-design-engineering"));
+assert.ok(scopedReview("technical",{webDesign:true}).skills.includes("web-design-engineering"));
 console.log("PASS: scoped prose, technical and mixed review CLI contract");

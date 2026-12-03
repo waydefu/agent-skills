@@ -17,6 +17,7 @@ export function route(input) {
   if(scoped){
     if(!["review","audit","feedback"].includes(k)||!["fiction","technical","mixed"].includes(scope))throw new TypeError("invalid reviewScope for task kind");
     if(f.writes===true)throw new TypeError("scoped review is read-only; re-route separately for an authorized change");
+    if(scope==="fiction"&&f.webDesign===true)throw new TypeError("fiction-only review conflicts with webDesign; use mixed review for both targets");
     if((scope==="technical"&&f.fictionProse===true)||(scope!=="technical"&&f.fictionProse===false))throw new TypeError("reviewScope conflicts with fictionProse");
   }
   const proseOnly=scope==="fiction", proseReview=proseOnly||scope==="mixed";

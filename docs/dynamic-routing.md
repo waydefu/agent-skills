@@ -44,6 +44,6 @@ For `kind:"review"`, `"audit"`, or `"feedback"`, use optional `reviewScope`:
 - `technical`: use the existing engineering review for code.
 - `mixed`: use one review brief with separate manuscript and code targets. Apply fiction criteria to the manuscript and engineering criteria to the code; load each skill once.
 
-Omitting `reviewScope` preserves existing outputs, including the additive `fictionProse:true` hint. Do not pass a contradictory hint with an explicit scope. Scoped review is read-only; perform authorized fixes as a separate task. Required reviewer checks, unavailable-reviewer blockers, and native orchestration boundaries still apply across all scopes.
+Omitting `reviewScope` preserves existing outputs, including the additive `fictionProse:true` hint. Do not pass a contradictory hint with an explicit scope: `reviewScope:"fiction"` rejects `webDesign:true`. For manuscript and web/code review together use `mixed`; technical web review may use `technical` with `webDesign:true`. Scoped review is read-only; perform authorized fixes as a separate task. Required reviewer checks, unavailable-reviewer blockers, and native orchestration boundaries still apply across all scopes.
 
 Scout also rejects write tooling operations `rename` and `local-edit` at the tool planner boundary, including CLI composition; read operations remain advisory.
