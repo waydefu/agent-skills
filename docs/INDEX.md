@@ -3,7 +3,7 @@ Start with [AGENTS](../AGENTS.md) for authority and [architecture](ARCHITECTURE.
 
 | Topic | Reference |
 | --- | --- |
-| Governance | [Setup and remaining live actions](governance/SETUP.md), [bootstrap skill](../skills/repository-governance-bootstrap/SKILL.md) |
+| Governance | [Live setup, evidence and rollback](governance/SETUP.md), [bootstrap skill](../skills/repository-governance-bootstrap/SKILL.md) |
 | Markdown and collaboration | [Markdown policy](governance/MARKDOWN.md), [cross-model protocol](governance/COLLABORATION.md) |
 | Decision | [ADR 0001](adr/0001-governance-baseline.md) |
 | Skill selection | [Dynamic routing](dynamic-routing.md), [skill catalog](../skills/README.md) |

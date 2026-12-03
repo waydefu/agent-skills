@@ -10,16 +10,21 @@ function gh(argv){
  if(result.error||result.status!==0)throw Error('gh operation failed; check authentication, repo permissions and current state. Prior successful changes may remain.');
  return result.stdout;
 }
+function listLabels(){
+ const raw=gh(['api','--hostname','github.com','--paginate','--jq','.[]','repos/'+repo+'/labels?per_page=100']).trim();
+ if(!raw)return [];
+ const items=raw.split(/\r?\n/).filter(Boolean).map(line=>JSON.parse(line));
+ if(items.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('unexpected pagination response');
+ return items;
+}
 try{
  const dictionary=JSON.parse(readFileSync(new URL('../governance/labels.json',import.meta.url),'utf8'));
- const pages=JSON.parse(gh(['api','--hostname','github.com','--paginate','--slurp','repos/'+repo+'/labels?per_page=100']));
- if(!Array.isArray(pages)||pages.some(p=>!Array.isArray(p)))throw Error('unexpected pagination response');
- const plan=labelPlan(dictionary,pages.flat());
+ const plan=labelPlan(dictionary,listLabels());
  console.log(JSON.stringify({repo,apply,plan},null,2));
  if(apply){
   for(const x of plan.create)gh(['label','create',x.name,'--repo','github.com/'+repo,'--color',x.color,'--description',x.description]);
   for(const x of plan.update)gh(['label','edit',x.name,'--repo','github.com/'+repo,'--color',x.color,'--description',x.description]);
-  const remaining=labelPlan(dictionary,JSON.parse(gh(['api','--hostname','github.com','--paginate','--slurp','repos/'+repo+'/labels?per_page=100'])).flat());
+  const remaining=labelPlan(dictionary,listLabels());
   if(remaining.create.length||remaining.update.length)throw Error('label drift after apply');
   console.log('Label sync verified; unmanaged labels preserved.');
  }else console.log('Preview only; no changes.');
