@@ -8,12 +8,12 @@ function modelCases(modelPlan,route){
   const task={kind:"feature",risk:"high",size:"large",budget:"ample",independentTasks:true,agentsAvailable:true,reviewAvailable:true};
   const run=(t={},c={})=>{const f={...task,...t};return modelPlan(f,route(f),{...cfg,...c});};
   let n=0;const check=(v,s)=>{if(!v)throw Error(s);n++;};
-  const v=run();check(v.actualMode==="heterogeneous"&&v.assignments.length===3&&v.estimatedUnits===20,"adaptive");check(v.assignments.find(x=>x.role==="review").id==="independent-review","review identity");
-  check(run({},{mode:"homogeneous"}).actualMode==="homogeneous","same model");check(run({},{mode:"single"}).blockers.includes("single-agent-conflicts-with-required-review"),"mandatory review");
-  check(run({risk:"low",size:"single"},{lanes:[],mode:"single"}).actualMode==="single","simple single");
-  check(run({},{host:{...host,perAgentModel:false}}).actualMode==="homogeneous","capability fallback");
+  const v=run();check(v.plannedMode==="heterogeneous"&&v.assignments.length===3&&v.estimatedUnits===20,"adaptive");check(v.assignments.find(x=>x.role==="review").id==="independent-review","review identity");
+  check(run({},{mode:"homogeneous"}).plannedMode==="homogeneous","same model");check(run({},{mode:"single"}).blockers.includes("single-agent-conflicts-with-required-review"),"mandatory review");
+  check(run({risk:"low",size:"single"},{lanes:[],mode:"single"}).plannedMode==="single","simple single");
+  check(run({},{host:{...host,perAgentModel:false}}).plannedMode==="homogeneous","capability fallback");
   check(run({},{host:{...host,perAgentModel:false},mode:"heterogeneous"}).blockers.includes("per-agent-model-control-unavailable"),"strict heterogeneous");
-  check(run({},{host:{...host,perAgentModel:false},mode:"heterogeneous",fallbackAuthorized:true}).actualMode==="homogeneous","authorized fallback");
+  check(run({},{host:{...host,perAgentModel:false},mode:"heterogeneous",fallbackAuthorized:true}).plannedMode==="homogeneous","authorized fallback");
   check(run({},{host:{...host,nativeState:"on"}}).orchestrator==="native"&&run({},{host:{...host,nativeState:"on"}}).assignments.length===0,"one orchestrator");
   check(run({},{host:{...host,nativeState:"on"},budgetLimit:100}).blockers.includes("native-budget-not-enforceable"),"native budget");
   check(run({},{host:{...host,nativeState:"unknown"}}).blockers.includes("native-orchestration-state-unverified"),"unknown state");
@@ -35,6 +35,13 @@ function modelCases(modelPlan,route){
   check(run({approvalPending:true}).blockers.includes("approval-pending"),"existing gate");
   let bad=false;try{run({},{lanes:[{id:"impl",role:"implementation"},{id:"impl",role:"research"}]});}catch(e){bad=e instanceof TypeError;}check(bad,"duplicate lane");
   for(const budgetLimit of [-1,1.2,Infinity]){let ok=false;try{run({},{budgetLimit});}catch(e){ok=e instanceof TypeError;}check(ok,"invalid budget");}
+  const mixed=run({},{premiumAuthorized:true,rolePreferences:{review:{effort:"high",speed:"fast"}}});
+  check(mixed.assignments.find(a=>a.role==="review").effort==="high"&&mixed.assignments.find(a=>a.role==="implementation").effort==="inherit"&&mixed.estimatedUnits===27,"role-specific profile");
+  check(run({},{rolePreferences:{review:{speed:"fast"}}}).blockers.includes("premium-speed-not-authorized"),"role premium consent");
+  check(run({},{host:{...host,observedSpeed:"fast"}}).blockers.includes("premium-speed-not-authorized"),"inherited premium");
+  check(run({},{host:{...host,nativeState:"on"},speed:"fast"}).blockers.includes("premium-speed-not-authorized"),"native premium consent");
+  check(run({},{rolePreferences:{review:{effort:"max"}}}).blockers.includes("no-qualified-profile:review"),"role effort not available");
+  const integrated=route({...task,execution:{...cfg,maxWorkers:1}});check(integrated.blockers.includes("worker-budget-exceeded")&&integrated.execution.dispatchAuthorized===false,"route propagates blockers");
   return n;
 }
 console.log('PASS: '+modelCases(modelPlan,route)+' model planner assertions');

@@ -3,13 +3,17 @@ export function modelPlan(task,route,config){
   const isObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
   const fail=msg=>{throw new TypeError(msg);};
   const strict=(o,keys,label)=>{if(!isObj(o)||Object.keys(o).some(k=>!keys.includes(k)))fail("invalid "+label);};
-  strict(config,["host","models","currentModel","mode","orchestrator","speed","effort","premiumAuthorized","fallbackAuthorized","budgetLimit","usedUnits","maxWorkers","maxConcurrent","retryReserve","lanes"],"execution config");
+  strict(config,["host","models","currentModel","mode","orchestrator","speed","effort","premiumAuthorized","fallbackAuthorized","budgetLimit","usedUnits","maxWorkers","maxConcurrent","retryReserve","lanes","rolePreferences"],"execution config");
   const h=config.host;
-  strict(h,["delegation","perAgentModel","effortControl","speedControl","nativeState"],"host");
+  strict(h,["delegation","perAgentModel","effortControl","speedControl","nativeState","observedSpeed"],"host");
   for(const k of ["delegation","perAgentModel","effortControl","speedControl"])if(typeof h[k]!=="boolean")fail("missing verified host "+k);
   if(!["off","on","unknown","unsupported"].includes(h.nativeState))fail("invalid native state");
+  if("observedSpeed" in h&&!["standard","fast","ultrafast","unknown"].includes(h.observedSpeed))fail("invalid observed speed");
   const modes=["adaptive","single","homogeneous","heterogeneous"],speeds=["inherit","standard","fast","ultrafast"],efforts=["inherit","low","medium","high","xhigh","max"],roles=["controller","research","implementation","review"];
   const mode=config.mode??"adaptive",orchestrator=config.orchestrator??"auto",speed=config.speed??"inherit",effort=config.effort??"inherit";
+  const overrides=config.rolePreferences??{};
+  strict(overrides,roles,"role preferences");
+  for(const [role,pref] of Object.entries(overrides)){strict(pref,["effort","speed"],"role preference "+role);if("effort" in pref&&!efforts.includes(pref.effort))fail("invalid role effort");if("speed" in pref&&!speeds.includes(pref.speed))fail("invalid role speed");}
   if(!modes.includes(mode)||!["auto","framework","native"].includes(orchestrator)||!speeds.includes(speed)||!efforts.includes(effort))fail("invalid model preference");
   for(const k of ["premiumAuthorized","fallbackAuthorized"])if(k in config&&typeof config[k]!=="boolean")fail("invalid "+k);
   const limit=config.budgetLimit??null,used=config.usedUnits??0,maxWorkers=config.maxWorkers??2,maxConcurrent=config.maxConcurrent??2,retryReserve=config.retryReserve??0;
@@ -29,8 +33,11 @@ export function modelPlan(task,route,config){
   for(const l of lanes){strict(l,["id","role"],"lane");if(typeof l.id!=="string"||!l.id||laneIds.has(l.id)||!["research","implementation"].includes(l.role))fail("invalid or duplicate lane");laneIds.add(l.id);}
   const blockers=new Set(route.blockers),notes=[],assignments=[];
   const mandatory=route.independentReview==="required";
-  const result=()=>({requestedMode:mode,actualMode:assignments.length===0?"unresolved":new Set(assignments.map(x=>x.model)).size>1?"heterogeneous":assignments.length>1?"homogeneous":"single",orchestrator:owner,assignments,estimatedUnits:estimate,budgetLimit:limit,usedUnits:used,maxConcurrent:concurrency,blockers:[...blockers],notes,advisoryOnly:true,dispatchAuthorized:false});
+  const result=()=>({requestedMode:mode,plannedMode:assignments.length===0?"unresolved":new Set(assignments.map(x=>x.model)).size>1?"heterogeneous":assignments.length>1?"homogeneous":"single",orchestrator:owner,assignments,estimatedUnits:estimate,budgetLimit:limit,usedUnits:used,maxConcurrent:concurrency,blockers:[...blockers],notes,advisoryOnly:true,dispatchAuthorized:false});
   let owner="framework",estimate=null,concurrency=0;
+  const requestedProfiles=[{effort,speed},...Object.values(overrides).map(p=>({effort:p.effort??effort,speed:p.speed??speed}))];
+  const premiumRequested=requestedProfiles.some(p=>["fast","ultrafast"].includes(p.speed)||(p.speed==="inherit"&&["fast","ultrafast"].includes(h.observedSpeed)));
+  if(premiumRequested&&!config.premiumAuthorized){blockers.add("premium-speed-not-authorized");return result();}
   if(h.nativeState==="unknown"){blockers.add("native-orchestration-state-unverified");return result();}
   if(h.nativeState==="on"){
     owner="native";
@@ -45,10 +52,8 @@ export function modelPlan(task,route,config){
   const eligible=config.models.filter(m=>m.available&&m.authorized);
   const current=eligible.find(m=>m.id===config.currentModel);
   if(!current){blockers.add("current-model-unavailable-or-unauthorized");return result();}
-  let requestedSpeed=speed,requestedEffort=effort;
-  if(["fast","ultrafast"].includes(speed)&&!config.premiumAuthorized){blockers.add("premium-speed-not-authorized");return result();}
-  if(speed!=="inherit"&&!h.speedControl){blockers.add("speed-control-unavailable");return result();}
-  if(effort!=="inherit"&&!h.effortControl){blockers.add("effort-control-unavailable");return result();}
+  if(requestedProfiles.some(p=>p.speed!=="inherit")&&!h.speedControl){blockers.add("speed-control-unavailable");return result();}
+  if(requestedProfiles.some(p=>p.effort!=="inherit")&&!h.effortControl){blockers.add("effort-control-unavailable");return result();}
   const tasks=[{id:"controller",role:"controller"}];
   const shouldDelegate=route.workflow==="subagent"&&mode!=="single";
   if(shouldDelegate){
@@ -65,6 +70,7 @@ export function modelPlan(task,route,config){
   const topology=mode==="single"||mode==="homogeneous"||!h.perAgentModel?"same":"flexible";
   if(mode==="heterogeneous"&&!h.perAgentModel){if(!config.fallbackAuthorized){blockers.add("per-agent-model-control-unavailable");return result();}notes.push("Explicit fallback to one model; heterogeneous control unavailable.");}
   for(const t of tasks){
+    const requestedSpeed=overrides[t.role]?.speed??speed,requestedEffort=overrides[t.role]?.effort??effort;
     const pool=t.role==="controller"||topology==="same"?[current]:eligible;
     const options=[];
     for(const m of pool){
@@ -92,8 +98,8 @@ export function modelPlan(task,route,config){
   }
   if(limit!==null&&(estimate===null||used+estimate>limit))blockers.add(estimate===null?"budget-estimate-unknown":"estimated-budget-exceeded");
   if(estimate===null)notes.push("No complete comparable cost estimate; do not claim savings.");
-  if(requestedSpeed==="inherit")notes.push("Inherited speed is observed by host, not switched by planner; verify premium authorization before executing.");
-  if(requestedEffort==="inherit")notes.push("Inherited effort is not a known numeric reasoning budget.");
+  if(assignments.some(a=>a.speed==="inherit"))notes.push("Inherited speed is observed by host, not switched by planner; verify premium authorization before executing.");
+  if(assignments.some(a=>a.effort==="inherit"))notes.push("Inherited effort is not a known numeric reasoning budget.");
   concurrency=Math.min(maxConcurrent,Math.max(0,assignments.length-1));
   return result();
 }
