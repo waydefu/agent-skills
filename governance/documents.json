@@ -45,6 +45,10 @@
     {
       "topic": "source attribution",
       "path": "research/upstream.md"
+    },
+    {
+      "topic": "product roadmap",
+      "path": "docs/ROADMAP.md"
     }
   ]
 }
