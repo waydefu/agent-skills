@@ -2,7 +2,7 @@
 
 Refs [#17](https://github.com/waydefu/agent-skills/issues/17), [#11](https://github.com/waydefu/agent-skills/issues/11). This is a test procedure, not a supported-release announcement. Every host check starts NOT_RUN. See [official plugin testing](https://code.claude.com/docs/en/plugins), [plugin lifecycle](https://code.claude.com/docs/en/plugins-reference) and [settings](https://code.claude.com/docs/en/settings); confirm the installed CLI supports each operation.
 
-[Local lifecycle results and fixed-snapshot procedure](claude-local-lifecycle.md) cover install mechanics only.
+[Local lifecycle](claude-local-lifecycle.md) covers install mechanics; [direct PR review](claude-direct-review.md) has a separate manual test.
 
 ## 1. Preflight and session-only load
 
