@@ -106,5 +106,17 @@
   "repository-agent-collaboration": {
     "source": "Local governance synthesis",
     "path": "skills/repository-agent-collaboration/SKILL.md"
+  },
+  "web-design-engineering": {
+    "source": "Domain synthesis; see research/domain-skills.md",
+    "path": "skills/web-design-engineering/SKILL.md"
+  },
+  "fiction-prose-craft": {
+    "source": "Domain synthesis; see research/domain-skills.md",
+    "path": "skills/fiction-prose-craft/SKILL.md"
+  },
+  "repository-scout": {
+    "source": "Domain synthesis; see research/domain-skills.md",
+    "path": "skills/repository-scout/SKILL.md"
   }
 }

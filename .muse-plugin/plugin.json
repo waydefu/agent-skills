@@ -101,6 +101,18 @@
       {
         "id": "repository-agent-collaboration",
         "path": "skills/repository-agent-collaboration/SKILL.md"
+      },
+      {
+        "id": "web-design-engineering",
+        "path": "skills/web-design-engineering/SKILL.md"
+      },
+      {
+        "id": "fiction-prose-craft",
+        "path": "skills/fiction-prose-craft/SKILL.md"
+      },
+      {
+        "id": "repository-scout",
+        "path": "skills/repository-scout/SKILL.md"
       }
     ],
     "commands": [],
