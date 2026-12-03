@@ -20,4 +20,6 @@ For code navigation or output filtering, use verified tooling facts and [optiona
 
 Use kind markdown for document governance; kind collaboration or crossModelCollaboration=true with actual task kind for repository coordination. Standalone kinds default read-only; writes=true only for authorized changes. Do not preload collaboration for ordinary single-agent work.
 
+For review/audit/feedback, set `reviewScope` to `fiction` (manuscript only), `technical` (code only), or `mixed` (both). In mixed review, bind technical review to the code and literary review to the manuscript in the same brief; each skill is loaded once. Preserve any required separate reviewer. Scoped review does not allow edits; re-route as a separate authorized change to implement feedback.
+
 For web design use kind web-design or webDesign=true; fiction kind fiction or fictionProse=true; unfamiliar external repo use read-only repository-scout. Do not load domain skills for unrelated tasks. No domain route authorizes a browser, network scan, downloader, or execution of foreign code.
