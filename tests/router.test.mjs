@@ -1,3 +1,6 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { route } from '../router/route.mjs';
 const registry=JSON.parse(readFileSync(new URL('../router/registry.json',import.meta.url),'utf8'));
@@ -36,3 +39,55 @@ function runCases(route,registry) {
   return count;
 }
 console.log('PASS: '+runCases(route,registry)+' routing cases');
+
+
+const cliPath=fileURLToPath(new URL('../router/cli.mjs',import.meta.url));
+const bug={kind:"bug",risk:"low",size:"single",budget:"tight"};
+const runCli=(facts)=>spawnSync(process.execPath,[cliPath,JSON.stringify({...bug,...facts})],{encoding:"utf8",timeout:10000});
+function fromCli(facts){
+  const result=runCli(facts);
+  assert.equal(result.status,0,result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+const diagnosis=fromCli({writes:false});
+assert.deepEqual(diagnosis.skills,["evidence-first-debugging"]);
+assert.deepEqual(diagnosis.phases.map(p=>p.phase),["diagnose"]);
+assert.equal(diagnosis.mode,"off");
+assert.equal(diagnosis.workflow,"direct");
+assert.ok(diagnosis.checks.includes("reproduce-and-classify"));
+assert.ok(diagnosis.checks.includes("diagnosis-only-stop-before-write"));
+assert.ok(!diagnosis.checks.includes("regression-or-behavior-test"));
+assert.ok(!fromCli({writes:false,mode:"ultra",behaviorChange:true}).phases.some(p=>p.phase==="implement"));
+const repair=fromCli({writes:true});
+assert.deepEqual(fromCli({}),repair);
+assert.ok(repair.phases.some(p=>p.phase==="implement"));
+assert.ok(repair.checks.includes("regression-or-behavior-test"));
+
+const references={operation:"references",nativeLsp:"verified",projectVerified:true,languageVerified:true,worktreeIsolated:true};
+assert.equal(fromCli({writes:false,tooling:references}).tooling.navigation,"native-lsp");
+for(const kind of ["bug","review","repository-scout"]){
+  for(const operation of ["local-edit","rename"]){
+    const result=runCli({kind,writes:false,tooling:{operation}});
+    assert.equal(result.status,2,kind+" "+operation);
+    assert.match(result.stderr,/read-only/);
+    assert.equal(result.stdout,"");
+  }
+}
+assert.equal(fromCli({writes:true,tooling:{operation:"local-edit"}}).tooling.navigation,"native-file-tools");
+assert.equal(fromCli({tooling:{operation:"local-edit"}}).tooling.navigation,"native-file-tools");
+
+for(const facts of [{risk:"high",size:"large",independentTasks:true,agentsAvailable:true},{reviewRequired:true}]){
+  const review=fromCli({writes:false,...facts});
+  assert.equal(review.independentReview,"required");
+  assert.equal(review.workflow,"direct");
+  assert.ok(review.blockers.includes("independent-review-unavailable"));
+  assert.ok(!review.phases.some(p=>p.phase==="implement"));
+  assert.ok(!fromCli({writes:false,...facts,reviewAvailable:true}).blockers.includes("independent-review-unavailable"));
+}
+const gated=fromCli({writes:false,verificationClaim:true,approvalPending:true});
+assert.ok(gated.checks.includes("claim-bound-evidence"));
+assert.ok(gated.checks.includes("verify-required-authorization"));
+assert.ok(gated.blockers.includes("approval-pending"));
+assert.ok(!gated.checks.includes("regression-or-behavior-test"));
+console.log("PASS: explicit read-only public CLI contract");
