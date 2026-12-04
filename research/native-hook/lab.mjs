@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {closeSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {join, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -24,15 +24,22 @@ const env = {...process.env};
 delete env.NODE_OPTIONS;
 delete env.NODE_PATH;
 
-function run(exe, args, cwd, input = '{}', timeout = 5000) {
-  const p = spawnSync(exe, args, {cwd, env, input, timeout, shell:false, maxBuffer: 256*1024});
+function run(exe, args, cwd, stdinPath, timeout = 5000) {
+  const fd = stdinPath === undefined ? undefined : openSync(stdinPath, 'r');
+  let p;
+  try {
+    p = spawnSync(exe, args, {cwd, env, stdio:[fd ?? 'ignore','pipe','pipe'],
+      timeout, shell:false, maxBuffer: 256*1024});
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
   if (p.error || p.signal || p.status === null)
     throw new Error(exe + ': ' + (p.error?.code ?? p.signal ?? 'no exit status'));
   return {status:p.status, stdout:p.stdout, stderr:p.stderr};
 }
 
 function required(exe, args, cwd, timeout) {
-  const p = run(exe, args, cwd, '', timeout);
+  const p = run(exe, args, cwd, undefined, timeout);
   if (p.status !== 0) throw new Error(exe + ' failed: ' + p.stderr.toString('utf8').slice(0, 1000));
   return p.stdout.toString('utf8').trim();
 }
@@ -76,12 +83,21 @@ function header(frames) {
 
 function parity(binary, dir) {
   const cases=[...valid,...invalid].map(a=>[a,'{}']).concat(extras);
-  for (const [a,input] of cases) {
-    const want=ref(a,dir,input);
-    if (invalid.includes(a))
-      assert.deepEqual(want,{status:1,stdout:Buffer.alloc(0),stderr:Buffer.from('agent-skills hook: invalid hook arguments\n')});
-    else assert.equal(want.status,0);
-    assert.deepEqual(run(binary,a,dir,input),want,'parity: '+JSON.stringify(a));
+  // Both implementations ignore stdin; a file avoids a race with a child
+  // exiting before spawnSync has delivered the piped fixture.
+  const fixtures = mkdtempSync(join(dir,'stdin-'));
+  const stdinPath = join(fixtures,'payload');
+  try {
+    for (const [a,input] of cases) {
+      writeFileSync(stdinPath,input);
+      const want=ref(a,dir,stdinPath);
+      if (invalid.includes(a))
+        assert.deepEqual(want,{status:1,stdout:Buffer.alloc(0),stderr:Buffer.from('agent-skills hook: invalid hook arguments\n')});
+      else assert.equal(want.status,0);
+      assert.deepEqual(run(binary,a,dir,stdinPath),want,'parity: '+JSON.stringify(a));
+    }
+  } finally {
+    rmSync(fixtures,{recursive:true,force:true});
   }
   return cases.length;
 }
