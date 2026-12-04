@@ -14,6 +14,13 @@ const report=s=>analyzeText(s,rules,book);
 const idiom='  > 😀 她仍心有餘悸。';
 const idiomHit=report(idiom).rules.find(r=>r.id==='cliche.emotion-idiom')?.hits[0];
 check(idiomHit?.match==='心有餘悸'&&idiom.slice(idiomHit.column-1,idiomHit.column-1+idiomHit.match.length)===idiomHit.match,'curated idiom preserves UTF-16 source');
+for(const phrase of ['熱淚盈眶','淚流滿面','如釋重負']){
+  const original='  > 😀 她'+phrase+'。';
+  const hit=report(original).rules.find(r=>r.id==='cliche.emotion-idiom')?.hits[0];
+  check(hit?.line===1&&hit.column===9&&hit.match===phrase&&original.slice(hit.column-1,hit.column-1+hit.match.length)===phrase,'curated Traditional idiom '+phrase);
+}
+check(!report('第一章：如釋重負\n她捧著花回家。').rules.some(r=>r.id==='cliche.emotion-idiom'),'chapter title excluded');
+check(detectionView('淚痕、負重')==='淚痕、負重','no global tears/burden coercion');
 const simileDensity=fingerprint(['雨聲仿佛遠去。']).density.simile;
 check(simileDensity>0,'baseline simile detected');
 for(const alias of ['仿佛','仿彿','彷佛','彷彿']){

@@ -57,6 +57,11 @@ for(const nativeState of ["on","unknown"]){
 check(run(singleTask,{...inactiveResearch,premiumAuthorized:true,host:{...host,nativeState:"unknown"}}).blockers.includes("native-orchestration-state-unverified"),"premium authorization does not verify native state");
 check(run(singleTask,{mode:"single",speed:"fast",effort:"max",rolePreferences:{controller:{speed:"inherit",effort:"inherit"}},host:{...host,speedControl:false,effortControl:false}}).assignments.length===1,"effective controller overrides shadow inactive defaults");
 
+const pendingUnknown=run(singleTask,{...inactiveResearch,host:{...host,nativeState:"unknown"}});
+check(pendingUnknown.blockers.includes("premium-speed-not-authorized")&&pendingUnknown.blockers.includes("native-orchestration-state-unverified")&&pendingUnknown.dispatchAuthorized===false&&pendingUnknown.assignments.length===0,"independent native state and premium gates survive together");
+const pendingNative=run({approvalPending:true},{host:{...host,nativeState:"on"},speed:"fast",orchestrator:"framework",mode:"single",budgetLimit:100});
+check(pendingNative.orchestrator==="native"&&pendingNative.assignments.length===0&&pendingNative.dispatchAuthorized===false&&["approval-pending","premium-speed-not-authorized","disable-native-before-framework-dispatch","native-topology-not-verified","native-budget-not-enforceable","native-independent-review-not-verified"].every(x=>pendingNative.blockers.includes(x)),"native owner and all independent blockers retained");
+
 const integrated=route({...task,execution:{...cfg,maxWorkers:1}});check(integrated.blockers.includes("worker-budget-exceeded")&&integrated.execution.dispatchAuthorized===false,"route propagates blockers");
   return n;
 }

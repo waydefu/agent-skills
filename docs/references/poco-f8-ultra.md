@@ -21,6 +21,15 @@ F8 的日用狀態與操作權威在 GPU：[三條紅線](https://github.com/way
 
 工具按需使用。原生讀檔足夠就不加 MCP；RTK 不列為預設。若要引入新工具，以同一任務和同等品質比較總耗時、重試和漏失證據；有實測資料再記用量。見[工具指南](../tooling-setup.md)。
 
-## #11 現況（2026-12-03）
+## #11 驗收矩陣
 
-[Claude 試點 #16](https://github.com/waydefu/agent-skills/pull/16)只驗到 headless 下兩個專案的部分技能內容一致；自動選技仍 HOLD。不代表桌面版或第二宿主通過。下次逐題記錄宿主／ABI、專案、固定版本、預期與實際技能、手動或自動入口、內容摘要雜湊及結果。先測日常中英文問法與不該啟動技能的反例，再測第二宿主、版本切換和回退；不提交原始會話。
+手動調用、宿主唯讀限制和自動發現分開記錄。F8 實測未標明 Native／PRoot ABI，不以 Cloud 或推測補上。
+
+| 宿主 | 案例與結果 |
+| --- | --- |
+| F8 隔離：Claude Code 2.1.330／Haiku 5.5 | [PR #25](https://github.com/waydefu/agent-skills/pull/25) 的 `7ea40d8`，E1（F8 規則）手動唯讀試點 PASS：有差異和 CI 的案例、缺可核對 CI 的案例各兩次。4/4 展開固定技能本文；工具只有 Read、Skill、WebFetch，無 MCP。WebFetch 只能部分核對 CI，須區分無法核對和確認不存在。`ec30016` 只加研究文件，未另行實測。 |
+| 同宿主、同一固定版本：E1 + E2（clinic 規則） | 雙專案完整矩陣未完成。按 [PR #25 驗收步驟](https://github.com/waydefu/agent-skills/blob/ec300160379140b1a3cafb2b72b9a1adfcb1572e/docs/references/claude-direct-review.md#acceptance-not-a-host-support-claim) 各跑三個新會話，核對有效工具、技能版本、專案規則及缺證據反例。早期 E2 展開過舊版，不能視為新版隔離驗收。 |
+| 第二個實際使用的 F8 宿主（OpenCode 為候選） | NOT_RUN。先核對宿主版本及 ABI，在兩個隔離專案從同一固定版本手動讀回，再分欄驗唯讀、反例、自動發現、hook／worker／重入和移除。不改現役設定。 |
+| Cloud | [試點 #16](https://github.com/waydefu/agent-skills/pull/16) 的 headless 證據不替代 F8。 |
+
+同源更新／回退尚未驗收，自然語句自動選技仍 HOLD。結果回報至 [#11](https://github.com/waydefu/agent-skills/issues/11)；不提交登入資訊或原始會話。

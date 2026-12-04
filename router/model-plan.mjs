@@ -39,7 +39,7 @@ export function modelPlan(task,route,config){
   const requestsPremium=profiles=>profiles.some(p=>["fast","ultrafast"].includes(p.speed)||(p.speed==="inherit"&&["fast","ultrafast"].includes(h.observedSpeed)));
   // Native orchestration may use roles the framework cannot enumerate.
   if(["on","unknown"].includes(h.nativeState)&&!config.premiumAuthorized&&requestsPremium([{effort,speed},...Object.keys(overrides).map(profileFor)])){
-    blockers.add("premium-speed-not-authorized");return result();
+    blockers.add("premium-speed-not-authorized");
   }
   if(h.nativeState==="unknown"){blockers.add("native-orchestration-state-unverified");return result();}
   if(h.nativeState==="on"){
