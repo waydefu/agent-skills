@@ -19,6 +19,16 @@ One explicitly installed package per supported host, one canonical catalog, one 
 
 R1 is the critical path. R2 inventory, R3 contract fixes and R4 bounded research may proceed independently; shared router/registry/adapter changes integrate serially. R1 need not wait for optional upstream features or native Hook. D1 validates the common product, never defines generic policy.
 
+### R4: native Hook pilot and next gate
+
+Cloud pilot, 2026-12-04, [Node baseline `ea798ff`](https://github.com/waydefu/agent-skills/blob/ea798ff10ed82282e86d3b4a8fd808e6acec2b8b/hooks/session-start.mjs): C17, C++17 and Rust fixed-payload prototypes each matched the baseline's exit code, stdout and stderr in 15/15 cases. Controller and worker events, invalid arguments, and ignored-stdin behavior were covered. This validates CLI parity for a frozen snapshot, not host execution. See the [Claude Hook output contract](https://code.claude.com/docs/en/hooks#add-context-for-claude).
+
+On Linux x86_64/glibc 2.41, 40 fresh processes per candidate with warm OS cache gave median/p95 launch-to-capture times (ms): Node 73.479/89.376, C17 1.053/1.268, C++17 1.982/2.277, Rust 1.285/1.533. Results include caller overhead; they do not measure F8, memory, model latency or token savings.
+
+- Advance C17 as the first F8 candidate. Keep Node as the default and fallback. A frozen payload must be regenerated and rebuilt when its source changes; reject stale builds.
+- With separate device approval, test Native Android/Bionic ARM64 and PRoot/glibc ARM64 independently. Repeat exit/output parity, record exact toolchain/ABI, warmed and cold-start measurements, RSS/PSS where reliable, and binary footprint. Check actual host delivery once per applicable event and prove explicit rollback to the pinned Node path.
+- No adoption until reproducible builds, scoped host parity, a meaningful measured benefit and rollback all pass. No production Hook change or R1 release dependency. Track evidence in [#20](https://github.com/waydefu/agent-skills/issues/20).
+
 ## Release gates
 
 - Preview: pinned package and one actual host/version/environment passes install, ordinary prompt routing, task quality, permission denial, second-project rules, update, uninstall and rollback. Verify controller/worker/compaction where applicable. Other hosts remain candidates.
