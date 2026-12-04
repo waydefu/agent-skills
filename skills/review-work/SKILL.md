@@ -6,6 +6,16 @@ license: MIT
 
 # review-work
 
+## Direct technical review
+
+When explicitly invoked for a PR or code diff, begin with the requested review and the project rules. Skip a redundant router pass; a project-required router or reviewer remains binding. Pure manuscript and mixed requests need the appropriate scoped workflow, not this technical shortcut.
+
+This entry is strictly read-only. Use existing local files, PR metadata and diff, and CI results for the reviewed head. Do not clone, fetch into a checkout, copy files, create a worktree or temporary files/directories (including `/tmp`), or write shell output to disk. Do not run tests, builds, or repository scripts. Do not edit files, post reviews, push or merge. Apply these limits to any downstream review methods, tool calls and independent reviewers in this entry.
+
+If you lack files, checks or access, report the gap as **not verified** and say what you did check. If a required check or reviewer is unavailable within scope, report it as a blocker. If an operation is denied or outside this scope, stop that operation. Do not request permission to run it or retry through another tool. For requested fixes or fresh verification that requires execution or writes, finish the read-only report and use a separately authorized workflow.
+
+## Review procedure
+
 Bind requirements, base/head and affected code. Choose exactly one technical review method for scope (Ponytail Review for diff, Audit for repo). Add spec compliance, security, correctness, regressions, integration and acceptance to the same review brief rather than dispatching another equivalent reviewer. Independent review means a separate actual reviewer; self-review must be labeled as such. Respect host and user requirements; missing mandatory reviewer blocks completion.
 
 For feedback, inspect the referenced code and tests, classify severity, validate claims, and explain disagreements with evidence. In explicit read-only or scoped review, report proposed fixes without editing; fix valid issues in focused batches only on a separately authorized write route. In mixed review, apply this technical method to the code only. Re-review changed ranges for fixes, then whole branch when required. Record unresolved findings, decisions and limitations. Required safety and verification issues cannot be deferred to satisfy a retry cap. Use verification-integrity for verdicts, safe-git-ci-discipline for merge authorization.
