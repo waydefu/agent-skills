@@ -8,6 +8,7 @@ Additional influences (pinned source and per-file attribution in [peer integrati
 - [Supersynergy/agent-token-saver](https://github.com/Supersynergy/agent-token-saver/tree/593149c3cd48b2c89fdd7ff6433c72a5df529378)
 - [Supersynergy/agent-token-saver-skill-router](https://github.com/Supersynergy/agent-token-saver-skill-router/tree/613f58cf12c782793c3423a290dabedd7b804256)
 - [cursor/plugins](https://github.com/cursor/plugins/tree/ee0b0d82edfc0b352f78943a4703b7866d0f98e6)
+- Hermes Agent (Nous Research, MIT; notice in [library/LICENSE-Hermes](library/LICENSE-Hermes)): bundled skills copied unchanged into the unregistered [skill library](library/INDEX.md) with reduced frontmatter.
 
 Indirect credit via DMI: [Trail of Bits skills](https://github.com/trailofbits/skills) and [Addy Osmani agent-skills](https://github.com/addyosmani/agent-skills). No direct code copied from these indirect sources. Respect their separate licenses. Local implementations and upstream measurements are distinct.
 
