@@ -34,7 +34,7 @@ Origin: `f8-workstation` skills are the user's own working procedures for the PO
 
 ## Batch 2 — larger Hermes skills
 
-Same origin, reduction and attribution rules as batch 1 (`hermes-skills-local`, MIT, see [LICENSE-Hermes](LICENSE-Hermes)). `xlsx` keeps its own `LICENSE` file. `systematic-debugging` is Hermes' adaptation of obra/superpowers (MIT, see [LICENSE-Superpowers](../skills/LICENSE-Superpowers)). Supporting scripts, references and templates are copied unchanged.
+Same origin, reduction and attribution rules as batch 1 (`hermes-skills-local`, MIT, see [LICENSE-Hermes](LICENSE-Hermes)). `xlsx` keeps its own `LICENSE` file. `systematic-debugging` is Hermes' adaptation of obra/superpowers (MIT, see [LICENSE-Superpowers](../skills/LICENSE-Superpowers)). Supporting scripts, references and templates are copied unchanged, with one exception: `github` drops `scripts/git-credential-token.py`, which printed a stored GitHub token to stdout (CodeQL `py/clear-text-logging-sensitive-data`); its callers now capture the token with `git credential fill` instead.
 
 | Skill | Specific use | Original description | Origin | License |
 |---|---|---|---|---|
