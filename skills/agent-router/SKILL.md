@@ -22,6 +22,6 @@ Use kind markdown for document governance; kind collaboration or crossModelColla
 
 For review/audit/feedback, set `reviewScope` to `fiction` (manuscript only), `technical` (code only), or `mixed` (both). In mixed review, bind technical review to the code and literary review to the manuscript in the same brief; each skill is loaded once. Fiction-only scope rejects webDesign=true; choose mixed for both manuscript and web/code targets. Preserve any required separate reviewer. Scoped review does not allow edits; re-route as a separate authorized change to implement feedback.
 
-Unregistered on-demand skills (F8 workstation procedures, small Hermes skills) are listed in [library/INDEX.md](../../library/INDEX.md); read one by path only when the task needs it, never as a routed or preloaded skill.
+Unregistered on-demand skills (F8 workstation procedures, Hermes skills) are listed in [library/INDEX.md](../../library/INDEX.md); read one by path only when the task needs it, never as a routed or preloaded skill.
 
 For web design use kind web-design or webDesign=true; fiction kind fiction or fictionProse=true; unfamiliar external repo use read-only repository-scout. Do not load domain skills for unrelated tasks. No domain route authorizes a browser, network scan, downloader, or execution of foreign code.
