@@ -32,7 +32,18 @@ Origin: `f8-workstation` skills are the user's own working procedures for the PO
 | [requesting-code-review](requesting-code-review/SKILL.md) | 提交前審查：安全掃描、品質關卡、自動修正。 | Pre-commit review: security scan, quality gates, auto-fix. | Hermes Agent | MIT |
 | [test-driven-development](test-driven-development/SKILL.md) | 強制 RED-GREEN-REFACTOR，先寫測試再寫程式。 | TDD: enforce RED-GREEN-REFACTOR, tests before code. | Hermes Agent | MIT |
 
-## Not yet imported (batch 2, undecided)
+## Batch 2 — larger Hermes skills
 
-Large Hermes-bundled skills stay in Hermes until a separate decision: `hermes-agent`, `github`, `google-workspace`, `xlsx`, `grounded-citations`, `systematic-debugging`, `claude-code`, `computer-use`.
+Same origin, reduction and attribution rules as batch 1 (`hermes-skills-local`, MIT, see [LICENSE-Hermes](LICENSE-Hermes)). `xlsx` keeps its own `LICENSE` file. `systematic-debugging` is Hermes' adaptation of obra/superpowers (MIT, see [LICENSE-Superpowers](../skills/LICENSE-Superpowers)). Supporting scripts, references and templates are copied unchanged.
+
+| Skill | Specific use | Original description | Origin | License |
+|---|---|---|---|---|
+| [hermes-agent](hermes-agent/SKILL.md) | 使用、設定、換主題、擴充與編排 Hermes Agent（CLI 旗標、設定檔、外掛、技能、子代理）。 | Use, configure, theme, extend, and orchestrate Hermes Agent. | Hermes Agent + Teknium | MIT |
+| [github](github/SKILL.md) | 用 gh CLI 處理 PR、issue、review、repo 與驗證，含 CI 疑難排解參考。 | GitHub via gh CLI: PRs, issues, reviews, repos, auth. | Ben Barclay, Hermes Agent | MIT |
+| [google-workspace](google-workspace/SKILL.md) | 用 gws CLI 或 Python 腳本操作 Gmail、Calendar、Drive、Docs、Sheets。 | Gmail, Calendar, Drive, Docs, Sheets via gws CLI or Python. | Nous Research | MIT |
+| [xlsx](xlsx/SKILL.md) | 建立、讀取、編輯 Excel .xlsx 活頁簿與 CSV。 | Create, read, edit Excel .xlsx workbooks and CSVs. | Nous Research | MIT |
+| [grounded-citations](grounded-citations/SKILL.md) | 回答與文件都要附可驗證的引用來源，不憑記憶。 | Ground answers and documents in cited, verifiable sources. | Hermes Agent + Teknium | MIT |
+| [systematic-debugging](systematic-debugging/SKILL.md) | 四階段根因除錯：先理解 bug、找到根因再修。 | 4-phase root cause debugging: understand bugs before fixing. | Hermes Agent (adapted from obra/superpowers) | MIT |
+| [claude-code](claude-code/SKILL.md) | 把寫程式工作委派給 Claude Code CLI（功能、PR）。 | Delegate coding to Claude Code CLI (features, PRs). | Hermes Agent + Teknium | MIT |
+| [computer-use](computer-use/SKILL.md) | 以背景優先方式操作桌面，有訊號才升級到前景操作。 | Drive the desktop background-first; escalate on signal. | Francesco Bonacci, Hermes Agent | MIT |
 
