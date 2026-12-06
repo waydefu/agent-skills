@@ -5,9 +5,9 @@ license: MIT
 compatibility: "POCO F8 Ultra, Termux native ffmpeg 9.1 + Ubuntu 24.04 PRoot; Claude Code, Hermes, Antigravity"
 metadata:
   origin: "video-agent"
-  original-sha256: "fa1e4ce83965"
+  original-sha256: "7f7964734a5f"
   author: "Claude Code (2026-12-06)"
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # video-agent 剪片 SOP
@@ -42,7 +42,7 @@ AI 負責剪，使用者只看成品回饋。專案：`/root/projects/video-agen
 
 ## 手機 HDR 素材（iPhone 直拍）
 
-iPhone 影片常是 HEVC Main10、HLG（`color_transfer=arib-std-b67`、`bt2020`）、`rotation=-90`。照紅線用 CPU 解碼；要輸出一般 SDR 時先做 HDR→SDR 色調映射，不然畫面發灰或亮部過曝。用 GPU `libplacebo` 最快（1080p 約 26 fps），指令與實測比較見 `drive-video-playback` 技能。CLI 目前的 `scale`／`format=nv12` 鏈**不做**色調映射，HDR 素材進 `build` 前要先轉好。ffmpeg 預設自動轉正直拍影片，不用自己加 `transpose`。
+iPhone 影片常是 HEVC Main10、HLG（`color_transfer=arib-std-b67`、`bt2020`）、`rotation=-90`。照紅線用 CPU 解碼；要輸出一般 SDR 時先做 HDR→SDR 色調映射，不然畫面發灰或亮部過曝。用 CPU `zscale`＋`tonemap=hable` 接 MediaCodec（1080p 約 17–21 fps）；GPU `libplacebo` 雖快，在這台會讓動作邊緣出現錯位區塊，不要用。指令與實測比較見 `drive-video-playback` 技能。CLI 目前的 `scale`／`format=nv12` 鏈**不做**色調映射，HDR 素材進 `build` 前要先轉好。ffmpeg 預設自動轉正直拍影片，不用自己加 `transpose`。
 
 ## CLI 尚未支援
 
