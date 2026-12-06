@@ -47,3 +47,12 @@ Same origin, reduction and attribution rules as batch 1 (`hermes-skills-local`, 
 | [claude-code](claude-code/SKILL.md) | 把寫程式工作委派給 Claude Code CLI（功能、PR）。 | Delegate coding to Claude Code CLI (features, PRs). | Hermes Agent + Teknium | MIT |
 | [computer-use](computer-use/SKILL.md) | 以背景優先方式操作桌面，有訊號才升級到前景操作。 | Drive the desktop background-first; escalate on signal. | Francesco Bonacci, Hermes Agent | MIT |
 
+
+## Batch 3 — video-agent project skills
+
+Origin: `video-agent` skills are maintained in `/root/projects/video-agent/.claude/skills/` (canonical; `.agents/skills` there links to it). The copies here differ only by `metadata.original-sha256`, which records the source `SKILL.md`; edit the source first, then copy it here again.
+
+| Skill | Specific use | Original description | Origin | License |
+|---|---|---|---|---|
+| [video-agent-editing](video-agent-editing/SKILL.md) | 在 F8 Ultra 用 video-agent CLI 剪片：素材索引、timeline.json、720p 草稿、Termux MediaCodec 2K／4K 定稿、交片驗收與裝置紅線。 | Use when editing, cutting or exporting video on the POCO F8 Ultra (Termux + PRoot) with the video-agent CLI: probe footage, write timeline.json, render a 720p draft or a 2K/4K final through Termux-native MediaCodec, and hand the file to the user for review. Covers the run path, the device redlines and the known codec pitfalls. | video-agent | MIT |
+| [drive-video-playback](drive-video-playback/SKILL.md) | Drive 影片播不了時的判斷、下載公開檔，以及把手機 HEVC／10-bit HLG HDR 片轉成到處能播的 H.264（GPU 色調映射＋MediaCodec 實測）。 | Use when a Google Drive video will not play in a browser or embed (black screen, endless spinner, 0:00), when the user wants a Drive video downloaded to the F8 Ultra, or when a phone video (HEVC, 10-bit HLG HDR, iPhone MOV) must become a plain H.264 MP4 that any browser plays. Covers the diagnosis, the download path, HDR-to-SDR conversion and the fast Termux MediaCodec route. | video-agent | MIT |
