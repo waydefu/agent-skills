@@ -44,6 +44,10 @@ Six Ponytail command skills plus metrics guidance are local canonical entries. a
 - [safe-migration](safe-migration/SKILL.md): staged compatibility and rollback.
 - Existing planning, execution and review skills now link to on-demand architecture, property-testing and deep-review references. No additional bootstrap.
 
+## Exhaustive audit
+
+- [exhaustive-audit](exhaustive-audit/SKILL.md): explicitly requested, read-only, coverage-tracked and resumable whole-repository audit (`exhaustiveAudit:true`). Reuses ponytail-audit criteria, deep review, variant-analysis and verification-integrity; ponytail-audit stays the quick path.
+
 ## Repository governance
 
 - [repository-governance-bootstrap](repository-governance-bootstrap/SKILL.md): initialize/audit/upgrade/reconcile/optimize solo public repository governance. Portable SOP and non-destructive planners; administrative changes require separate approval.

@@ -47,3 +47,7 @@ For `kind:"review"`, `"audit"`, or `"feedback"`, use optional `reviewScope`:
 Omitting `reviewScope` preserves existing outputs, including the additive `fictionProse:true` hint. Do not pass a contradictory hint with an explicit scope: `reviewScope:"fiction"` rejects `webDesign:true`. For manuscript and web/code review together use `mixed`; technical web review may use `technical` with `webDesign:true`. Scoped review is read-only; perform authorized fixes as a separate task. Required reviewer checks, unavailable-reviewer blockers, and native orchestration boundaries still apply across all scopes.
 
 Scout also rejects write tooling operations `rename` and `local-edit` at the tool planner boundary, including CLI composition; read operations remain advisory.
+
+## Exhaustive audit
+
+`exhaustiveAudit:true` is valid only with `kind:"audit"` and selects exhaustive-audit in place of ponytail-audit; review-work still coordinates and each skill loads once. Set it only when the user explicitly asks for an exhaustive, coverage-tracked, multi-round or resumed audit; an ordinary audit request keeps ponytail-audit. The route is read-only: it rejects `writes:true`, write tooling, `fictionProse:true`, `propertyTesting:true` and any `reviewScope` other than `technical`, and adds ledger, resume-invalidation and partial-report checks. Required reviewers and blockers are unchanged. See the [skill](../skills/exhaustive-audit/SKILL.md) and its [ledger contract](../skills/exhaustive-audit/references/ledger.md).

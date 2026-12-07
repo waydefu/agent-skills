@@ -18,6 +18,8 @@ function runCases(route,registry) {
     ["ultra still verifies",{kind:"refactor",simplify:true,risk:"high"},x=>x.mode==="ultra"&&x.skills.includes("verification-integrity")&&x.independentReview==="required"],
     ["one review method",{kind:"review"},x=>x.skills.includes("ponytail-review")&&!x.skills.includes("ponytail-audit")],
     ["one audit method",{kind:"audit"},x=>x.skills.includes("ponytail-audit")&&!x.skills.includes("ponytail-review")],
+    ["exhaustive audit replaces quick audit",{kind:"audit",exhaustiveAudit:true},x=>x.skills.join()==="review-work,exhaustive-audit"&&x.mode==="off"&&x.checks.includes("coverage-ledger-bound-to-revision")&&x.checks.includes("resume-invalidates-changed-units")],
+    ["exhaustive audit keeps required review",{kind:"audit",exhaustiveAudit:true,risk:"high"},x=>x.independentReview==="required"&&x.blockers.includes("independent-review-unavailable")],
     ["CI failure",{kind:"ci"},x=>x.skills.includes("evidence-first-debugging")&&x.skills.includes("safe-git-ci-discipline")],
     ["gate negative controls",{kind:"gate"},x=>x.checks.includes("negative-and-legal-boundary-tests")],
     ["external evidence on lookup",{externalEvidence:true},x=>x.skills.join()==="no-guess-search"],
@@ -126,6 +128,23 @@ for(const facts of [
   assert.equal(result.status,2,JSON.stringify(facts));
   assert.equal(result.stdout,"");
 }
+const quickAudit=fromCli({kind:"audit"});
+assert.deepEqual(fromCli({kind:"audit",exhaustiveAudit:false}),quickAudit);
+assert.ok(!quickAudit.skills.includes("exhaustive-audit")&&!quickAudit.checks.includes("coverage-ledger-bound-to-revision"));
+for(const extra of [{deepReview:true},{reviewScope:"technical"},{writes:false}])assert.ok(fromCli({kind:"audit",exhaustiveAudit:true,...extra}).skills.includes("exhaustive-audit"));
+assert.deepEqual(fromCli({kind:"audit",exhaustiveAudit:true}).phases,[{phase:"review",primary:"review-work",support:["exhaustive-audit"]}]);
+assert.equal(fromCli({kind:"audit",exhaustiveAudit:true,tooling:{operation:"references",textSearch:"verified"}}).tooling.navigation,"text-search");
+for(const facts of [
+  {kind:"review",exhaustiveAudit:true},{kind:"bug",exhaustiveAudit:true},{kind:"audit",exhaustiveAudit:"yes"},
+  {kind:"audit",exhaustiveAudit:true,writes:true},{kind:"audit",exhaustiveAudit:true,reviewScope:"mixed"},{kind:"audit",exhaustiveAudit:true,reviewScope:"fiction"},
+  {kind:"audit",exhaustiveAudit:true,fictionProse:true},{kind:"audit",exhaustiveAudit:true,propertyTesting:true},
+  {kind:"audit",exhaustiveAudit:true,tooling:{operation:"local-edit"}},{kind:"audit",exhaustiveAudit:true,tooling:{operation:"rename"}},
+]){
+  const result=runCli(facts);
+  assert.equal(result.status,2,JSON.stringify(facts));
+  assert.equal(result.stdout,"");
+}
+console.log("PASS: explicit exhaustive audit entry");
 for(const facts of [{risk:"high"},{reviewRequired:true}]){
   const unavailable=scopedReview("fiction",facts);
   assert.equal(unavailable.independentReview,"required");

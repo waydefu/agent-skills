@@ -15,9 +15,10 @@ One explicitly installed package per supported host, one canonical catalog, one 
 | R2 — upstream parity | Inventory Ponytail/Superpowers capabilities; port, replace, optionally integrate or defer with evidence. Pinned source is not runtime parity. | [#18](https://github.com/waydefu/agent-skills/issues/18) |
 | R3 — planning/execution | Fix contract composition, model/tool selection, then authorized bounded host delegation, durable handoff and writer isolation. | [#19](https://github.com/waydefu/agent-skills/issues/19) |
 | R4 — quality/efficiency | Context and trigger A/B, native Hook language prototypes, Chinese prose accuracy/complexity, domain task quality. | [#20](https://github.com/waydefu/agent-skills/issues/20) |
+| R5 — exhaustive audit | Explicitly triggered, read-only `exhaustive-audit` (added 2026-12-07): coverage ledger bound to exact SHA and scope, twelve dimensions with explicit N/A, untruncated findings, resume and SHA-invalidation contract, budget with PARTIAL/BLOCKED. Reuses existing review skills; `ponytail-audit` stays the quick path and ordinary audits never auto-upgrade. Fixtures are not host qualification. | [#29](https://github.com/waydefu/agent-skills/issues/29) |
 | D1 — device qualification | F8 shared source, Native/PRoot/Cloud separation, two projects and two actual F8 hosts; U940 is a constrained x86-64 target with OS unknown. | [#11](https://github.com/waydefu/agent-skills/issues/11), [#7](https://github.com/waydefu/agent-skills/issues/7) |
 
-R1 is the critical path. R2 inventory, R3 contract fixes and R4 bounded research may proceed independently; shared router/registry/adapter changes integrate serially. R1 need not wait for optional upstream features or native Hook. D1 validates the common product, never defines generic policy.
+R1 is the critical path. R2 inventory, R3 contract fixes, R4 bounded research and R5 may proceed independently; shared router/registry/adapter changes integrate serially, and the R5 router entry coordinates with R3. R1 need not wait for optional upstream features or native Hook. D1 validates the common product, never defines generic policy.
 
 ### R4: native Hook pilot and next gate
 

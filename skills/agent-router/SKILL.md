@@ -20,7 +20,7 @@ For code navigation or output filtering, use verified tooling facts and [optiona
 
 Use kind markdown for document governance; kind collaboration or crossModelCollaboration=true with actual task kind for repository coordination. Standalone kinds default read-only; writes=true only for authorized changes. Do not preload collaboration for ordinary single-agent work.
 
-For review/audit/feedback, set `reviewScope` to `fiction` (manuscript only), `technical` (code only), or `mixed` (both). In mixed review, bind technical review to the code and literary review to the manuscript in the same brief; each skill is loaded once. Fiction-only scope rejects webDesign=true; choose mixed for both manuscript and web/code targets. Preserve any required separate reviewer. Scoped review does not allow edits; re-route as a separate authorized change to implement feedback.
+For review/audit/feedback, set `reviewScope` to `fiction` (manuscript only), `technical` (code only), or `mixed` (both). In mixed review, bind technical review to the code and literary review to the manuscript in the same brief; each skill is loaded once. Fiction-only scope rejects webDesign=true; choose mixed for both manuscript and web/code targets. Preserve any required separate reviewer. Scoped review does not allow edits; re-route as a separate authorized change to implement feedback. Set `exhaustiveAudit:true` with kind audit only when the user explicitly asks for an exhaustive or resumed audit; it replaces ponytail-audit and stays read-only.
 
 Unregistered on-demand skills (F8 workstation procedures, Hermes skills) are listed in [library/INDEX.md](../../library/INDEX.md); read one by path only when the task needs it, never as a routed or preloaded skill.
 
