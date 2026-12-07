@@ -21,7 +21,20 @@ F8 的日用狀態與操作權威在 GPU：[三條紅線](https://github.com/way
 
 工具按需使用。原生讀檔足夠就不加 MCP；RTK 不列為預設。若要引入新工具，以同一任務和同等品質比較總耗時、重試和漏失證據；有實測資料再記用量。見[工具指南](../tooling-setup.md)。
 
-## #11 驗收矩陣
+## GPU 參考資料的讀取範圍
+
+GPU 是 F8 實機環境的外部參考，不是第二個審查對象。固定版本 `9376bc3da56e583efc2a06cb7dda2045c8a1b111`（2026-12-03 讀回），只直接讀下列四個檔案的指定行，不跟隨其中連結。原出處為已關閉的 [#7](https://github.com/waydefu/agent-skills/issues/7)。
+
+| 檔案 | 範圍 |
+| --- | --- |
+| [AGENTS.md](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/AGENTS.md#L5-L40) | L5–40：入口規則、紅線、授權 |
+| [HANDOFF.md](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/HANDOFF.md#L87-L91) | L87–91：三條紅線；L5–32 只看相關的現役狀態 |
+| [F8-MACHINE-LIMITS.md](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/docs/F8-MACHINE-LIMITS.md#L7-L70) | L7–70：機器限制 |
+| [01-FACT-SHEET.md](https://github.com/waydefu/GPU/blob/9376bc3da56e583efc2a06cb7dda2045c8a1b111/docs/f8-x-runtime-research-20261201/01-FACT-SHEET.md#L5-L40) | L5–14、L34–40：硬體、ABI、資源；有日期的觀察，不是即時量測 |
+
+不 clone GPU、不遞迴走訪、不全庫搜尋，不讀 log、benchmark 輸出、`evidence/`、封存、原始碼、二進位檔或其他檔案。範圍內查不到就記 UNKNOWN 並寫明缺什麼；擴大範圍要使用者同意。
+
+## 驗收矩陣（[#40](https://github.com/waydefu/agent-skills/issues/40)）
 
 手動調用、宿主唯讀限制和自動發現分開記錄。F8 實測未標明 Native／PRoot ABI，不以 Cloud 或推測補上。
 
@@ -32,4 +45,4 @@ F8 的日用狀態與操作權威在 GPU：[三條紅線](https://github.com/way
 | 第二個實際使用的 F8 宿主（OpenCode 為候選） | NOT_RUN。先核對宿主版本及 ABI，在兩個隔離專案從同一固定版本手動讀回，再分欄驗唯讀、反例、自動發現、hook／worker／重入和移除。不改現役設定。 |
 | Cloud | [試點 #16](https://github.com/waydefu/agent-skills/pull/16) 的 headless 證據不替代 F8。 |
 
-同源更新／回退尚未驗收，自然語句自動選技仍 HOLD。結果回報至 [#11](https://github.com/waydefu/agent-skills/issues/11)；不提交登入資訊或原始會話。
+同源更新／回退尚未驗收，自然語句自動選技仍 HOLD。結果回報至 [#40](https://github.com/waydefu/agent-skills/issues/40)（取代已關閉的 #11）；不提交登入資訊或原始會話。
