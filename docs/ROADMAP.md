@@ -42,12 +42,13 @@ This repository's part: the skill catalog, routing and planning policy, and host
 P1: R1 ([#17](https://github.com/waydefu/agent-skills/issues/17)), R3 ([#19](https://github.com/waydefu/agent-skills/issues/19)), D1 ([#40](https://github.com/waydefu/agent-skills/issues/40)). P2: R2 ([#18](https://github.com/waydefu/agent-skills/issues/18)), R4 ([#20](https://github.com/waydefu/agent-skills/issues/20)), R6 ([#41](https://github.com/waydefu/agent-skills/issues/41)). R5 is delivered.
 
 1. R1 quick fixes: `fork` SessionStart matcher, marketplace description, `SECURITY.md`, headless prerequisite, Muse package removed.
-2. R1 behavior suite: pilot cases in `evals/`, run with `claude plugin eval`; one case first, cost capped, run by hand on F8 before a release.
+2. R1 behavior suite: pilot cases in `evals/`, run with `claude plugin eval`; one case first, cost capped, run by hand on F8 before a release. Besides skill use, measure how often the model calls the router and whether its task-fact classification is correct: routing is advisory, so both are unverified links.
 3. Measured by that suite: bootstrap wording A/B, and the R2 SubagentStart agent-type matcher that lets the live F8 setup drop the upstream `ponytail` plugin.
 4. R1 Hermes: root install fixed; test whether a root [Agent Plugins](https://agent-plugins.org/specification) `plugin.json` keeps the per-turn bootstrap before adopting it for Codex.
 5. R3 contract fixes (fiction-only review still selects code-review skills) with the R6 resource-input contract.
 6. D1 on F8: Native and PRoot separately, second host read-back, update and rollback.
 7. R6 evidence record and the first evidence-backed policy change.
+8. R3 execution: authorized, bounded dispatch through supported host APIs, durable handoff and writer isolation. Until then the planners only advise. Starts after steps 5 and 7 supply measured policy, with separate design review.
 
 Deferred: semver tags, CHANGELOG, immutable releases and attestation until a second user exists (the pinned commit SHA remains the version); U940; OpenCode. Each step still needs its own approval where it spends quota, changes a live F8 tool or touches the device.
 
