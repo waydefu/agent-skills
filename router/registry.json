@@ -118,5 +118,9 @@
   "repository-scout": {
     "source": "Domain synthesis; see research/domain-skills.md",
     "path": "skills/repository-scout/SKILL.md"
+  },
+  "exhaustive-audit": {
+    "source": "Local review synthesis; see issue #29",
+    "path": "skills/exhaustive-audit/SKILL.md"
   }
 }

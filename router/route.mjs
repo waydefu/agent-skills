@@ -6,7 +6,7 @@ export function route(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Expected task facts object");
   const kinds=["lookup","edit","feature","bug","refactor","review","audit","ci","release","gate","skill","session","help","metrics","debt","gain","feedback","migration","governance","markdown","collaboration","web-design","fiction","repository-scout"];
   const required={kind:kinds,risk:["low","medium","high"],size:["single","multi","large"],budget:["tight","normal","ample"]};
-  const flags=["writes","behaviorChange","ambiguous","independentTasks","agentsAvailable","reviewAvailable","reviewRequired","externalEvidence","verificationClaim","approvalPending","simplify","bandAvailable","readAuthorized","variantRisk","rootCauseConfirmed","propertyTesting","deepReview","crossModelCollaboration","webDesign","fictionProse"];
+  const flags=["writes","behaviorChange","ambiguous","independentTasks","agentsAvailable","reviewAvailable","reviewRequired","externalEvidence","verificationClaim","approvalPending","simplify","bandAvailable","readAuthorized","variantRisk","rootCauseConfirmed","propertyTesting","deepReview","crossModelCollaboration","webDesign","fictionProse","exhaustiveAudit"];
   const allowed=[...Object.keys(required),...flags,"mode","execution","tooling","reviewScope"];
   for(const k of Object.keys(input)) if(!allowed.includes(k)) throw new TypeError("Unknown task fact: "+k);
   for(const [k,values] of Object.entries(required)) if(!values.includes(input[k])) throw new TypeError("Invalid or missing "+k);
@@ -19,6 +19,12 @@ export function route(input) {
     if(f.writes===true)throw new TypeError("scoped review is read-only; re-route separately for an authorized change");
     if(scope==="fiction"&&f.webDesign===true)throw new TypeError("fiction-only review conflicts with webDesign; use mixed review for both targets");
     if((scope==="technical"&&f.fictionProse===true)||(scope!=="technical"&&f.fictionProse===false))throw new TypeError("reviewScope conflicts with fictionProse");
+  }
+  const exhaustive=f.exhaustiveAudit===true;
+  if(exhaustive){
+    if(k!=="audit")throw new TypeError("exhaustiveAudit requires kind audit");
+    if(f.writes===true)throw new TypeError("exhaustive audit is read-only; re-route separately for an authorized change");
+    if(scoped&&scope!=="technical")throw new TypeError("exhaustive audit covers technical scope only");
   }
   const proseOnly=scope==="fiction", proseReview=proseOnly||scope==="mixed";
   if(k==="repository-scout"&&f.writes)throw new TypeError("repository scout is read-only");
@@ -64,7 +70,8 @@ export function route(input) {
     if(!proseOnly){
       add("review-work");
       checks.add("review-spec-quality-and-risk");
-      if(k!=="feedback"&&k!=="fiction")add(k==="audit"?"ponytail-audit":"ponytail-review");
+      if(k!=="feedback"&&k!=="fiction")add(k==="audit"?(exhaustive?"exhaustive-audit":"ponytail-audit"):"ponytail-review");
+      if(exhaustive){checks.add("coverage-ledger-bound-to-revision");checks.add("resume-invalidates-changed-units");checks.add("report-partial-or-blocked-not-complete");}
     }
     if(mandatoryReview&&!f.reviewAvailable)blockers.add("independent-review-unavailable");
   }
@@ -83,6 +90,6 @@ export function route(input) {
   const decision={mode,workflow,skills:[...skills],phases:phasePlan([...skills],{fictionReview:proseReview}),checks:[...checks],blockers:[...blockers],independentReview:mandatoryReview?"required":planned?"recommended":"conditional",advisoryOnly:true};
   if(scoped)decision.reviewScope=scope;
   if(Object.hasOwn(input,"execution")){decision.execution=modelPlan(input,decision,input.execution);decision.blockers=decision.execution.blockers;}
-  if(Object.hasOwn(input,"tooling")){decision.tooling=toolPlan(scoped?{...input,writes:false}:input,input.tooling);decision.checks=[...new Set([...decision.checks,...decision.tooling.checks])];}
+  if(Object.hasOwn(input,"tooling")){decision.tooling=toolPlan(scoped||exhaustive?{...input,writes:false}:input,input.tooling);decision.checks=[...new Set([...decision.checks,...decision.tooling.checks])];}
   return decision;
 }

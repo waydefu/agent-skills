@@ -2,7 +2,7 @@
 export function phasePlan(skills,{fictionReview=false}={}) {
   if(!Array.isArray(skills)||skills.some(x=>typeof x!=="string"))throw new TypeError("expected skill IDs");
   const order=["discover","design","diagnose","implement","review","verify","report"];
-  const groups={discover:["repository-scout","no-guess-search"],design:["repository-governance-bootstrap","markdown-governance","design-and-plan","web-design-engineering","fiction-prose-craft","safe-migration","evidence-first-gate-test-design"],diagnose:["evidence-first-debugging","variant-analysis","diagnose-session"],implement:["repository-agent-collaboration","execute-plan","ponytail","safe-git-ci-discipline","evaluate-skill"],review:["review-work","ponytail-review","ponytail-audit"],verify:["verification-integrity"],report:["ponytail-help","ponytail-gain","ponytail-debt","ponytail-band"]};
+  const groups={discover:["repository-scout","no-guess-search"],design:["repository-governance-bootstrap","markdown-governance","design-and-plan","web-design-engineering","fiction-prose-craft","safe-migration","evidence-first-gate-test-design"],diagnose:["evidence-first-debugging","variant-analysis","diagnose-session"],implement:["repository-agent-collaboration","execute-plan","ponytail","safe-git-ci-discipline","evaluate-skill"],review:["review-work","ponytail-review","ponytail-audit","exhaustive-audit"],verify:["verification-integrity"],report:["ponytail-help","ponytail-gain","ponytail-debt","ponytail-band"]};
   if(fictionReview){
     groups.design=groups.design.filter(id=>id!=="fiction-prose-craft");
     groups.review.push("fiction-prose-craft");
