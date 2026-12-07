@@ -51,7 +51,7 @@ Six Ponytail command skills plus metrics guidance are local canonical entries. a
 - [markdown-governance](markdown-governance/SKILL.md): document authority, lifecycle, scoped rules and indexes.
 - [repository-agent-collaboration](repository-agent-collaboration/SKILL.md): cross-model ownership, isolated writers, handoff and integration.
 
-GPU frontmatter is normalized for the Agent Skills specification: version/author/platforms and related_skills become string metadata. Original pinned source paths, blob hashes and adaptation notes are in the registry. Instruction bodies are unchanged. CI parses actual YAML and validates allowed keys, name, description and metadata types.
+GPU frontmatter is normalized for the Agent Skills specification: version/author/platforms and related_skills become string metadata. Original pinned source paths, blob hashes and adaptation notes are in the registry. Instruction bodies are unchanged unless the registry adaptation note records a local revision. CI parses actual YAML and validates allowed keys, name, description and metadata types.
 
 ## Domain skills
 
