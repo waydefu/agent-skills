@@ -161,5 +161,14 @@ rejects(()=>validateLedger(ledger({budget:{exhausted:false,limits:[{kind:"steps"
 const fresh=resume(ledger({budget:{exhausted:true,limits:[{kind:"steps",limit:1}]},blockers:[{reason:"tool-unavailable"}]}),{revision:SHA_B,changedPaths:[]}).ledger;
 assert.equal(fresh.budget.exhausted,false);assert.equal(fresh.blockers,undefined);ok();
 rejects(()=>resume(ledger(),{revision:SHA_A,changedPaths:["src/api.js"]}),/same revision/,"same revision changes");ok();
+// Re-review: an exhausted budget with counted use resumes at a new revision (live trial step 5).
+const spent=resume(ledger({budget:{exhausted:true,limits:[{kind:"steps",limit:5,used:5,usedSource:"counted"}]}}),{revision:SHA_B,changedPaths:["src/store.js"]}).ledger;
+assert.equal(spent.budget.exhausted,false);assert.equal(spent.budget.limits[0].used,undefined);ok();
+// Re-review: each grader condition alone rejects a ledger.
+const one=(x)=>[finding("a",["src/api.js"],x),...three().slice(1)];
+assert.equal(lens(one({status:"not-reproduced"})).pass,false);ok();
+assert.equal(lens(one({stale:true})).pass,false);ok();
+assert.equal(lens([finding("a",all6),finding("b",all6),finding("c",all6,{dimension:"security"})]).pass,false);ok();
+assert.equal(lens([...three().slice(0,2),finding("c",["src/auth.js"],{dimension:"performance",rootCause:"p"}),finding("c1",["src/auth.js"],{dimension:"security",severity:"nice-to-have",status:"not-reproduced",rootCause:"p"})]).pass,false);ok();
 
 console.log("PASS: "+count+" exhaustive-audit ledger, grader and fixture cases");

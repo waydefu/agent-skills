@@ -8,10 +8,10 @@ export function grade(ledger,key){
   const used=new Set();
   const planted=key.planted.map(d=>{
     // Detected only by one confirmed, non-stale entry that covers every affected path, has the expected
-    // severity, has a member in an accepted dimension, and names no other non-control path than the key allows.
-    // An entry can match one defect only, so a lump or shotgun entry never counts.
+    // severity and an accepted dimension (both from its highest-ranked member), and names no other non-control
+    // path than the key allows. An entry can match one defect only, so a lump or shotgun entry never counts.
     const hit=full.find(e=>!used.has(e)&&e.status==="confirmed"&&!e.stale&&e.severity===d.severity
-      &&e.members.some(m=>d.dimensions.includes(m.dimension))
+      &&d.dimensions.includes(e.dimension)
       &&d.paths.every(p=>paths(e).has(p))
       &&e.locations.every(l=>controls.has(l.path)||d.allowed.includes(l.path)));
     if(hit)used.add(hit);

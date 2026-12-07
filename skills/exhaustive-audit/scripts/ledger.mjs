@@ -180,7 +180,7 @@ export function resume(prev,{revision,changedPaths}={}){
   next.revision=revision;
   next.resumedFrom=prev.revision;
   // Budget and blockers belong to the earlier run; the new run recomputes them.
-  if(next.budget)next.budget.exhausted=false;
+  if(next.budget){next.budget.exhausted=false;for(const b of next.budget.limits){delete b.used;delete b.usedSource;}}
   delete next.blockers;
   const known=Array.isArray(changedPaths);
   const hit=(id)=>!known||changedPaths.some(p=>p===id||p.startsWith(id+"/"));

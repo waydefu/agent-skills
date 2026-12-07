@@ -8,7 +8,7 @@ The ledger is the audit's state. Keep it in JSON with `schemaVersion: 1`; [`ledg
 - `scope`: what was asked, in words (paths, packages, exclusions).
 - `dimensions`: all twelve keys (`correctness`, `security`, `privacy`, `data-consistency`, `concurrency`, `architecture`, `performance`, `testing`, `dependencies`, `deployment`, `ui-ux`, `docs-governance`), each `{applicable:true}` or `{applicable:false, reason}`.
 - `units`: `{id, state, reason?, exclusion?, dependsOn?, evidence?}`. `id` is a relative path (file or module directory). `dependsOn` lists unit ids whose change can break this unit.
-- `findings`: `{id, severity, status, dimension, rootCause?, locations[{path, line?}], case, evidence[], impact, fix, verification, stale?}`. Every location path is a unit id.
+- `findings`: `{id, severity, status, dimension, rootCause?, locations[{path, line?}], case, evidence[], impact, fix, verification, stale?}`. Every location path is a unit id, so a file that carries a finding must be its own unit (split a directory unit before recording a finding in it).
 - `budget` (optional): `{exhausted, limits[{kind, limit, used?, usedSource?}]}`; `kind` is steps, minutes, tokens or quota.
 - `blockers` (optional): `[{reason, detail?}]`, for example tool-unavailable, access-denied, write-denied.
 
