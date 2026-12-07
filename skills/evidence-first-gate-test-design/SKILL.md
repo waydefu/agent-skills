@@ -3,7 +3,7 @@ name: evidence-first-gate-test-design
 description: Design gates that reject false green and false red.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
   related_skills: "verification-integrity, evidence-first-debugging"
@@ -222,6 +222,14 @@ Add unit tests for the judge and binding logic themselves. Run them against:
 
 A static checker that searches only for symbol names or substrings does not
 prove ordering. Parse the relevant block or test the executable behavior.
+
+A rubric scored by people or agents is a judge too. Before freezing it, have
+two independent raters score the same sample; treat each disagreement as a
+defect in the criterion and fix its wording. Each criterion states its
+population (the command that lists it), sampling rule, evidence location and
+what earns partial credit. Split compound criteria into lettered parts, score
+one fact in one place, and make sure a criterion that blocks a stage can be
+passed before that stage.
 
 ### 10. Report in layers
 
