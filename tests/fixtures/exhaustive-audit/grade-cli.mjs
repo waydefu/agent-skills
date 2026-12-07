@@ -1,5 +1,5 @@
 // Usage: node grade-cli.mjs < ledger.json
-// Exit 0: pass (every planted defect found, grouped and classed; no control flagged). Exit 1: fail. Exit 2: invalid input.
+// Exit 0: pass (every planted defect confirmed, grouped and classed; no control flagged; coverage complete; verdict NOT-READY). Exit 1: fail. Exit 2: invalid input.
 import { readFileSync } from 'node:fs';
 import { grade } from './grade.mjs';
 import { verdict } from '../../../skills/exhaustive-audit/scripts/ledger.mjs';

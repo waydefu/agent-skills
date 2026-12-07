@@ -83,8 +83,9 @@ export function validateLedger(l){
       if(!obj(b))fail("budget limit");
       only(b,["kind","limit","used","usedSource"],"budget limit");
       if(!BUDGET_KINDS.includes(b.kind))fail("budget kind");
-      if(typeof b.limit!=="number"||!(b.limit>0))fail("budget limit must be positive");
-      if(b.used!==undefined&&(typeof b.used!=="number"||b.used<0))fail("budget used");
+      if(!Number.isFinite(b.limit)||!(b.limit>0))fail("budget limit must be a positive finite number");
+      if(b.used!==undefined&&(!Number.isFinite(b.used)||b.used<0))fail("budget used");
+      if(b.used!==undefined&&b.used>=b.limit&&!l.budget.exhausted)fail("budget "+b.kind+" reached its limit but exhausted is not true");
       if(b.used!==undefined&&!["counted","host"].includes(b.usedSource))fail("budget used needs usedSource");
       if(HOST_ONLY.has(b.kind)&&b.used!==undefined&&b.usedSource!=="host")fail(b.kind+" use must be host-reported, not estimated");
     }
@@ -109,21 +110,26 @@ export function coverage(l){
 
 const rank=(f)=>SEVERITIES.indexOf(f.severity)*10+FINDING_STATUSES.indexOf(f.status);
 
-// One entry per root cause; every affected location is kept. Findings without rootCause stand alone.
+// One entry per root cause; every location and every original finding (members) is kept.
+// Group-level fields come from the highest-ranked member. Findings without rootCause stand alone.
 export function report(l,{summaryLimit=10}={}){
   validateLedger(l);
   if(!Number.isSafeInteger(summaryLimit)||summaryLimit<0)throw new TypeError("summaryLimit must be a non-negative integer");
   const groups=new Map();
   for(const f of l.findings){
-    const key=f.rootCause!==undefined?"rc:"+f.rootCause:"id:"+f.id;
-    const g=groups.get(key);
-    if(!g){groups.set(key,{...f,ids:[f.id],locations:[...f.locations]});continue;}
-    g.ids.push(f.id);
-    for(const loc of f.locations)if(!g.locations.some(x=>x.path===loc.path&&x.line===loc.line))g.locations.push(loc);
-    if(rank(f)<rank(g)){g.severity=f.severity;g.status=f.status;}
-    if(f.stale)g.stale=true;
+    const key=f.rootCause!==undefined?"rc:"+f.rootCause.trim():"id:"+f.id;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(f);
   }
-  const full=[...groups.values()].sort((a,b)=>rank(a)-rank(b)||a.ids[0].localeCompare(b.ids[0]));
+  const entries=[...groups.values()].map(members=>{
+    const best=members.reduce((a,b)=>rank(b)<rank(a)?b:a);
+    const locations=[];
+    for(const f of members)for(const loc of f.locations)if(!locations.some(x=>x.path===loc.path&&x.line===loc.line))locations.push(loc);
+    const g={...best,ids:members.map(f=>f.id),locations,members:members.map(f=>structuredClone(f))};
+    if(members.some(f=>f.stale))g.stale=true;
+    return g;
+  });
+  const full=entries.sort((a,b)=>rank(a)-rank(b)||a.ids[0].localeCompare(b.ids[0]));
   const mustFix=full.filter(e=>e.severity==="must-fix");
   const rest=full.filter(e=>e.severity!=="must-fix").slice(0,Math.max(0,summaryLimit-mustFix.length));
   const summary=[...mustFix,...rest];
@@ -141,6 +147,7 @@ export function verdict(l){
   if(confirmed.length)reasons.push("confirmed-must-fix");
   if(l.blockers?.length)reasons.push("blockers");
   if(cov.byState.blocked)reasons.push("blocked-units");
+  if(!cov.inScope)reasons.push("nothing-in-scope");
   if(!cov.complete)reasons.push("incomplete-coverage");
   if(l.budget?.exhausted)reasons.push("budget-exhausted");
   if(stale.length)reasons.push("stale-findings");
@@ -150,6 +157,7 @@ export function verdict(l){
   else if(l.blockers?.length||cov.byState.blocked)result="BLOCKED";
   else if(!cov.complete||stale.length)result="PARTIAL";
   else if(open.length)result="NOT-READY";
+  else if(!cov.inScope)result="PARTIAL";
   const residualRisk=["no-findings-is-not-zero-defects","static-review-is-not-runtime-verification"];
   for(const d of DIMENSIONS)if(!l.dimensions[d].applicable)residualRisk.push("dimension-not-applicable:"+d);
   for(const u of l.units)if(u.state==="not-applicable")residualRisk.push("excluded:"+u.id);
@@ -165,18 +173,22 @@ export function resume(prev,{revision,changedPaths}={}){
   if(typeof revision!=="string"||!REVISION.test(revision))throw new TypeError("resume needs the current full commit id");
   const next=structuredClone(prev);
   if(revision===prev.revision){
+    if(changedPaths?.length)throw new TypeError("changedPaths given for the same revision; resume at a new revision");
     return {ledger:next,todo:next.units.filter(u=>!DONE.has(u.state)).map(u=>u.id),skipped:next.units.filter(u=>DONE.has(u.state)).map(u=>u.id),invalidated:[],staleFindings:[],added:[]};
   }
   if(changedPaths!==undefined&&(!Array.isArray(changedPaths)||!changedPaths.every(validPath)))throw new TypeError("changedPaths must be relative paths");
   next.revision=revision;
   next.resumedFrom=prev.revision;
+  // Budget and blockers belong to the earlier run; the new run recomputes them.
+  if(next.budget)next.budget.exhausted=false;
+  delete next.blockers;
   const known=Array.isArray(changedPaths);
   const hit=(id)=>!known||changedPaths.some(p=>p===id||p.startsWith(id+"/"));
   const invalid=new Set(next.units.filter(u=>u.state!=="not-applicable"&&hit(u.id)).map(u=>u.id));
   // Exclusions are rechecked only when their own path changed.
   for(const u of next.units)if(u.state==="not-applicable"&&known&&hit(u.id))invalid.add(u.id);
   let grew=true;
-  while(grew){grew=false;for(const u of next.units)if(!invalid.has(u.id)&&u.dependsOn?.some(d=>invalid.has(d))){invalid.add(u.id);grew=true;}}
+  while(grew){grew=false;for(const u of next.units)if(!invalid.has(u.id)&&u.state!=="not-applicable"&&u.dependsOn?.some(d=>invalid.has(d))){invalid.add(u.id);grew=true;}}
   for(const u of next.units)if(invalid.has(u.id)){u.state="unread";delete u.evidence;delete u.reason;delete u.exclusion;}
   const added=[];
   if(known)for(const p of changedPaths)if(!next.units.some(u=>u.id===p||p.startsWith(u.id+"/"))){next.units.push({id:p,state:"unread"});added.push(p);}

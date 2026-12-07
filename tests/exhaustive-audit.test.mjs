@@ -132,4 +132,34 @@ assert.deepEqual(vendorBump.invalidated,["vendor/x.js"]);assert.equal(vendorBump
 rejects(()=>resume(prior,{revision:"HEAD"}),/full commit id/,"symbolic revision");ok();
 rejects(()=>resume(prior,{revision:SHA_B,changedPaths:["/etc/passwd"]}),/relative paths/,"absolute path");ok();
 
+// Review fixes (#29): regression cases.
+// M1 merge keeps every member and takes group fields from the highest-ranked one; rootCause is trimmed.
+const mg=report(ledger({findings:[finding("M1",["src/checkout.js"],{rootCause:"r",severity:"should-fix",case:"CASE-LOW",evidence:["EV-LOW"]}),finding("M2",["src/refund.js"],{rootCause:"r ",case:"CASE-HI",evidence:["EV-HI"],dimension:"security"})]})).full;
+assert.equal(mg.length,1);assert.equal(mg[0].case,"CASE-HI");assert.equal(mg[0].severity,"must-fix");assert.deepEqual(mg[0].members.map(m=>m.evidence[0]),["EV-LOW","EV-HI"]);assert.deepEqual(mg[0].members.map(m=>m.dimension),["correctness","security"]);ok();
+// M2 nothing in scope is never READY.
+const none=verdict(ledger({units:[{id:"src",state:"not-applicable",exclusion:"out-of-scope",reason:"x"}]}));
+assert.equal(none.verdict,"PARTIAL");assert.ok(none.reasons.includes("nothing-in-scope"));ok();
+// M3 grader strictness.
+const lens=(over)=>grade(ledger({findings:over}),key);
+const three=(x={})=>[finding("a",["src/api.js"],x),finding("b",["src/checkout.js","src/refund.js"],x),finding("c",["src/auth.js"],{dimension:"security",...x})];
+assert.equal(lens(three()).pass,true);
+assert.equal(lens(three({status:"not-reproduced"})).pass,false);ok();
+assert.equal(lens(three({stale:true})).pass,false);ok();
+assert.equal(lens([finding("a",["src/api.js","src/checkout.js","src/refund.js"]),finding("c",["src/auth.js"],{dimension:"security"})]).pass,false);ok();
+const all6=["src/api.js","src/checkout.js","src/refund.js","src/auth.js","src/store.js","src/money.js"];
+assert.equal(lens([finding("a",all6),finding("c",all6,{dimension:"security"})]).pass,false);ok();
+assert.equal(grade(ledger({units:files.map(id=>({id,state:"unread"})),findings:three()}),key).pass,false);ok();
+assert.equal(lens([...three().slice(0,2),finding("c0",["src/auth.js"],{dimension:"testing",severity:"should-fix",rootCause:"p"}),finding("c",["src/auth.js"],{dimension:"security",rootCause:"p"})]).pass,true);ok();
+// m2 exclusions do not re-review through dependencies.
+const na=resume(ledger({units:[{id:"a.js",state:"reviewed"},{id:"gen/x.js",state:"not-applicable",exclusion:"generated",reason:"r",dependsOn:["a.js"]}]}),{revision:SHA_B,changedPaths:["a.js"]});
+assert.deepEqual(na.invalidated,["a.js"]);ok();
+// m3 budget numbers.
+rejects(()=>validateLedger(ledger({budget:{exhausted:false,limits:[{kind:"steps",limit:10,used:NaN,usedSource:"counted"}]}})),/budget used/,"NaN used");ok();
+rejects(()=>validateLedger(ledger({budget:{exhausted:false,limits:[{kind:"steps",limit:Infinity}]}})),/finite/,"infinite limit");ok();
+rejects(()=>validateLedger(ledger({budget:{exhausted:false,limits:[{kind:"steps",limit:10,used:99,usedSource:"counted"}]}})),/exhausted/,"overrun");ok();
+// NIT resume resets budget and blockers; same revision with changes is an error.
+const fresh=resume(ledger({budget:{exhausted:true,limits:[{kind:"steps",limit:1}]},blockers:[{reason:"tool-unavailable"}]}),{revision:SHA_B,changedPaths:[]}).ledger;
+assert.equal(fresh.budget.exhausted,false);assert.equal(fresh.blockers,undefined);ok();
+rejects(()=>resume(ledger(),{revision:SHA_A,changedPaths:["src/api.js"]}),/same revision/,"same revision changes");ok();
+
 console.log("PASS: "+count+" exhaustive-audit ledger, grader and fixture cases");

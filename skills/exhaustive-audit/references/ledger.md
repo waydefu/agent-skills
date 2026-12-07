@@ -27,7 +27,7 @@ Coverage ratio is (reviewed + verified) / (units not excluded). With nothing in 
 
 ## Findings
 
-Severity follows ponytail-audit groups: `must-fix` (bug, security, data loss, breaks at expected load), `should-fix`, `nice-to-have`. Status: `confirmed` (case traced in source with evidence), `not-run` (needs execution that was not performed), `not-reproduced` (attempted, did not reproduce). Evidence is required for every status. Findings that share `rootCause` are reported as one entry with every location.
+Severity follows ponytail-audit groups: `must-fix` (bug, security, data loss, breaks at expected load), `should-fix`, `nice-to-have`. Status: `confirmed` (case traced in source with evidence), `not-run` (needs execution that was not performed), `not-reproduced` (attempted, did not reproduce). Evidence is required for every status. Findings that share `rootCause` (trimmed) are reported as one entry: every location is kept, `members` holds every original finding unchanged, and the entry-level severity, status, dimension, case, evidence and fix come from the highest-ranked member (must-fix over should-fix over nice-to-have).
 
 ## Verdict
 
@@ -35,12 +35,12 @@ Severity follows ponytail-audit groups: `must-fix` (bug, security, data loss, br
 2. BLOCKED: a ledger blocker or a blocked unit.
 3. PARTIAL: units remain unread or read, or a finding is stale. Budget exhaustion is recorded as a reason.
 4. NOT-READY: complete coverage, but a must-fix is only not-run.
-5. READY: none of the above. Residual risk still lists N/A dimensions, exclusions and non-confirmed findings; no finding is not zero defects.
+5. READY: none of the above. With no unit in scope (all excluded) the reason is `nothing-in-scope` and the verdict is at least PARTIAL, never READY. Residual risk still lists N/A dimensions, exclusions and non-confirmed findings; no finding is not zero defects.
 
 ## Resume
 
-Same revision: finished units (reviewed, verified, not-applicable) are skipped; the rest are the to-do list. New revision with a known change list (`git diff --name-only <prior> <current>`, run where reading is authorized): changed units and their transitive dependents return to unread and lose evidence; findings touching them become stale; new paths become unread units; an exclusion is rechecked only when its own path changed. Unknown change list: every in-scope unit returns to unread. A stale finding is re-confirmed or removed before READY.
+Same revision: finished units (reviewed, verified, not-applicable) are skipped; the rest are the to-do list. New revision with a known change list (`git diff --name-only --no-renames -z <prior> <current>`, run where reading is authorized; the output is NUL-separated, so a rename lists both old and new path and non-ASCII paths are not quoted; split on NUL, never on newlines): changed units and their transitive dependents return to unread and lose evidence; findings touching them become stale; new paths become unread units; an exclusion is rechecked only when its own path changed. Unknown change list: every in-scope unit returns to unread. A stale finding is re-confirmed or removed before READY. A new revision resets `budget.exhausted` and drops earlier blockers; recompute them. Passing `changedPaths` with the same revision is an error.
 
 ## Budget
 
-Steps and minutes may be counted by the auditor (`usedSource: "counted"`). Token and quota use must be host-reported (`usedSource: "host"`); never estimate them. When a limit is reached, stop at the next checkpoint, set `exhausted:true` and report the remaining units.
+Steps and minutes may be counted by the auditor (`usedSource: "counted"`). Limits and use must be finite numbers; a limit with `used >= limit` requires `exhausted:true`. Token and quota use must be host-reported (`usedSource: "host"`); never estimate them. When a limit is reached, stop at the next checkpoint, set `exhausted:true` and report the remaining units.

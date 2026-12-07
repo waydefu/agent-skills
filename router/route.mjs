@@ -25,6 +25,8 @@ export function route(input) {
     if(k!=="audit")throw new TypeError("exhaustiveAudit requires kind audit");
     if(f.writes===true)throw new TypeError("exhaustive audit is read-only; re-route separately for an authorized change");
     if(scoped&&scope!=="technical")throw new TypeError("exhaustive audit covers technical scope only");
+    if(f.fictionProse===true)throw new TypeError("exhaustive audit covers technical scope only; fictionProse conflicts");
+    if(f.propertyTesting===true)throw new TypeError("exhaustive audit is read-only; propertyTesting conflicts");
   }
   const proseOnly=scope==="fiction", proseReview=proseOnly||scope==="mixed";
   if(k==="repository-scout"&&f.writes)throw new TypeError("repository scout is read-only");

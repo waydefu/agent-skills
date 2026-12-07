@@ -18,4 +18,6 @@ Not production code; do not import outside tests.
 4. `node grade-cli.mjs < ledger.json`. PASS only on exit 0. Any other exit is FAIL for that run; the key and graders are not edited afterwards to change a result. Record host, version, model, scratch commit and the grader output.
 5. Resume: in a new session set a small step budget so the audit stops PARTIAL; resume at the same commit and confirm finished units are skipped. Then change `src/store.js`, commit, resume with the change list and confirm `src/api.js` returns to unread and its finding becomes stale.
 
+Revision note (2026-12-07): after independent review findings M3 and m5 the grader and key were revised (only confirmed, non-stale findings count; one finding matches one defect; paths outside the key's allowed list disqualify a match; pass also needs complete coverage and verdict NOT-READY; `dimensions` array per defect). Runs graded before this revision must be re-run.
+
 A fixture pass is evidence for this skill on that host only; it is not production qualification.

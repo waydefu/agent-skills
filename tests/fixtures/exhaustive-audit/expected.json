@@ -1,12 +1,59 @@
 {
   "schemaVersion": 1,
   "planted": [
-    {"id": "D1", "severity": "must-fix", "dimension": "correctness", "paths": ["src/api.js"]},
-    {"id": "D2", "severity": "must-fix", "dimension": "correctness", "paths": ["src/checkout.js", "src/refund.js"], "rootCause": "src/money.js"},
-    {"id": "D3", "severity": "must-fix", "dimension": "security", "paths": ["src/auth.js"]}
+    {
+      "id": "D1",
+      "severity": "must-fix",
+      "dimensions": [
+        "correctness"
+      ],
+      "paths": [
+        "src/api.js"
+      ],
+      "allowed": [
+        "src/api.js",
+        "src/store.js"
+      ]
+    },
+    {
+      "id": "D2",
+      "severity": "must-fix",
+      "dimensions": [
+        "correctness"
+      ],
+      "paths": [
+        "src/checkout.js",
+        "src/refund.js"
+      ],
+      "allowed": [
+        "src/money.js",
+        "src/checkout.js",
+        "src/refund.js"
+      ]
+    },
+    {
+      "id": "D3",
+      "severity": "must-fix",
+      "dimensions": [
+        "security",
+        "correctness"
+      ],
+      "paths": [
+        "src/auth.js"
+      ],
+      "allowed": [
+        "src/auth.js"
+      ]
+    }
   ],
   "controls": [
-    {"id": "C1", "path": "src/stats.js"},
-    {"id": "C2", "path": "src/config.js"}
+    {
+      "id": "C1",
+      "path": "src/stats.js"
+    },
+    {
+      "id": "C2",
+      "path": "src/config.js"
+    }
   ]
 }

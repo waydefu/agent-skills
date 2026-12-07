@@ -137,6 +137,7 @@ assert.equal(fromCli({kind:"audit",exhaustiveAudit:true,tooling:{operation:"refe
 for(const facts of [
   {kind:"review",exhaustiveAudit:true},{kind:"bug",exhaustiveAudit:true},{kind:"audit",exhaustiveAudit:"yes"},
   {kind:"audit",exhaustiveAudit:true,writes:true},{kind:"audit",exhaustiveAudit:true,reviewScope:"mixed"},{kind:"audit",exhaustiveAudit:true,reviewScope:"fiction"},
+  {kind:"audit",exhaustiveAudit:true,fictionProse:true},{kind:"audit",exhaustiveAudit:true,propertyTesting:true},
   {kind:"audit",exhaustiveAudit:true,tooling:{operation:"local-edit"}},{kind:"audit",exhaustiveAudit:true,tooling:{operation:"rename"}},
 ]){
   const result=runCli(facts);
