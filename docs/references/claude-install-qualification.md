@@ -20,6 +20,8 @@ npm run check:governance
 claude plugin validate /absolute/path/to/reviewed/agent-skills
 ```
 
+Headless runs (`claude -p`) that install marketplace plugins at startup: set `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1`, otherwise plugins install in the background and may be missing on the first turn ([environment variables](https://code.claude.com/docs/en/env-vars)). The 2026-12-08 pilot ran with the plugin already installed and did not need it. Unverified: a comment in Anthropic's own `security-guidance` plugin says that in remote pods using this variable, plugins sync after SessionStart fires, so a SessionStart hook would not run; check the bootstrap is present before trusting such a run.
+
 Verify checkout identity and tests before allowing hooks. In a scratch project, with the approved isolated configuration already selected, run `claude --plugin-dir /absolute/path/to/reviewed/agent-skills`. This is session-scoped testing, not marketplace installation. Check the actual plugin root and namespaced `/agent-skills:agent-router`; confirm one controller bootstrap and no competing rule source. Explicitly load router through the host skill tool; if unavailable use the verified package file or manual route policy. Never invent a package path.
 
 ## 2. Behavioral acceptance

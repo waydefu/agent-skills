@@ -15,8 +15,6 @@ if(JSON.stringify(skills)!==JSON.stringify(expected))throw Error('Skill registry
 for(const id of expected){const p='skills/'+id+'/SKILL.md';if(id!=='agent-router'&&registry[id].path!==p)throw Error('Registry path mismatch: '+id);if(!read(p).startsWith('---\n')||!read(p).split('---')[1].includes('name: '+id))throw Error('Invalid skill metadata: '+id);}
 const libraryIndex=read('library/INDEX.md');
 for(const e of readdirSync(path.join(root,'library'),{withFileTypes:true})){if(!e.isDirectory())continue;const id=e.name,p='library/'+id+'/SKILL.md';if(registry[id]||id==='agent-router')throw Error('Library skill is registered: '+id);const fm=read(p).match(/^---\n([\s\S]*?)\n---\n/);if(!fm)throw Error('Library frontmatter missing: '+id);const keys=[...fm[1].matchAll(/^([A-Za-z_-]+):/gm)].map(m=>m[1]);if(keys.some(k=>!['name','description','license','compatibility','metadata','allowed-tools'].includes(k))||!fm[1].includes('name: '+id))throw Error('Invalid library skill metadata: '+id);if(!libraryIndex.includes('['+id+']('+id+'/SKILL.md)'))throw Error('Library index missing: '+id);}
-const muse=JSON.parse(read('.muse-plugin/plugin.json')).capabilities.skills;
-if(JSON.stringify(muse.map(x=>x.id).sort())!==JSON.stringify(expected)||muse.some(x=>x.path!=='skills/'+x.id+'/SKILL.md'))throw Error('Muse catalog drift');
 labelPlan(JSON.parse(read('governance/labels.json')),[]);
 const policy=JSON.parse(read('governance/documents.json'));
 documentInventory(policy,[]);

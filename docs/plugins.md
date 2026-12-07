@@ -9,7 +9,6 @@ One package, one bootstrap, one canonical catalog. Install only after reviewing 
 | Antigravity | native manifest + router metadata | agy plugin validate, discovery pending; no native hook claimed |
 | Hermes | Python skill registration and pre_llm_call, first top-level turn | Mock/live validation pending; rehydrate ledger after compaction |
 | OpenCode | V1 config/message transform; V2 skill registration and context hooks | Host API tests pending; skip injection if identity unavailable |
-| Muse | manifest + SessionStart command | Install and hook approval pending |
 
 Use a reviewed, pinned checkout for first tests. Run `npm test`; core does not need npm install or upstream submodules. Retrieve upstream sources only for approved comparisons; do not install upstream plugins. This is not a published release.
 
