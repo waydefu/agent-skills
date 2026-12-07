@@ -5,7 +5,7 @@
     "sourceBlob": "5be86b1ca6adb4a5ca394a763389e0f798f1ac69",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/evidence-first-debugging/SKILL.md",
-    "adaptation": "frontmatter compatibility; original body preserved"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (step 7 aligned with no-guess-search)"
   },
   "evidence-first-gate-test-design": {
     "source": "GPU",

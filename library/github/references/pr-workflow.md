@@ -350,5 +350,6 @@ git push -u origin HEAD
 | View PR diff | `gh pr diff` | `git diff main...HEAD` (local) or `curl -H "Accept: application/vnd.github.diff" ...` |
 | Add comment | `gh pr comment N --body "..."` | `curl -X POST .../issues/N/comments -d '{"body":"..."}'` |
 | Request review | `gh pr edit N --add-reviewer user` | `curl -X POST .../pulls/N/requested_reviewers -d '{"reviewers":["user"]}'` |
+| Edit PR body | `gh pr edit N --body-file F`; on gh 2.45.0 this failed with a `projectCards` GraphQL deprecation error (observed 2026-12-07), and `gh api --method PATCH repos/$OWNER/$REPO/pulls/N -F body=@F` worked | `curl -X PATCH .../pulls/N -d '{"body":"..."}'` |
 | Close PR | `gh pr close N` | `curl -X PATCH .../pulls/N -d '{"state":"closed"}'` |
 | Check out someone's PR | `gh pr checkout N` | `git fetch origin pull/N/head:pr-N && git checkout pr-N` |
