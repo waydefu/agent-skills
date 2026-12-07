@@ -1,6 +1,5 @@
 {
   "name": "agent-skills",
-  "version": "0.2.0",
   "description": "Unified risk-based engineering skills, planning, verification and complexity control.",
   "author": {
     "name": "waydefu"
