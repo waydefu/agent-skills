@@ -9,7 +9,9 @@ function adapterCases(hookPayload,inject,bootstrap,worker){let n=0;const eq=(a,b
 console.log('PASS: '+adapterCases(hookPayload,inject,bootstrap,worker)+' adapter core assertions');
 const registry=JSON.parse(read('../router/registry.json'));
 for(const [id,v] of Object.entries(registry)){if(!read('../'+v.path).includes('name: '+id))throw Error('missing skill '+id);}
-for(const p of ['.claude-plugin/plugin.json','.codex-plugin/plugin.json','.antigravity-plugin/plugin.json','.muse-plugin/plugin.json']){const m=JSON.parse(read('../'+p));if(m.name!=='agent-skills'||m.version!=='0.2.0')throw Error(p);}
+for(const p of ['.codex-plugin/plugin.json','.antigravity-plugin/plugin.json','.muse-plugin/plugin.json']){const m=JSON.parse(read('../'+p));if(m.name!=='agent-skills'||m.version!=='0.2.0')throw Error(p);}
+// Claude derives the plugin version from the pinned commit; a fixed version would block `claude plugin update`.
+{const m=JSON.parse(read('../.claude-plugin/plugin.json'));const k=JSON.parse(read('../.claude-plugin/marketplace.json')).plugins.find(x=>x.name==='agent-skills');if(m.name!=='agent-skills'||'version' in m||!k||'version' in k)throw Error('claude manifest version');}
 console.log('PASS: local paths and manifest identities');
 
  // Exercise the actual command entry, not only its pure helper.

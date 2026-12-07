@@ -20,3 +20,18 @@ Snapshots: A = `7ed5f3c3a336bc222ec1bb00bb4881374ada9c97`; B = clean Git merge t
 4. In an authenticated isolated session, observe the actual loaded router/skill, denied write, A/B project rules, and effective bootstrap counts after startup/resume/compaction. Do not retain raw transcripts. Only then change the host support status.
 
 Official [plugin CLI](https://code.claude.com/docs/en/plugins/cli-reference) and [loading precedence](https://code.claude.com/docs/en/plugins/loading).
+
+## Pinned Git lifecycle on F8 (2026-12-07)
+
+Environment: POCO F8 Ultra, Termux PRoot-Distro Ubuntu 24.04.4, aarch64, glibc 2.39, Node v24.20.0, git 2.43.0, Claude Code 2.1.335 (the CLI bundled with Claude Desktop). Disposable `CLAUDE_CONFIG_DIR`, not logged in; the live config was not touched. Results hold for this environment only, not Native/Bionic Termux, x86-64 or other hosts.
+
+| Operation | Observed result |
+| --- | --- |
+| `plugin validate` on `90e7d32` export | PASS with one warning (no icon) |
+| `marketplace add waydefu/agent-skills#8276bf2…` (full SHA), `install --scope user` | PASS. Installed files equal `git archive 8276bf2` byte for byte, **plus the `upstream/` Git submodules**, which the host cloned: 17 MB installed versus 2.3 MB archived, including upstream plugin manifests |
+| Move pin to `90e7d32` with `version: "0.2.0"` in both manifests | Catalog moved to the new SHA, but `plugin update` reported "already at the latest version (0.2.0)" and kept the old files. **A fixed version blocks pinned updates.** |
+| Changing the pin | Re-adding the same marketplace name with a new ref is refused while the settings entry names the old ref. Supported path: change the ref in the `extraKnownMarketplaces` entry, then `marketplace add <source>#<new-sha>` |
+| No `version` in either Claude manifest (local Git marketplace, commits A → B → A) | Version becomes the 12-character commit. `marketplace update` plus `plugin update` moved A → B and back B → A; cache holds one folder per commit; the restart notice is printed |
+| `plugin uninstall`, then `marketplace remove` | `enabledPlugins` and `extraKnownMarketplaces` emptied, `installed_plugins.json` empty. Cache folders remain (the host sweeps them after about 14 days, per the docs) |
+
+Consequence: the Claude manifests carry no `version`, so the pinned commit is the version. Still open: authenticated prompt routing, project A/B rules, resume/compaction, and the submodule decision.
