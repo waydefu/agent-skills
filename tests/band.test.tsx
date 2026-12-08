@@ -550,8 +550,20 @@ test('stored favorites: unknown ids are skipped, a narrow band folds the rest in
     await ui.unmount()
     return { n, more: more !== undefined }
   }
-  expect(await count(60)).toEqual({ n: 2, more: true })
-  expect(await count(120)).toEqual({ n: 6, more: false })
+  // 60 columns: room for 審查變更 and +N next to 任務看板 and 展開; 130 columns: all six.
+  expect(await count(60)).toEqual({ n: 1, more: true })
+  expect(await count(130)).toEqual({ n: 6, more: false })
+})
+
+test('a portrait-narrow collapsed band splits into lines instead of squeezing buttons off screen', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  for (const width of [40, 70, 200]) {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
+    for (const key of ['mode', 'board', 'details']) expect(await ui.find({ key })).toBeDefined()
+    expect(await ui.find({ key: 'compact-1' })).toEqual(width === 200 ? undefined : expect.anything())
+    await ui.unmount()
+  }
 })
 
 test('copy hands the task to the clipboard as Markdown', async ($, on) => {
