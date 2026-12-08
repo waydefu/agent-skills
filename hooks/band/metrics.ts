@@ -271,7 +271,7 @@ export function markdown(s: Snapshot): string {
     ['花費', `$${s.cost.toFixed(2)}${s.lastTurn === null ? '' : ` · 上一回合 $${s.lastTurn.toFixed(2)}`} · 平均 $${per(s.cost, s.turns).toFixed(2)} / 回合`],
     ['回合', `${s.turns}`],
     ['執行時間', `${elapsed(s.agentMs)} · 平均 ${elapsed(per(s.agentMs, s.turns))} / 回合`],
-    ['權杖', `${fmtTokens(totalTokens(t))}（輸入 ${fmtTokens(t.input)}、輸出 ${fmtTokens(t.output)}、快取讀取 ${fmtTokens(t.cacheRead)}、快取寫入 ${fmtTokens(t.cacheWrite)}）`],
+    ['Token', `${fmtTokens(totalTokens(t))}（輸入 ${fmtTokens(t.input)}、輸出 ${fmtTokens(t.output)}、快取讀取 ${fmtTokens(t.cacheRead)}、快取寫入 ${fmtTokens(t.cacheWrite)}）`],
     ['重用', `${s.reuse === null ? '–' : `${s.reuse}%`}（重用 ${s.reused}、新增 ${s.created}）`],
     ['未處理呼叫端', `${s.callersOpen}`],
     ['測試', testsZh(s.tests)],

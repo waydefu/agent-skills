@@ -436,7 +436,7 @@ export const register: Register = (on, options) => {
     // Only columns that say something; callers and tests appear once there is something to report.
     const cols: Col[] = [
       { key: 'cost', label: '花費', value: `$${b.spent.toFixed(2)}`, sub: last === undefined ? '' : `上回 $${last.toFixed(2)} · 平均 $${avg.toFixed(2)}` },
-      { key: 'tokens', label: '權杖', value: fmtTokens(totalTokens(b.tokens)), sub: `輸出 ${fmtTokens(b.tokens.output)} · ${b.turns} 回合` },
+      { key: 'tokens', label: 'Token', value: fmtTokens(totalTokens(b.tokens)), sub: `輸出 ${fmtTokens(b.tokens.output)} · ${b.turns} 回合` },
       { key: 'time', label: '執行時間', value: elapsed(b.busyMs), sub: b.turns > 0 ? `平均 ${elapsed(b.busyMs / b.turns)} / 回合` : '' },
     ]
     if (b.reused.length + b.created.length > 0) {

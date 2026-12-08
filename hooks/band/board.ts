@@ -207,7 +207,7 @@ const APP = `(function () {
     sessions: { label: '工作階段', pick: function () { return 1 }, fmt: String },
     time: { label: '執行時間', pick: function (t) { return t.agentMinutes * 60000 }, fmt: time },
     cost: { label: '花費', pick: function (t) { return t.cost }, fmt: money },
-    tokens: { label: '權杖', pick: function (t) { return t.tokens }, fmt: tok }
+    tokens: { label: 'Token', pick: function (t) { return t.tokens }, fmt: tok }
   }
   function total(list, pick) { return list.map(pick).reduce(add, 0) }
   function latest(name) { return tasks.filter(function (t) { return t.project === name }).reduce(function (m, t) { return t.started > m ? t.started : m }, '') }
@@ -514,7 +514,7 @@ const CARD = `<svg id="card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120
 <text x="72" y="98" font-size="28" font-weight="600" fill="#f3f2ee">agent-skills 任務看板</text>
 <text id="c-scope" x="1128" y="98" text-anchor="end" font-size="20" fill="#8d8b84"></text>
 <text x="72" y="196" font-size="22" fill="#8d8b84">執行時間</text><text id="c-time" x="66" y="292" font-family="${MONO}" font-size="104" font-weight="600" letter-spacing="-5" fill="#f3f2ee"></text>
-${cardStat(172, '花費', 'c-cost')}${cardStat(228, '權杖', 'c-tokens')}${cardStat(284, '工作階段', 'c-sessions')}
+${cardStat(172, '花費', 'c-cost')}${cardStat(228, 'Token', 'c-tokens')}${cardStat(284, '工作階段', 'c-sessions')}
 <text x="72" y="621" font-family="${MONO}" font-size="15" fill="#5e5c55">於 Claude Code 中量測</text></svg>`
 
 // JSON inside a script block: "<" is escaped so no name can close the block.
@@ -540,11 +540,11 @@ export function boardHtml(tasks: Task[], now: number): string {
 <div class="actions"><div class="seg" role="group" aria-label="期間">${seg('period', [['7', '7 天'], ['30', '30 天'], ['90', '90 天'], ['0', '全部']], '30')}</div><button type="button" class="btn" id="share">分享卡片</button></div></div>
 <section class="kpis" id="kpis"></section>
 <section class="card chart-card"><div class="chart-head"><div><div class="label" id="chart-sub"></div><div class="big num" id="chart-total"></div></div>
-<div class="seg" role="group" aria-label="指標">${seg('metric', [['time', '執行時間'], ['cost', '花費'], ['tokens', '權杖']], 'time')}</div></div>
+<div class="seg" role="group" aria-label="指標">${seg('metric', [['time', '執行時間'], ['cost', '花費'], ['tokens', 'Token']], 'time')}</div></div>
 <div class="chart-wrap"><svg id="stream" role="img" aria-label="依專案與日期"></svg><div class="tip" id="tip" hidden></div></div><div class="legend" id="legend"></div></section>
 <div class="grid2">
 <section class="card list"><div class="list-head"><h3>工作階段<span class="n" id="count"></span></h3><label class="search">${SEARCH_ICON}<input id="q" type="search" placeholder="搜尋工作階段" aria-label="搜尋工作階段"></label></div>
-<div class="table-wrap"><table><thead><tr><th>工作階段</th><th class="r">執行時間</th><th class="r">花費</th><th class="r">權杖</th><th class="r">回合</th><th>測試</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div class="table-wrap"><table><thead><tr><th>工作階段</th><th class="r">執行時間</th><th class="r">花費</th><th class="r">Token</th><th class="r">回合</th><th>測試</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="card heat"><h3>活動</h3><div class="sub">每日執行時間，近 12 週</div><svg id="heat" role="img" aria-label="每日執行時間，近 12 週"></svg>
 <div class="heroes"><div><div class="hero-label"><i style="color:#5fe08a">✦</i>活躍天數</div><div class="hero-value num" id="h-active"></div><div class="hero-sub" id="h-active-sub"></div></div>
 <div><div class="hero-label"><i style="color:#ffd166">◆</i>連續天數</div><div class="hero-value num" id="h-streak"></div><div class="hero-sub" id="h-streak-sub"></div></div></div><div id="facts"></div></section>

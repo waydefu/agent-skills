@@ -137,7 +137,7 @@ describe('metrics', () => {
     expect(md.split('\n')[0]).toBe('## Fix the cart \\| totals, again')
     expect(md).toContain('| 花費 | $3.10 · 上一回合 $0.42 · 平均 $0.52 / 回合 |')
     expect(md).toContain('| 執行時間 | 26m 0s · 平均 4m 20s / 回合 |')
-    expect(md).toContain('| 權杖 | 1.2M（輸入 5k、輸出 85k、快取讀取 1.1M、快取寫入 10k） |')
+    expect(md).toContain('| Token | 1.2M（輸入 5k、輸出 85k、快取讀取 1.1M、快取寫入 10k） |')
     expect(md).toContain('| 測試 | 14 通過 |')
   })
 
