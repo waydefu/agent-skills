@@ -100,9 +100,6 @@ const band = atom({ plugin: 'agent-skills', key: 'band' } as const, EMPTY)
 const mode = atom({ plugin: 'agent-skills', key: 'mode' } as const, '')
 // The update button: '' idle, 'busy' while a check or install runs, 'ready' after a check found a newer commit.
 const updating = atom({ plugin: 'agent-skills', key: 'update' } as const, '')
-// The skill a first press armed, as `id@ms`: a second press within CONFIRM_MS runs it.
-const armed = atom({ plugin: 'agent-skills', key: 'armed' } as const, '')
-const CONFIRM_MS = 6000
 // 'busy:<ms>' older than this is a run that was cut off (the band was unloaded mid-run); the button works again.
 const UPDATE_STALE_MS = 10 * 60 * 1000
 // State kept from an older version of the band lacks newer fields.
@@ -407,31 +404,13 @@ export const register: Register = (on, options) => {
 
     const level = await read($, mode)
     const updateState = await read($, updating)
-    const armedState = await read($, armed)
     const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
     const shown = level || 'auto'
     const toggle = async () => {
       await update($, band, x => ({ ...x, details: !x.details }))
       await $.store.set('details', !b.details)
     }
-    // Two presses run a skill: on a touch screen a tap clicks wherever the pointer is moved, and one stray
-    // tap must not start a review turn (seen on F8, 2026-12-09). The first press arms it for CONFIRM_MS.
-    const armedId = (() => {
-      const [id = '', at = '0'] = armedState.split('@')
-      return now - Number(at) < CONFIRM_MS ? id : ''
-    })()
-    const runSkill = async (id: string) => {
-      const t = await $.clock.now()
-      const [was = '', at = '0'] = (await read($, armed)).split('@')
-      if (was === id && t - Number(at) < CONFIRM_MS) {
-        await update($, armed, () => '')
-        return run($, `agent-skills:${id}`)
-      }
-      const token = `${id}@${t}`
-      await update($, armed, () => token)
-      $.clock.after(CONFIRM_MS, () => update($, armed, x => (x === token ? '' : x)))
-    }
-    const runLabel = (id: string, zh: string) => (armedId === id ? `再按一次：${zh}` : zh)
+    const runSkill = (id: string) => run($, `agent-skills:${id}`)
     // Favorites and the open category last across sessions in the store, and in the band so the row redraws.
     const star = async (id: string) => {
       const x = await load($)
@@ -555,7 +534,7 @@ export const register: Register = (on, options) => {
       const btn = (key: string, label: string, onPress: () => unknown) =>
         item(key, btnW(label), <Button key={key} plain label={label} onPress={onPress} />)
       const buttons = [
-        ...favs.slice(0, fit).map(s => btn(`fav-${s.id}`, runLabel(s.id, s.zh), () => runSkill(s.id))),
+        ...favs.slice(0, fit).map(s => btn(`fav-${s.id}`, s.zh, () => runSkill(s.id))),
         ...(favs.length > fit ? [btn('more', `+${favs.length - fit}`, toggle)] : []),
         btn('board', '任務看板', board),
         btn('details', '展開', toggle),
@@ -657,14 +636,17 @@ export const register: Register = (on, options) => {
     // One skill per cell with what it does, so a name never has to explain itself; a wide band
     // (a computer screen) puts several cells on a line instead of leaving the right side empty.
     const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
-    const cellW = Math.floor(width / perLine) - 2
+    // Each skill line starts with the 技能 label column (six columns), as each category line starts with 分類.
+    const cellW = Math.floor((width - 6) / perLine) - 2
     const cell = (sk: (typeof CATALOG)[number]) =>
       sk.runnable ? (
         <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad} width={cellW}>
           <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
             <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
           </Button>
-          <Button key={`run-${sk.id}`} plain label={runLabel(sk.id, sk.zh)} onPress={() => runSkill(sk.id)} />
+          <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)}>
+            <Text bold>{sk.zh}</Text>
+          </Button>
           <Text dimColor wrap="truncate-end">
             {sk.hint}
           </Text>
@@ -685,14 +667,20 @@ export const register: Register = (on, options) => {
       <Box key="skills" flexDirection="column">
         {catRows.map((line, i) => (
           <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
-            <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
+            <Text dimColor>{i === 0 ? '分類' : '    '}</Text>
+            {/* Categories in the accent color, skills in bold white: the two lists never read as one. */}
             {line.map(c => (
-              <Button key={`cat-${c}`} plain label={c === open ? `▸${c}` : c} {...(c === open ? {} : { dimColor: true })} onPress={() => pickCategory(c)} />
+              <Button key={`cat-${c}`} plain label={c === open ? `▸${c}` : c} onPress={() => pickCategory(c)}>
+                <Text color="suggestion" bold={c === open} dimColor={c !== open}>
+                  {c === open ? `▸${c}` : c}
+                </Text>
+              </Button>
             ))}
           </Box>
         ))}
         {skillLines.map((line, i) => (
           <Box key={`skills-${i}`} flexDirection="row" alignItems="center" gap={2}>
+            <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
             {line.map(cell)}
           </Box>
         ))}

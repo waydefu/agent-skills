@@ -478,37 +478,9 @@ test('review and audit run the same commands a person types', async ($, on) => {
   // Without a stored choice the compact row shows the two skills the band always had, with their old labels.
   expect(await ui.find({ key: 'fav-ponytail-review', text: /審查/ })).toBeDefined()
   expect(await ui.find({ key: 'fav-ponytail-audit', text: /稽核/ })).toBeDefined()
-  // One press only arms a skill (a stray tap on a touch screen must not start a turn); a second runs it.
   await ui.press({ key: 'fav-ponytail-review' })
-  expect(sent).toEqual([])
-  expect(await ui.find({ key: 'fav-ponytail-review', text: /再按一次：審查變更/ })).toBeDefined()
-  await ui.press({ key: 'fav-ponytail-audit' })
-  await ui.press({ key: 'fav-ponytail-review' })
-  expect(sent).toEqual([])
-  await ui.press({ key: 'fav-ponytail-review' })
-  await ui.press({ key: 'fav-ponytail-audit' })
   await ui.press({ key: 'fav-ponytail-audit' })
   expect(sent).toEqual(['/agent-skills:ponytail-review', '/agent-skills:ponytail-audit'])
-  await ui.unmount()
-})
-
-test('an armed skill runs only on a second press within six seconds', async ($, on) => {
-  let now = 1_000_000
-  on('clock.now', () => ({ value: now }) as never)
-  mock.store(on)
-  const sent: string[] = []
-  on('command.run', ($, e) => {
-    sent.push(e.command)
-    return { text: '' }
-  })
-  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND })
-  await ui.press({ key: 'fav-ponytail-review' })
-  now += 7000
-  await ui.press({ key: 'fav-ponytail-review' })
-  expect(sent).toEqual([])
-  now += 1000
-  await ui.press({ key: 'fav-ponytail-review' })
-  expect(sent).toEqual(['agent-skills:ponytail-review'])
   await ui.unmount()
 })
 
@@ -529,7 +501,6 @@ test('details browse skills by category; a star puts a skill on the compact row'
     expect(await ui.find({ key: 'cat-除錯', text: /▸除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-evidence-first-debugging', text: /先取證再除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
-    await ui.press({ key: 'run-variant-analysis' })
     await ui.press({ key: 'run-variant-analysis' })
     await ui.press({ key: 'star-evidence-first-debugging' })
     await ui.press({ key: 'details' })
@@ -870,11 +841,16 @@ test('upstream layout: levels left and actions right in one row; a wide band lay
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
     for (const key of ['details', 'copy', 'update', 'board', 'mode-auto', 'mode-ultra', 'cat-規劃']) expect(await ui.find({ key })).toBeDefined()
     const top = (await ui.find({ key: 'top' })) as Node | undefined
+    // Categories and skills are labeled and colored apart: 分類 in the accent color, 技能 in bold.
+    expect(JSON.stringify(await ui.find({ key: 'cats-0' }))).toContain('"children":["分類"]')
+    expect(JSON.stringify(await ui.find({ key: 'skills-0' }))).toContain('"children":["技能"]')
+    expect(await ui.find({ key: 'cat-規劃' })).toMatchObject({ children: [{ props: { color: 'suggestion' } }] })
     const first = (await ui.find({ key: 'skills-0' })) as Node
     if (width === 200) {
       // The row ends with the actions, 收合 last, as upstream Ponytail's ends with Compact.
       expect(top?.children.map(c => c.props.key).slice(-4)).toEqual(['copy', 'update', 'board', 'details'])
-      expect(first.children.length).toBe(3)
+      // The 技能 label, then three skill cells.
+      expect(first.children.length).toBe(4)
     } else {
       expect(top).toBeUndefined()
       // Split: the actions stay at the right end, 收合 last on the last line.
@@ -885,7 +861,7 @@ test('upstream layout: levels left and actions right in one row; a wide band lay
         lines.push(line)
       }
       expect(lines.at(-1)?.children.at(-1)?.props.key).toBe('details')
-      expect(first.children.length).toBe(1)
+      expect(first.children.length).toBe(2)
     }
     await ui.unmount()
   }
