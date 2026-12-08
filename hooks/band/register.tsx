@@ -497,8 +497,10 @@ export const register: Register = (on, options) => {
     // button. Frames, fills behind labels and drawn bars were all tried on the desktop and dropped (2026-12-09).
     const button = (key: string, label: string, onPress: () => unknown) => <Button key={key} plain label={label} onPress={onPress} />
     const fold = (label: string) => button('details', label, toggle)
+    // The desktop spaces neighboring Buttons itself; a terminal needs the gap.
+    const desktop = e.surface === 'desktop'
     const group = (key: string, buttons: unknown) => (
-      <Box key={key} {...row} columnGap={2}>
+      <Box key={key} {...row} {...(desktop ? {} : { columnGap: 2 })}>
         {buttons}
       </Box>
     )
@@ -523,14 +525,14 @@ export const register: Register = (on, options) => {
       )
 
     // The star and the name take one width, the longest name's, so what each skill does starts in one column.
-    // shortcut: a Chinese character is two terminal columns, plus the star and the gaps; a Latin name gets more
-    // room than it needs.
+    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8), plus the
+    // star and each button's own padding; a Latin name gets more room than it needs.
     const longest = Math.max(0, ...inOpen.map(s => [...s.zh].length))
-    const nameW = longest * 2 + 4
+    const nameW = desktop ? Math.ceil(longest * 1.7) + 8 : longest * 2 + 4
     const cell = (sk: (typeof CATALOG)[number]) => (
       <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2} width={cellW}>
         {sk.runnable ? (
-          <Box flexDirection="row" alignItems="center" gap={1} width={nameW}>
+          <Box flexDirection="row" alignItems="center" {...(desktop ? {} : { gap: 1 })} width={nameW}>
             <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
               <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
             </Button>

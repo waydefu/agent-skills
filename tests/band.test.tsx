@@ -825,11 +825,11 @@ test('buttons are plain text; the level in force is the only filled button', asy
     // No frame, no fill, no drawing under the buttons.
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
     for (const word of ['borderStyle', 'backgroundColor', '"position"']) expect(tree).not.toContain(word)
-    for (const key of ['levels', 'actions']) expect(((await ui.find({ key })) as Node).props?.columnGap).toBe(2)
+    for (const key of ['levels', 'actions']) expect(((await ui.find({ key })) as Node).props?.columnGap).toBe(surface === 'desktop' ? undefined : 2)
     // Star and name take the longest name's width, so the hints start in one column.
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[0] as Node).props?.width)
-    expect([...widths]).toEqual([14])
+    expect([...widths]).toEqual([surface === 'desktop' ? 17 : 14])
     // The line above the list says what a press does.
     expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
     await ui.press({ key: 'details' })
