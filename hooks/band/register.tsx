@@ -50,8 +50,8 @@ const MODE_ZH: Record<string, string> = { auto: '自動', off: '關閉', lite: '
 // The compact row's skills until the person picks others: the two buttons the band always had.
 const DEFAULT_FAVORITES = ['ponytail-review', 'ponytail-audit']
 const MAX_FAVORITES = 6
-// From this many columns the expanded band lays controls and skills side by side.
-const WIDE_COLS = 120
+// Columns a skill cell takes (star, name, start of its hint): a wide band fits several per line.
+const SKILL_COLS = 60
 const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
 // Ids from the store that name a skill this version has, at most MAX_FAVORITES.
 const validFavorites = (ids: unknown): string[] =>
@@ -616,14 +616,38 @@ export const register: Register = (on, options) => {
     // Skills by category: pick a category, run a skill, or star it for the compact row.
     const open = b.category || CATEGORIES[0] || ''
     const inOpen = CATALOG.filter(s => s.category === open)
-    // A wide band (a computer screen) puts the controls on the left and the skill list beside them,
-    // instead of everything in one narrow stack with the right half empty.
-    const wide = e.props.bodyColumns >= WIDE_COLS
-    const leftW = wide ? Math.floor(e.props.bodyColumns * 0.42) : e.props.bodyColumns
-    // Lines that fit their column: the row does not wrap by itself, so a narrow window cut the last categories off.
-    const catRows = pack(CATEGORIES, c => textCols(c) + 5 + pad, leftW - 6)
-    const cats = (
-      <Box key="cats" flexDirection="column">
+    const width = e.props.bodyColumns
+    // Lines that fit the band: the row does not wrap by itself, so a narrow window cut the last categories off.
+    const catRows = pack(CATEGORIES, c => textCols(c) + 5 + pad, width - 6)
+    // One skill per cell with what it does, so a name never has to explain itself; a wide band
+    // (a computer screen) puts several cells on a line instead of leaving the right side empty.
+    const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
+    const cellW = Math.floor(width / perLine) - 2
+    const cell = (sk: (typeof CATALOG)[number]) =>
+      sk.runnable ? (
+        <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad} width={cellW}>
+          <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
+            <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
+          </Button>
+          <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)} />
+          <Text dimColor wrap="truncate-end">
+            {sk.hint}
+          </Text>
+        </Box>
+      ) : (
+        <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad} width={cellW}>
+          <Text dimColor>
+            {'  '}
+            {sk.zh}
+          </Text>
+          <Text dimColor wrap="truncate-end">
+            {sk.hint}（不能直接執行）
+          </Text>
+        </Box>
+      )
+    const skillLines = Array.from({ length: Math.ceil(inOpen.length / perLine) }, (_, i) => inOpen.slice(i * perLine, (i + 1) * perLine))
+    const skills = (
+      <Box key="skills" flexDirection="column">
         {catRows.map((line, i) => (
           <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
             <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
@@ -632,82 +656,62 @@ export const register: Register = (on, options) => {
             ))}
           </Box>
         ))}
-      </Box>
-    )
-    const skills = (
-      <Box key="skills" flexDirection="column" flexGrow={1}>
-        {/* One skill per line with what it does, so a name never has to explain itself. */}
-        {inOpen.map(sk =>
-          sk.runnable ? (
-            <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad}>
-              <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
-                <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
-              </Button>
-              <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)} />
-              <Text dimColor wrap="truncate-end">
-                {sk.hint}
-              </Text>
-            </Box>
-          ) : (
-            <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad}>
-              <Text dimColor>
-                {'  '}
-                {sk.zh}
-              </Text>
-              <Text dimColor wrap="truncate-end">
-                {sk.hint}（不能直接執行）
-              </Text>
-            </Box>
-          ),
-        )}
+        {skillLines.map((line, i) => (
+          <Box key={`skills-${i}`} flexDirection="row" alignItems="center" gap={2}>
+            {line.map(cell)}
+          </Box>
+        ))}
       </Box>
     )
 
     const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
+    // Upstream Ponytail's order: the copy and the tools, then the button that folds the band at the right end.
     const actions = [
-      { key: 'details', label: '收合', onPress: toggle },
-      { key: 'board', label: '任務看板', onPress: board },
-      { key: 'update', label: updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', onPress: () => updateSkills().catch(() => update($, updating, () => '')) },
       { key: 'copy', label: '複製任務摘要', onPress: copy },
+      { key: 'update', label: updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', onPress: () => updateSkills().catch(() => update($, updating, () => '')) },
+      { key: 'board', label: '任務看板', onPress: board },
+      { key: 'details', label: '收合', onPress: toggle },
     ]
+    const levels = ['', ...MODES]
+    const levelW = (m: string) => (m === '' ? 10 : textCols(MODE_ZH[m] ?? m) + 4 + pad)
+    const levelNode = (m: string) =>
+      m === '' ? (
+        <Text key="mode-label" dimColor>
+          精簡程度
+        </Text>
+      ) : (
+        <Button key={`mode-${m}`} plain label={m === shown ? `● ${MODE_ZH[m]}` : MODE_ZH[m]} {...(m === shown ? {} : { dimColor: true })} onPress={() => setMode(m)} />
+      )
+    const actionNode = (x: (typeof actions)[number]) => <Button key={x.key} plain label={x.label} onPress={x.onPress} />
+    const oneLine = levels.reduce((n, m) => n + levelW(m), 0) + actions.reduce((n, x) => n + btnW(x.label), 0) <= width
 
-    // Collapse first, so it stays on screen however narrow the window; every row wraps to its column's width.
-    const controls = [
-      ...pack(actions, x => btnW(x.label), leftW).map((line, i) => (
-          <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
-            {line.map(x => (
-              <Button key={x.key} plain label={x.label} onPress={x.onPress} />
-            ))}
-          </Box>
-      )),
-      ...pack(['', ...MODES], m => (m === '' ? 10 : textCols(MODE_ZH[m] ?? m) + 4 + pad), leftW).map((line, i) => (
-          <Box key={`modes-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
-            {line.map(m =>
-              m === '' ? (
-                <Text key="mode-label" dimColor>
-                  精簡程度
-                </Text>
-              ) : (
-                <Button key={`mode-${m}`} plain label={m === shown ? `● ${MODE_ZH[m]}` : MODE_ZH[m]} {...(m === shown ? {} : { dimColor: true })} onPress={() => setMode(m)} />
-              ),
-            )}
-          </Box>
-      )),
-      cats,
-    ]
+    // Upstream Ponytail's layout: the levels on the left and the actions at the right end of one row, the
+    // metrics under it. A band too narrow for that row splits it, 收合 first so it stays on screen.
+    const top = oneLine
+      ? [
+          <Box key="top" flexDirection="row" alignItems="center" gap={1 + pad} width={width}>
+            {levels.map(levelNode)}
+            <Box flexGrow={1} />
+            {actions.map(actionNode)}
+          </Box>,
+        ]
+      : [
+          ...pack([...actions].reverse(), x => btnW(x.label), width).map((line, i) => (
+            <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
+              {line.map(actionNode)}
+            </Box>
+          )),
+          ...pack(levels, levelW, width).map((line, i) => (
+            <Box key={`modes-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
+              {line.map(levelNode)}
+            </Box>
+          )),
+        ]
 
     return stack(
-      <Box flexDirection="column" gap={1} width={e.props.bodyColumns}>
-        {wide ? (
-          <Box key="wide" flexDirection="row" gap={4}>
-            <Box key="controls" flexDirection="column" gap={1} width={leftW}>
-              {controls}
-            </Box>
-            {skills}
-          </Box>
-        ) : (
-          [...controls, skills]
-        )}
+      <Box flexDirection="column" gap={1} width={width}>
+        {top}
+        {skills}
         {metrics}
       </Box>
     )
