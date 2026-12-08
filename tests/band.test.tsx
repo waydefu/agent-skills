@@ -1,6 +1,7 @@
 // Ported from Ponytail 5.3.2 tests/band.test.tsx (MIT, ../skills/LICENSE-Ponytail); level and webhook cases replaced.
 import { describe, expect, mock, test } from 'claude-code/testing'
 
+import { H, M, lines, statusArt, switchArt, trackArt, wide } from '../hooks/band/art'
 import { boardHtml, parseCsv, tasksFrom } from '../hooks/band/board'
 import type { Band } from '../hooks/band/types'
 import {
@@ -204,14 +205,15 @@ test('the band switches between compact and details on terminal and desktop', as
   mock.store(on)
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    expect(await ui.find({ key: 'details', text: /展開/ })).toBeDefined()
+    // The desktop draws the switch as art, so its Button carries the word as its label only.
+    expect(await ui.find({ key: 'details' })).toMatchObject({ props: { label: '展開' } })
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
     expect(await ui.find({ key: 'board' })).toBeUndefined()
     expect(await ui.find({ key: 'mode-ultra' })).toBeUndefined()
 
     await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'details', text: /收合/ })).toBeDefined()
-    for (const key of ['copy', 'board', 'category', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
+    expect(await ui.find({ key: 'details' })).toMatchObject({ props: { label: '收合' } })
+    for (const key of ['copy', 'board', surface === 'desktop' ? 'cat-除錯' : 'category', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
     // No metrics row: the collapsed row and the board have the numbers.
     expect(await ui.find({ type: 'Text', text: /花費/ })).toBeUndefined()
 
@@ -242,14 +244,22 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
   })
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    expect(await ui.find({ key: 'mode', text: /精簡：auto/ })).toBeDefined()
+    if (surface === 'desktop') expect(await ui.find({ key: 'mode' })).toMatchObject({ props: { label: '精簡：auto' } })
+    else expect(await ui.find({ key: 'mode', text: /精簡：auto/ })).toBeDefined()
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode' })
     await ui.press({ key: 'mode-lite' })
     expect(await modeText($)).toContain('mode "lite"')
-    // The levels read as /task-mode takes them; the one that stands has the dot.
-    expect(await ui.find({ key: 'mode-lite', text: /● \s?lite/ })).toBeDefined()
-    expect(await ui.find({ key: 'mode-auto', text: /^\s?auto\s?$/ })).toBeDefined()
+    // The levels read as /task-mode takes them. The one that stands has the dot; on the desktop it is the one in
+    // the heavier face, on the keycap, and the status names it.
+    if (surface === 'desktop') {
+      expect(JSON.stringify(await ui.find({ key: 'mode-lite' }))).toContain('"weight":"semibold"')
+      expect(JSON.stringify(await ui.find({ key: 'mode-auto' }))).toContain('"dimColor":true')
+      expect(await ui.find({ key: 'mode' })).toMatchObject({ props: { label: '精簡：lite' } })
+    } else {
+      expect(await ui.find({ key: 'mode-lite', text: /● \s?lite/ })).toBeDefined()
+      expect(await ui.find({ key: 'mode-auto', text: /^\s?auto\s?$/ })).toBeDefined()
+    }
     await ui.press({ key: 'mode-auto' })
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode-auto' })
@@ -507,11 +517,19 @@ test('details browse skills by category; a star puts a skill on the compact row'
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     await ui.press({ key: 'details' })
-    // One picker for the categories, so they never read as skills.
-    expect(await ui.find({ key: 'category' })).toMatchObject({ type: 'Select', props: { label: '分類' } })
-    expect(await ui.find({ key: 'cat-除錯' })).toBeUndefined()
-    await ui.select({ key: 'category', value: '除錯' })
-    expect(await ui.find({ key: 'category' })).toMatchObject({ props: { value: '除錯' } })
+    if (surface === 'desktop') {
+      // The categories are one bar with their own label; the open one is in the heavier face, on the keycap.
+      expect(await ui.find({ type: 'Text', text: /^分類$/ })).toBeDefined()
+      expect(await ui.find({ key: 'category' })).toMatchObject({ type: 'Box' })
+      await ui.press({ key: 'cat-除錯' })
+      expect(JSON.stringify(await ui.find({ key: 'cat-除錯' }))).toContain('"weight":"semibold"')
+    } else {
+      // One picker for the categories, so they never read as skills.
+      expect(await ui.find({ key: 'category' })).toMatchObject({ type: 'Select', props: { label: '分類' } })
+      expect(await ui.find({ key: 'cat-除錯' })).toBeUndefined()
+      await ui.select({ key: 'category', value: '除錯' })
+      expect(await ui.find({ key: 'category' })).toMatchObject({ props: { value: '除錯' } })
+    }
     expect(await ui.find({ key: 'run-evidence-first-debugging', text: /先取證再除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
     await ui.press({ key: 'run-variant-analysis' })
@@ -574,10 +592,18 @@ test('the collapsed band is one row that wraps by itself, its buttons ending at 
       const buttons = (await ui.find({ key: 'buttons' })) as Node
       // The same tree at every width: the surface wraps it, no line is cut here.
       expect(status.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
-      expect(status.children[0]?.props.key).toBe('mode')
-      expect(buttons.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
-      expect((await ui.find({ key: 'buttons-end' })) as Node).toMatchObject({ props: { justifyContent: 'flex-end', flexGrow: 1 }, children: [{ props: { key: 'buttons' } }] })
-      expect(buttons.children.map(c => c.props.key)).toEqual(['fav-ponytail-review', 'fav-ponytail-audit', 'details'])
+      expect((await ui.find({ key: 'buttons-end' })) as Node).toMatchObject({ props: { flexWrap: 'wrap', justifyContent: 'flex-end', flexGrow: 1 } })
+      if (surface === 'desktop') {
+        // The status is one drawing with the level's Button over its keycap; the favorites are one bar, then the switch.
+        expect(status.children[0]?.props.key).toBe('status-art')
+        expect(((await ui.find({ key: 'buttons-end' })) as Node).children.map(c => c.props.key)).toEqual(['buttons', 'switch'])
+        for (const key of ['mode', 'fav-ponytail-review', 'fav-ponytail-audit', 'details']) expect(await ui.find({ key })).toBeDefined()
+      } else {
+        expect(status.children[0]?.props.key).toBe('mode')
+        expect(buttons.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
+        expect(((await ui.find({ key: 'buttons-end' })) as Node).children.map(c => c.props.key)).toEqual(['buttons'])
+        expect(buttons.children.map(c => c.props.key)).toEqual(['fav-ponytail-review', 'fav-ponytail-audit', 'details'])
+      }
       await ui.unmount()
     }
   }
@@ -809,34 +835,73 @@ test('status lights: the work light turns yellow while Claude works; stars are y
   expect(lightSvg('warning')).toContain('filter="url(#g)"')
 })
 
-test('a desktop draws each button label on a faint fill, since it draws buttons as bare text; a terminal does not', async ($, on) => {
+test('off the desktop, buttons are plain text; the one that opens or folds the band is the only primary button', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   type Node = { type: string; props?: Record<string, unknown>; children: (Node | string)[] }
-  const fill = (n: unknown) => ((n as Node).children.at(-1) as Node)?.props?.backgroundColor
-  for (const surface of ['desktop', 'terminal'] as const) {
-    const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    const filled = surface === 'desktop' ? '#8888883d' : undefined
-    for (const key of ['fav-ponytail-review', 'details']) expect(fill(await ui.find({ key }))).toBe(filled)
-    // No frame anywhere: a bordered Box costs two rows on the desktop too.
-    expect(JSON.stringify(await ui.find({ type: 'Box' }))).not.toContain('borderStyle')
-    await ui.press({ key: 'details' })
-    for (const key of ['run-design-and-plan', 'mode-auto', 'mode-ultra', 'copy', 'details']) expect(fill(await ui.find({ key }))).toBe(filled)
-    expect(JSON.stringify(await ui.find({ type: 'Box' }))).not.toContain('borderStyle')
-    // Buttons of a group sit a column apart on the desktop, two on a terminal.
-    for (const key of ['levels', 'actions']) expect(await ui.find({ key })).toMatchObject({ props: { columnGap: surface === 'desktop' ? 1 : 2 } })
-    // Star and name take the longest name's width, so the hints start in one column.
-    const widths = new Set<unknown>()
-    for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[0] as Node).props?.width)
-    expect([...widths]).toEqual([surface === 'desktop' ? 20 : 14])
-    // The line above the list says what a press does.
-    expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  const primaries = async () => (JSON.stringify(await ui.find({ type: 'Box' })).match(/"variant":"primary"/g) ?? []).length
+  expect(await ui.find({ key: 'details' })).toMatchObject({ props: { variant: 'primary', label: '展開' } })
+  expect(await ui.find({ key: 'fav-ponytail-review' })).toMatchObject({ props: { plain: true } })
+  expect(await primaries()).toBe(1)
+  await ui.press({ key: 'details' })
+  expect(await ui.find({ key: 'details' })).toMatchObject({ props: { variant: 'primary', label: '收合' } })
+  for (const key of ['run-design-and-plan', 'mode-auto', 'mode-ultra', 'copy', 'board']) expect(await ui.find({ key })).toMatchObject({ props: { plain: true } })
+  expect(await primaries()).toBe(1)
+  const tree = JSON.stringify(await ui.find({ type: 'Box' }))
+  expect(tree).not.toContain('borderStyle')
+  expect(tree).not.toContain('backgroundColor')
+  for (const key of ['levels', 'actions']) expect(((await ui.find({ key })) as Node).props?.columnGap).toBe(2)
+  // Star and name take the longest name's width, so the hints start in one column.
+  const widths = new Set<unknown>()
+  for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[0] as Node).props?.width)
+  expect([...widths]).toEqual([14])
+  // The line above the list says what a press does.
+  expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('on the desktop every button is a plain one over a drawing, and the status draws its beam only while Claude works', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  type Node = { type: string; props?: Record<string, unknown>; children?: (Node | string)[] }
+  const all = (node: Node | string, type: string, out: Node[] = []): Node[] => {
+    if (typeof node === 'string') return out
+    if (node.type === type) out.push(node)
+    for (const c of node.children ?? []) all(c, type, out)
+    return out
+  }
+  for (const working of [false, true]) {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, isWorking: working } })
+    if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
+    const tree = (await ui.find({ key: 'head' })) as Node
+    // No filled button, no frame, no fill: the art is the only chrome.
+    const whole = JSON.stringify(await ui.find({ type: 'Box' }))
+    for (const word of ['"variant"', 'borderStyle', 'backgroundColor']) expect(whole).not.toContain(word)
+    for (const key of ['mode', 'details', 'fav-ponytail-review', 'cat-規劃', 'run-design-and-plan', 'mode-auto', 'mode-ultra', 'copy', 'update', 'board'])
+      expect(await ui.find({ key })).toMatchObject({ type: 'Button', props: { plain: true } })
+    // A Button over a drawing: its cell's share of the width is the item's share of the drawing.
+    const bar = (await ui.find({ key: 'levels' })) as Node
+    expect(bar.props).toMatchObject({ position: 'relative' })
+    const [art, layer] = bar.children as [Node, Node]
+    expect(art).toMatchObject({ type: 'Svg', props: { width: 5 * 56, height: 30 } })
+    expect(layer.props).toMatchObject({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 })
+    expect((layer.children as Node[]).map(c => c.props?.flexGrow)).toEqual([56, 56, 56, 56, 56])
+    // The status: one drawing as tall as a control and its bloom, moving only while Claude works.
+    const status = all(tree, 'Svg')[0]
+    expect(status?.props).toMatchObject({ height: H + 2 * M })
+    expect(String(status?.props?.source).includes('<animate ')).toBe(working)
+    expect(String(status?.props?.source)).toContain('>auto</text>')
+    // Each skill's name sits on a bar of one width, so the hints start in one column.
+    const names = new Set<unknown>()
+    for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) names.add(all((await ui.find({ key: `name-${id}` })) as Node, 'Svg')[0]?.props?.width)
+    expect([...names]).toEqual([wide('自動選技能')])
     await ui.press({ key: 'details' })
     await ui.unmount()
   }
 })
 
-test('details: skill cells that wrap, then the levels and the actions with 收合 last at the right edge', async ($, on) => {
+test('details on the desktop: skill cells that wrap, then the levels and the tools ending at the right edge', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   type Node = { props: Record<string, unknown>; children: { props: { key?: string; width?: number } }[] }
@@ -849,13 +914,56 @@ test('details: skill cells that wrap, then the levels and the actions with 收�
     expect(list.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
     // A wide band fits three skill cells on a line, a narrow one a single cell.
     expect(list.children[0]?.props.width).toBe(width === 200 ? 64 : 38)
-    // Last, as in the collapsed row: 收合 lands where 展開 was.
     const bottom = (await ui.find({ key: 'bottom' })) as Node
     expect(bottom.props).toMatchObject({ flexWrap: 'wrap' })
     expect(keys(bottom)).toEqual(['levels-row', 'actions-end'])
-    expect(keys((await ui.find({ key: 'levels' })) as Node)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra'])
+    // A drawing does not wrap by itself: a narrow band gets the levels and the categories on more bars.
+    expect(await ui.find({ key: 'levels-1' }))[width === 200 ? 'toBeUndefined' : 'toBeDefined']()
+    expect(await ui.find({ key: 'category-1' }))[width === 200 ? 'toBeUndefined' : 'toBeDefined']()
+    for (const m of ['auto', 'off', 'lite', 'full', 'ultra']) expect(await ui.find({ key: `mode-${m}` })).toBeDefined()
     expect((await ui.find({ key: 'actions-end' })) as Node).toMatchObject({ props: { justifyContent: 'flex-end', flexGrow: 1 } })
-    expect(keys((await ui.find({ key: 'actions' })) as Node)).toEqual(['copy', 'update', 'board', 'details'])
+    // The switch that folds the band is in the head row, where it was when the band was folded.
+    expect(keys((await ui.find({ key: 'switch' })) as Node)).toContain('switch-art')
     await ui.unmount()
   }
+})
+
+describe('art', () => {
+  test('the status is as wide as its words, and its cells put the Button on the keycap', () => {
+    const short = statusArt('auto', '$0.00', '3s', false)
+    const long = statusArt('ultra', '$1234.56', '2h 05m', false)
+    expect(long.width).toBeGreaterThan(short.width)
+    for (const art of [short, long]) {
+      expect(art.cells.reduce((a, b) => a + b, 0)).toBe(art.width)
+      expect(art.source).toContain(`width="${art.width}" height="${H + 2 * M}"`)
+    }
+    // Idle: no beam, no bloom, a gray light. Working: the beam's pieces go around, white at the head.
+    expect(short.source).not.toContain('<animate')
+    expect(short.source).toContain('#71717a')
+    const working = statusArt('auto', '$0.00', '3s', true).source
+    expect((working.match(/<animate attributeName="stroke-dashoffset"/g) ?? []).length).toBe(16)
+    expect(working).toContain('stroke="rgb(255,255,255)"')
+    expect(working).toContain('<animateMotion')
+    expect(working).toContain('prefers-reduced-motion')
+    // A level is text in the drawing: one that is markup stays text.
+    expect(statusArt('<b>', '$0.00', '3s', false).source).not.toContain('<b>')
+  })
+
+  test('a bar is as wide as its items, with a keycap under the picked one only', () => {
+    expect(trackArt([50, 70], -1)).not.toContain('class="cap"')
+    const picked = trackArt([50, 70], 1)
+    expect(picked).toContain('width="120"')
+    expect(picked).toContain('<rect class="cap" x="54.5"')
+    expect(switchArt(true)).toContain('url(#dotglow)')
+    expect(switchArt(false)).not.toContain('url(#dotglow)')
+  })
+
+  test('labels are measured by their characters and packed into lines that fit', () => {
+    expect(wide('除錯')).toBe(2 * 14 + 26)
+    expect(wide('auto')).toBe(Math.round(4 * 7.6) + 26)
+    expect(lines([40, 40, 40], x => x, 100)).toEqual([[40, 40], [40]])
+    // One wider than the limit still gets a line.
+    expect(lines([200, 40], x => x, 100)).toEqual([[200], [40]])
+    expect(lines([], x => x, 100)).toEqual([])
+  })
 })

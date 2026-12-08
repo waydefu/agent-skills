@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import { B, H, M, SWITCH_W, lines, statusArt, switchArt, trackArt, wide } from './art'
 import { boardHtml, tasksFrom } from './board'
 import { CATALOG } from './catalog'
 import type { Band } from './types'
@@ -34,14 +35,12 @@ import {
 
 // Ported from Ponytail 5.3.2 hooks/band (MIT, ../../skills/LICENSE-Ponytail). Changes: the level is the router's
 // per-task choice unless the person sets one (band buttons or /task-mode), kept in the `mode` atom ('' = auto); no webhook, since the plugin sends nothing off the
-// machine; the skill buttons put this plugin's commands in the prompt box; no metrics row (the board has the numbers); /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
+// machine; the skill buttons put this plugin's commands in the prompt box; no metrics row (the board has the numbers); the desktop draws it on art (./art); /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
 // so an existing Ponytail board keeps its history.
 const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
 // The compact row's skills until the person picks others: the two buttons the band always had.
 const DEFAULT_FAVORITES = ['ponytail-review', 'ponytail-audit']
 const MAX_FAVORITES = 6
-// The fill behind a desktop button's label: a gray at low opacity, so it reads on a dark and on a light theme.
-const BUTTON_FILL = '#8888883d'
 // Columns a skill cell takes (star, name, start of its hint): a wide band fits several per line.
 const SKILL_COLS = 60
 const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
@@ -464,28 +463,6 @@ export const register: Register = (on, options) => {
     const width = e.props.bodyColumns
     // Every row wraps by itself (flexWrap): the surface measures its own font, so no column is counted here.
     const row = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' } as const
-    // A desktop draws a Button as bare text until the pointer is on it, so nothing says it can be pressed.
-    // There a button's label stands on a faint fill, in any theme (a gray at low opacity). A border is no
-    // option: a bordered Box costs a row above and a row below on the desktop too (seen on F8, 2026-12-09).
-    const desktop = e.surface === 'desktop'
-    const face = (label: string, bold = false) =>
-      desktop ? (
-        <Text backgroundColor={BUTTON_FILL} bold={bold}>{`\u00a0${label}\u00a0`}</Text>
-      ) : bold ? (
-        <Text bold>{label}</Text>
-      ) : (
-        label
-      )
-    const button = (key: string, label: string, onPress: () => unknown) => (
-      <Button key={key} plain label={label} onPress={onPress}>
-        {face(label)}
-      </Button>
-    )
-    const group = (key: string, buttons: unknown) => (
-      <Box key={key} {...row} columnGap={desktop ? 1 : 2}>
-        {buttons}
-      </Box>
-    )
     const dotColor = shown === 'off' ? 'inactive' : 'success'
     // A status light: a colored dot, then the text in the normal color.
     // The desktop draws the task board's glowing light; a terminal gets a colored ●.
@@ -501,6 +478,160 @@ export const register: Register = (on, options) => {
         </Text>
       )
 
+    const desktop = e.surface === 'desktop'
+    // Skills by category: pick a category, put a skill's command in the prompt box, or star it for the compact row.
+    const open = b.category || CATEGORIES[0] || ''
+    // One skill per cell with what it does, so a name never has to explain itself; a wide band
+    // (a computer screen) fits several cells on a line.
+    const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
+    const cellW = Math.floor(width / perLine) - 2
+    const inOpen = CATALOG.filter(s => s.category === open)
+    const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
+    // Upstream Ponytail's order: the copy and the tools, then the button that folds the band at the right end.
+    const actions = [
+      { key: 'copy', label: '複製任務摘要', onPress: copy },
+      { key: 'update', label: updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', onPress: () => updateSkills().catch(() => update($, updating, () => '')) },
+      { key: 'board', label: '任務看板', onPress: board },
+      { key: 'details', label: '收合', onPress: toggle },
+    ]
+
+    if (desktop) {
+      // The desktop draws the band on art, an image that takes no press: a plain Button for each item lies over it, in
+      // a cell as wide as the item's share of the drawing, which gives the Box its size. Proven on F8 (2026-12-09):
+      // an absolute Box stretches to a parent the Svg sizes; an absolute Svg does not stretch to its parent.
+      type Item = { key: string; label: string; w: number; onPress?: () => unknown; picked?: boolean; blank?: number }
+      const over = (key: string, art: string, w: number, tall: number, items: Item[]) => (
+        <Box key={key} position="relative">
+          <Svg source={art} alt="" width={w} height={tall} />
+          <Box position="absolute" top={0} left={0} right={0} bottom={0} flexDirection="row" alignItems="center">
+            {items.map(it => {
+              const cell = { key: `${it.key}-cell`, width: 0, flexGrow: it.w, flexDirection: 'row', justifyContent: 'center' } as const
+              // An item with nothing to press only keeps its share of the width.
+              if (!it.onPress) return <Box {...cell} />
+              return (
+                <Box {...cell}>
+                  <Button key={it.key} plain label={it.label} onPress={it.onPress}>
+                    {/* Where the art carries the words, the Button is only room to press. */}
+                    {it.blank ? (
+                      <Text>{'\u00a0'.repeat(it.blank)}</Text>
+                    ) : (
+                      <Text weight={it.picked ? 'semibold' : 'regular'} {...(it.picked === false ? { dimColor: true } : {})}>
+                        {it.label}
+                      </Text>
+                    )}
+                  </Button>
+                </Box>
+              )
+            })}
+          </Box>
+        </Box>
+      )
+      const tall = H + 2 * B
+      // What the band's columns come to in CSS pixels, on the low side so a bar never runs past the edge.
+      const room = width * 8.2
+      type Press = { key: string; label: string; onPress: () => unknown }
+      // One bar a line, as many lines as the items need; `picked` names the item on the keycap, if the bar has one.
+      const bars = (key: string, items: Press[], limit: number, picked?: string, measure: (label: string) => number = wide) =>
+        lines(items, it => measure(it.label), limit).map((line, i) => {
+          const ws = line.map(it => measure(it.label))
+          return over(
+            i === 0 ? key : `${key}-${i}`,
+            trackArt(ws, picked === undefined ? -1 : line.findIndex(it => it.key === picked)),
+            ws.reduce((x, y) => x + y, 0),
+            tall,
+            line.map((it, j) => ({ ...it, w: ws[j] ?? 0, ...(picked === undefined ? {} : { picked: it.key === picked }) })),
+          )
+        })
+      const note = (text: string) => (
+        <Text dimColor size="footnote">
+          {text}
+        </Text>
+      )
+      const status = statusArt(shown, `$${b.spent.toFixed(2)}`, elapsed(b.busyMs), e.props.isWorking)
+      // The same row folded and open, so the switch stays under the pointer.
+      const head = (
+        <Box key="head" {...row} columnGap={2} width={width}>
+          <Box key="status" {...row} columnGap={2}>
+            {/* The keycap opens the levels: a level is one more click, never a turn. */}
+            {over('status-art', status.source, status.width, H + 2 * M, [
+              { key: 'status-left', label: '', w: status.cells[0] },
+              { key: 'mode', label: `精簡：${shown}`, w: status.cells[1], onPress: toggle, blank: shown.length },
+              { key: 'status-right', label: '', w: status.cells[2] },
+            ])}
+            {alerts.map(a => light(a.key, a.tone, a.text))}
+          </Box>
+          {/* Grows to the right edge and ends there: beside the status when both fit, on its own line when not. */}
+          <Box key="buttons-end" {...row} justifyContent="flex-end" columnGap={2} flexGrow={1}>
+            {bars('buttons', favs.map(sk => ({ key: `fav-${sk.id}`, label: sk.zh, onPress: () => fillSkill(sk.id) })), room)}
+            <Box key="switch" {...row} columnGap={1}>
+              {note('技能')}
+              {over('switch-art', switchArt(b.details), SWITCH_W, tall, [{ key: 'details', label: b.details ? '收合' : '展開', w: 1, onPress: toggle, blank: 2 }])}
+            </Box>
+          </Box>
+        </Box>
+      )
+      if (!b.details) return stack(head)
+
+      // Every name sits on a bar of one width, the longest name's, so what each skill does starts in one column.
+      const nameW = Math.max(0, ...inOpen.map(sk => wide(sk.zh)))
+      const cell = (sk: (typeof CATALOG)[number]) => (
+        <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" columnGap={1} width={cellW}>
+          {sk.runnable ? (
+            <Box flexDirection="row" alignItems="center">
+              <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
+                <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
+              </Button>
+              {over(`name-${sk.id}`, trackArt([nameW], -1), nameW, tall, [{ key: `run-${sk.id}`, label: sk.zh, w: 1, onPress: () => fillSkill(sk.id) }])}
+            </Box>
+          ) : (
+            // As wide as a star and a bar: a star's Button is about five columns.
+            <Box width={Math.ceil(nameW / 8.2) + 5}>
+              <Text dimColor>{sk.zh}</Text>
+            </Box>
+          )}
+          <Text dimColor size="footnote" wrap="truncate-end">
+            {sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`}
+          </Text>
+        </Box>
+      )
+      return stack(
+        <Box flexDirection="column" width={width}>
+          {head}
+          <Box key="skills" flexDirection="column">
+            <Box key="categories" flexDirection="row" alignItems="center" columnGap={1}>
+              {note('分類')}
+              {/* A column stretches its children: flex-start keeps each bar's cells on its own art. */}
+              <Box key="category-lines" flexDirection="column" alignItems="flex-start">
+                {bars('category', CATEGORIES.map(c => ({ key: `cat-${c}`, label: c, onPress: () => pickCategory(c) })), room - 48, `cat-${open}`)}
+              </Box>
+            </Box>
+            <Box key="skill-list" {...row} columnGap={2}>
+              {inOpen.map(cell)}
+            </Box>
+          </Box>
+          {/* Last: the levels on the left, by the names /task-mode takes; the tools ending at the right edge. */}
+          <Box key="bottom" {...row} columnGap={2}>
+            <Box key="levels-row" {...row} columnGap={1}>
+              {note('精簡程度')}
+              {bars('levels', MODES.map(m => ({ key: `mode-${m}`, label: m, onPress: () => setMode(m) })), room - 70, `mode-${shown}`, () => 56)}
+            </Box>
+            <Box key="actions-end" {...row} justifyContent="flex-end" flexGrow={1}>
+              {bars('actions', actions.filter(x => x.key !== 'details').map(x => ({ key: x.key, label: x.label, onPress: x.onPress })), room)}
+            </Box>
+          </Box>
+        </Box>,
+      )
+    }
+
+    // Any other surface: buttons are plain text; the one that opens or folds the band is the primary button, the
+    // only filled one, so the eye finds it.
+    const button = (key: string, label: string, onPress: () => unknown) => <Button key={key} plain label={label} onPress={onPress} />
+    const fold = (label: string) => <Button key="details" variant="primary" label={label} onPress={toggle} />
+    const group = (key: string, buttons: unknown) => (
+      <Box key={key} {...row} columnGap={2}>
+        {buttons}
+      </Box>
+    )
     if (!b.details)
       return stack(
         <Box {...row} columnGap={2} width={width}>
@@ -516,22 +647,16 @@ export const register: Register = (on, options) => {
           </Box>
           {/* Grows to the right edge and ends there: beside the status when both fit, on its own line when not. */}
           <Box key="buttons-end" {...row} justifyContent="flex-end" flexGrow={1}>
-            {group('buttons', [...favs.map(s => button(`fav-${s.id}`, s.zh, () => fillSkill(s.id))), button('details', '展開', toggle)])}
+            {group('buttons', [...favs.map(s => button(`fav-${s.id}`, s.zh, () => fillSkill(s.id))), fold('展開')])}
           </Box>
         </Box>,
       )
 
-    // Skills by category: pick a category, put a skill's command in the prompt box, or star it for the compact row.
-    const open = b.category || CATEGORIES[0] || ''
-    // One skill per cell with what it does, so a name never has to explain itself; a wide band
-    // (a computer screen) fits several cells on a line.
-    const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
-    const cellW = Math.floor(width / perLine) - 2
-    const inOpen = CATALOG.filter(s => s.category === open)
     // The star and the name take one width, the longest name's, so what each skill does starts in one column.
-    // shortcut: two columns a character (names are Chinese) plus the star, the fill and a button's own padding;
-    // a Latin name gets more room than it needs.
-    const nameW = Math.max(0, ...inOpen.map(s => [...s.zh].length)) * 2 + (desktop ? 10 : 4)
+    // shortcut: a Chinese character is two terminal columns, plus the star and the gaps; a Latin name gets more
+    // room than it needs.
+    const longest = Math.max(0, ...inOpen.map(s => [...s.zh].length))
+    const nameW = longest * 2 + 4
     const cell = (sk: (typeof CATALOG)[number]) => (
       <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2} width={cellW}>
         {sk.runnable ? (
@@ -540,7 +665,7 @@ export const register: Register = (on, options) => {
               <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
             </Button>
             <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
-              {face(sk.zh, true)}
+              <Text bold>{sk.zh}</Text>
             </Button>
           </Box>
         ) : (
@@ -553,15 +678,6 @@ export const register: Register = (on, options) => {
         </Text>
       </Box>
     )
-
-    const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
-    // Upstream Ponytail's order: the copy and the tools, then the button that folds the band at the right end.
-    const actions = [
-      { key: 'copy', label: '複製任務摘要', onPress: copy },
-      { key: 'update', label: updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', onPress: () => updateSkills().catch(() => update($, updating, () => '')) },
-      { key: 'board', label: '任務看板', onPress: board },
-      { key: 'details', label: '收合', onPress: toggle },
-    ]
 
     return stack(
       <Box flexDirection="column" gap={1} width={width}>
@@ -585,12 +701,10 @@ export const register: Register = (on, options) => {
               MODES.map(m =>
                 m === shown ? (
                   <Button key={`mode-${m}`} plain label={m} onPress={() => setMode(m)}>
-                    <Text color={dotColor}>●</Text> {face(m, true)}
+                    <Text color={dotColor}>●</Text> <Text bold>{m}</Text>
                   </Button>
                 ) : (
-                  <Button key={`mode-${m}`} plain dimColor label={m} onPress={() => setMode(m)}>
-                    {face(m)}
-                  </Button>
+                  <Button key={`mode-${m}`} plain dimColor label={m} onPress={() => setMode(m)} />
                 ),
               ),
             )}
@@ -598,7 +712,7 @@ export const register: Register = (on, options) => {
           <Box key="actions-end" {...row} justifyContent="flex-end" flexGrow={1}>
             {group(
               'actions',
-              actions.map(x => button(x.key, x.label, x.onPress)),
+              actions.map(x => (x.key === 'details' ? fold(x.label) : button(x.key, x.label, x.onPress))),
             )}
           </Box>
         </Box>
