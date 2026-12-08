@@ -97,6 +97,8 @@ const band = atom({ plugin: 'agent-skills', key: 'band' } as const, EMPTY)
 const mode = atom({ plugin: 'agent-skills', key: 'mode' } as const, '')
 // The update button: '' idle, 'busy' while a check or install runs, 'ready' after a check found a newer commit.
 const updating = atom({ plugin: 'agent-skills', key: 'update' } as const, '')
+// 'busy:<ms>' older than this is a run that was cut off (the band was unloaded mid-run); the button works again.
+const UPDATE_STALE_MS = 10 * 60 * 1000
 // State kept from an older version of the band lacks newer fields.
 const load = async ($: EngineInterface): Promise<Band> => ({ ...EMPTY, ...(await read($, band)) })
 
@@ -417,12 +419,13 @@ export const register: Register = (on, options) => {
     // First press checks and shows what would change; a second press installs. Network only on a press.
     const updateSkills = async () => {
       const state = await read($, updating)
-      if (state === 'busy') return
+      if (state.startsWith('busy:') && (await $.clock.now()) - Number(state.slice(5)) < UPDATE_STALE_MS) return $.ui.toast('技能更新進行中，請稍候')
       const dir = `${(await $.env.get('XDG_STATE_HOME')) ?? `${await home($)}/.local/state`}/agent-skills`
       const script = `${dir}/install-claude.sh`
       if ((await $.fs.read(script).catch(() => undefined)) === undefined)
         return $.ui.toast('找不到安裝腳本：請先在技能倉庫執行 scripts/install-claude.sh')
-      await update($, updating, () => 'busy')
+      const started = await $.clock.now()
+      await update($, updating, () => `busy:${started}`)
       if (state === 'ready') {
         // Detached, so the install outlives this band: the host may unload the plugin while it is being replaced.
         const log = `${dir}/last-update.log`
@@ -477,7 +480,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="row" alignItems="center" gap={2} width={e.props.bodyColumns}>
           {/* The pill opens the levels: a level is one more click, never a turn. */}
           <Button key="mode" plain onPress={toggle}>
-            <Text color={level === '' ? 'inactive' : 'suggestion'}>●</Text> 精簡 {shown} {MODE_ZH[shown]}
+            <Text color={level === '' ? 'inactive' : 'suggestion'}>●</Text> 精簡：{MODE_ZH[shown]}
           </Button>
           <Text>${b.spent.toFixed(2)}</Text>
           {last !== undefined && <Text dimColor>上回 ${last.toFixed(2)}</Text>}
@@ -566,7 +569,7 @@ export const register: Register = (on, options) => {
           <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1}>
             <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
             {line.map(c => (
-              <Button key={`cat-${c}`} label={c} {...(c === open ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })} onPress={() => pickCategory(c)} />
+              <Button key={`cat-${c}`} plain label={c === open ? `▸${c}` : c} {...(c === open ? {} : { dimColor: true })} onPress={() => pickCategory(c)} />
             ))}
           </Box>
         ))}
@@ -596,24 +599,37 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
+    const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
+    const actions = [
+      { key: 'details', label: '收合', onPress: toggle },
+      { key: 'board', label: '任務看板', onPress: board },
+      { key: 'update', label: updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', onPress: () => updateSkills().catch(() => update($, updating, () => '')) },
+      { key: 'copy', label: '複製任務摘要', onPress: copy },
+    ]
+
     return stack(
       <Box flexDirection="column" gap={1} width={e.props.bodyColumns}>
-        <Box flexDirection="row" alignItems="center" gap={1}>
-          <Text dimColor>精簡程度</Text>
-          {MODES.map(m => (
-            <Button
-              key={`mode-${m}`}
-              label={`${m} ${MODE_ZH[m]}`}
-              {...(m === shown ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })}
-              onPress={() => setMode(m)}
-            />
-          ))}
-          <Box flexGrow={1} />
-          <Button key="copy" plain label="複製摘要" onPress={copy} />
-          <Button key="update" plain label={updateState === 'ready' ? '套用更新' : updateState === 'busy' ? '更新中…' : '更新技能'} onPress={() => updateSkills().catch(() => update($, updating, () => ''))} />
-          <Button key="board" plain label="任務看板" onPress={board} />
-          <Button key="details" plain label="收合" onPress={toggle} />
-        </Box>
+        {/* Collapse first, so it stays on screen however narrow the window; every row wraps to the band's width. */}
+        {pack(actions, x => textCols(x.label) + 6, e.props.bodyColumns).map((line, i) => (
+          <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2}>
+            {line.map(x => (
+              <Button key={x.key} plain label={x.label} onPress={x.onPress} />
+            ))}
+          </Box>
+        ))}
+        {pack(['', ...MODES], m => (m === '' ? 10 : textCols(MODE_ZH[m] ?? m) + 4), e.props.bodyColumns).map((line, i) => (
+          <Box key={`modes-${i}`} flexDirection="row" alignItems="center" gap={1}>
+            {line.map(m =>
+              m === '' ? (
+                <Text key="mode-label" dimColor>
+                  精簡程度
+                </Text>
+              ) : (
+                <Button key={`mode-${m}`} plain label={m === shown ? `● ${MODE_ZH[m]}` : MODE_ZH[m]} {...(m === shown ? {} : { dimColor: true })} onPress={() => setMode(m)} />
+              ),
+            )}
+          </Box>
+        ))}
         {skills}
         {metrics}
       </Box>
