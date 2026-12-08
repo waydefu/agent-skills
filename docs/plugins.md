@@ -7,7 +7,7 @@ One package, one bootstrap, one canonical catalog. Install only after reviewing 
 | Claude Code | local marketplace, manifest, SessionStart/SubagentStart hooks | Live install pending; [qualification procedure](references/claude-install-qualification.md) |
 | Codex | manifest + own hook config | Host trust and validation pending |
 | Antigravity | native manifest + router metadata | agy plugin validate, discovery pending; no native hook claimed |
-| Hermes | Python skill registration and pre_llm_call, first top-level turn | [Installed and injected on v0.23.6](#hermes-install); rehydrate ledger after compaction |
+| Hermes | Python skill registration and pre_llm_call, first top-level turn | [Installed; first turn, resume, compaction and subagents checked on v0.23.6](#hermes-install) |
 | OpenCode | V1 config/message transform; V2 skill registration and context hooks | Host API tests pending; skip injection if identity unavailable |
 
 Use a reviewed, pinned checkout for first tests. Run `npm test`; core does not need npm install or upstream submodules. Retrieve upstream sources only for approved comparisons; do not install upstream plugins. This is not a published release.
@@ -22,7 +22,13 @@ hermes plugins install waydefu/agent-skills --ref "$(git ls-remote https://githu
 
 The branch holds only `plugin.yaml`, `__init__.py`, `hooks/`, `skills/` and `LICENSE`; [a workflow](../.github/workflows/hermes-package.yml) appends a commit after every change on `main` and never rewrites the branch, so a pinned SHA stays fetchable. Hermes's install scanner blocks the full repository with an unoverridable dangerous verdict: `library/` and `evals/` hold curl-with-token and config-copy examples. The package alone scans safe. `--ref` takes only a full commit SHA, and Hermes ignores branch names in URLs.
 
-Checked on F8 with Hermes v0.23.6 in a throwaway profile (2026-12-08): the install scanned safe, `hermes plugins doctor` passed import and registration with one hook, and a one-shot first turn stored the bootstrap in the first user message. Resume, compaction and subagents are not yet checked. Remove with `hermes plugins remove agent-skills`.
+Checked on F8 with Hermes v0.23.6 in a throwaway profile (2026-12-08): the install scanned safe, `hermes plugins doctor` passed import and registration with one hook, and a one-shot first turn stored the bootstrap in the first user message. Follow-up checks in the same setup, read from the profile's `state.db`:
+
+- **Resume:** a second turn after `--resume` stored no second copy; the bootstrap stays in the first user message.
+- **Compaction:** `/compress` folded 18 messages into 6 and kept that first message verbatim, because Hermes protects the first three non-system messages (`compression.protect_first_n: 3`). With `protect_first_n: 0` the bootstrap would be summarized away; the hook does not re-inject, so start a fresh session.
+- **Subagents:** a `delegate_task` child (`platform` `subagent`, with a parent session) got no bootstrap. Hermes has no worker brief.
+
+Remove with `hermes plugins remove agent-skills`.
 
 ## Scoping worker injection
 
