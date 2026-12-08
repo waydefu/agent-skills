@@ -8,6 +8,7 @@ import {
   addTokens,
   addedLines,
   callsIn,
+  textCols,
   defsIn,
   duplicateOf,
   duration,
@@ -17,6 +18,7 @@ import {
   mainModel,
   markdown,
   metricsSvg,
+  pack,
   parseDefs,
   percent,
   resume,
@@ -496,7 +498,7 @@ test('details browse skills by category; a star puts a skill on the compact row'
     expect(await ui.find({ key: 'cat-除錯' })).toBeDefined()
     await ui.press({ key: 'cat-除錯' })
     expect(await ui.find({ key: 'cat-除錯', props: { variant: 'primary' } } as never)).toBeDefined()
-    expect(await ui.find({ key: 'run-evidence-first-debugging', text: /證據除錯/ })).toBeDefined()
+    expect(await ui.find({ key: 'run-evidence-first-debugging', text: /先取證再除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
     await ui.press({ key: 'run-variant-analysis' })
     await ui.press({ key: 'star-evidence-first-debugging' })
@@ -517,9 +519,9 @@ test('the ponytail level skill is not a button: the level buttons set it', async
   mock.store(on)
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   await ui.press({ key: 'details' })
-  await ui.press({ key: 'cat-Ponytail' })
+  await ui.press({ key: 'cat-精簡模式' })
   expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /精簡等級（由路由器選用）/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /不能直接執行/ })).toBeDefined()
   expect(await ui.find({ key: 'run-ponytail-debt' })).toBeDefined()
   await ui.unmount()
 })
@@ -712,4 +714,25 @@ test('update skills: no script says how to install; a check shows the change, a 
   expect(toasts.at(-1)).toContain('開新的工作階段')
   expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('a narrow band wraps the categories instead of cutting the last ones off', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  for (const width of [40, 60, 160]) {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
+    await ui.press({ key: 'details' })
+    for (const c of ['規劃', '精簡模式', 'Git 與 CI']) expect(await ui.find({ key: `cat-${c}` })).toBeDefined()
+    expect(await ui.find({ key: 'cats-1' })).toEqual(width === 160 ? undefined : expect.anything())
+    await ui.press({ key: 'details' })
+    await ui.unmount()
+  }
+})
+
+test('pack keeps every line within the limit and the order unchanged', () => {
+  expect(textCols('Git 與 CI')).toBe(9)
+  const lines = pack(['審查與驗證', 'Ponytail', 'Git 與 CI', '規劃'], (c: string) => textCols(c) + 5, 30)
+  expect(lines).toEqual([['審查與驗證', 'Ponytail'], ['Git 與 CI', '規劃']])
+  expect(pack(['x'.repeat(50)], (c: string) => c.length, 10)).toEqual([['x'.repeat(50)]])
+  expect(pack([], () => 1, 10)).toEqual([])
 })

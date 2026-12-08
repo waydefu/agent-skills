@@ -3,7 +3,7 @@ export type Skill = { id: string; zh: string; hint: string; category: string; ru
 export const CATALOG: readonly Skill[] = [
   {
     "id": "agent-router",
-    "zh": "選技能",
+    "zh": "自動選技能",
     "hint": "開始工程工作時，依任務選出模式、流程與技能",
     "category": "規劃",
     "runnable": true
@@ -17,21 +17,21 @@ export const CATALOG: readonly Skill[] = [
   },
   {
     "id": "diagnose-session",
-    "zh": "會話診斷",
+    "zh": "代理失敗診斷",
     "hint": "在授權範圍內調查代理會話為何失敗",
     "category": "除錯",
     "runnable": true
   },
   {
     "id": "evaluate-skill",
-    "zh": "技能評估",
+    "zh": "評估技能效果",
     "hint": "上線前測一個技能的實際效果與退化風險",
     "category": "審查與驗證",
     "runnable": true
   },
   {
     "id": "evidence-first-debugging",
-    "zh": "證據除錯",
+    "zh": "先取證再除錯",
     "hint": "先拿到可重現的證據，再動程式",
     "category": "除錯",
     "runnable": true
@@ -45,23 +45,23 @@ export const CATALOG: readonly Skill[] = [
   },
   {
     "id": "execute-plan",
-    "zh": "執行計畫",
+    "zh": "照計畫執行",
     "hint": "照已核准的計畫執行，記錄進度並依風險分派代理",
     "category": "規劃",
     "runnable": true
   },
   {
     "id": "exhaustive-audit",
-    "zh": "全面稽核",
+    "zh": "逐檔全面稽核",
     "hint": "明確要求時，對整個倉庫做唯讀的逐檔稽核",
     "category": "審查與驗證",
     "runnable": true
   },
   {
     "id": "fiction-prose-craft",
-    "zh": "小說文筆",
+    "zh": "小說文筆修改",
     "hint": "改善中文小說文筆，保護情節、角色與視角",
-    "category": "專門領域",
+    "category": "網頁與寫作",
     "runnable": true
   },
   {
@@ -73,58 +73,58 @@ export const CATALOG: readonly Skill[] = [
   },
   {
     "id": "no-guess-search",
-    "zh": "查證不猜",
+    "zh": "先查官方文件",
     "hint": "依賴外部事實或卡住時，先查官方現行文件",
-    "category": "搜尋與偵查",
+    "category": "查資料與偵查",
     "runnable": true
   },
   {
     "id": "ponytail",
-    "zh": "精簡等級",
-    "hint": "套用路由器選的精簡等級；用等級按鈕切換",
-    "category": "Ponytail",
+    "zh": "精簡程度",
+    "hint": "路由器自動選的精簡程度；要改就按上方「精簡程度」按鈕",
+    "category": "精簡模式",
     "runnable": false
   },
   {
     "id": "ponytail-audit",
-    "zh": "稽核",
+    "zh": "稽核整個倉庫",
     "hint": "稽核整個倉庫並排序問題，不改任何檔案",
-    "category": "Ponytail",
+    "category": "精簡模式",
     "runnable": true
   },
   {
     "id": "ponytail-band",
     "zh": "用量指標",
     "hint": "回報會話用量；任務列已直接顯示",
-    "category": "Ponytail",
+    "category": "精簡模式",
     "runnable": false
   },
   {
     "id": "ponytail-debt",
-    "zh": "捷徑清單",
+    "zh": "列出技術債",
     "hint": "列出所有 shortcut 註解，當作技術債清單",
-    "category": "Ponytail",
+    "category": "精簡模式",
     "runnable": true
   },
   {
     "id": "ponytail-gain",
-    "zh": "節省成效",
+    "zh": "精簡省了多少",
     "hint": "顯示精簡模式實測省下的程式碼、花費與時間",
-    "category": "Ponytail",
+    "category": "精簡模式",
     "runnable": true
   },
   {
     "id": "ponytail-help",
-    "zh": "說明",
+    "zh": "精簡模式說明",
     "hint": "說明各等級、技能與可用功能",
-    "category": "Ponytail",
+    "category": "精簡模式",
     "runnable": true
   },
   {
     "id": "ponytail-review",
-    "zh": "審查",
+    "zh": "審查變更",
     "hint": "審查一次變更：邏輯、安全、負載、測試、效能、是否多寫",
-    "category": "Ponytail",
+    "category": "精簡模式",
     "runnable": true
   },
   {
@@ -136,28 +136,28 @@ export const CATALOG: readonly Skill[] = [
   },
   {
     "id": "repository-governance-bootstrap",
-    "zh": "倉庫治理",
+    "zh": "倉庫治理設定",
     "hint": "建立、稽核或簡化個人公開倉庫的治理",
     "category": "倉庫治理",
     "runnable": true
   },
   {
     "id": "repository-scout",
-    "zh": "倉庫偵查",
+    "zh": "評估外部倉庫",
     "hint": "快速評估陌生的外部倉庫值不值得採用",
-    "category": "搜尋與偵查",
+    "category": "查資料與偵查",
     "runnable": true
   },
   {
     "id": "review-work",
-    "zh": "規格審查",
+    "zh": "規格品質審查",
     "hint": "安排一次規格與品質審查，並評估審查意見",
     "category": "審查與驗證",
     "runnable": true
   },
   {
     "id": "safe-git-ci-discipline",
-    "zh": "Git與CI",
+    "zh": "Git／CI安全",
     "hint": "修改 Git 與 CI 時不削弱任何關卡",
     "category": "Git 與 CI",
     "runnable": true
@@ -171,14 +171,14 @@ export const CATALOG: readonly Skill[] = [
   },
   {
     "id": "variant-analysis",
-    "zh": "同類缺陷",
+    "zh": "找同類缺陷",
     "hint": "確認根因後，找出同一類的其他缺陷",
     "category": "除錯",
     "runnable": true
   },
   {
     "id": "verification-integrity",
-    "zh": "驗證完整性",
+    "zh": "查綠燈真假",
     "hint": "證明每個綠燈真的跑在該跑的輸入上",
     "category": "審查與驗證",
     "runnable": true
@@ -187,7 +187,7 @@ export const CATALOG: readonly Skill[] = [
     "id": "web-design-engineering",
     "zh": "網頁設計",
     "hint": "網頁介面的視覺、排版、響應式與無障礙",
-    "category": "專門領域",
+    "category": "網頁與寫作",
     "runnable": true
   }
 ]

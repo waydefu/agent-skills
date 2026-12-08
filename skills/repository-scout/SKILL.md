@@ -3,9 +3,9 @@ name: repository-scout
 description: Quickly evaluate an unfamiliar external repository, trace core implementation and judge technical adoption value using pinned source, licensing, evidence and risk. Read-only by default.
 license: MIT
 metadata:
-  zh: "倉庫偵查"
+  zh: "評估外部倉庫"
   zh-hint: "快速評估陌生的外部倉庫值不值得採用"
-  category: "搜尋與偵查"
+  category: "查資料與偵查"
 ---
 
 # Repository scout

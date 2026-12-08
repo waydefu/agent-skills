@@ -15,11 +15,11 @@ const dirs = readdirSync(skills, { withFileTypes: true }).filter(e => e.isDirect
 assert.deepEqual(catalog.map(s => s.id), dirs)
 assert.equal(readFileSync(OUT, 'utf8'), render(catalog), 'hooks/band/catalog.ts is out of date: run node scripts/build-catalog.mjs')
 
-// Names fit the band and do not collide; the review and audit buttons keep the labels the band had.
+// Names fit the band and do not collide; the review and audit buttons say what they do.
 for (const s of catalog) assert.ok([...s.zh].length <= 8, `${s.id}: zh longer than 8 characters`)
 assert.equal(new Set(catalog.map(s => s.zh)).size, catalog.length, 'two skills share a Chinese name')
-assert.equal(catalog.find(s => s.id === 'ponytail-review')?.zh, '審查')
-assert.equal(catalog.find(s => s.id === 'ponytail-audit')?.zh, '稽核')
+assert.equal(catalog.find(s => s.id === 'ponytail-review')?.zh, '審查變更')
+assert.equal(catalog.find(s => s.id === 'ponytail-audit')?.zh, '稽核整個倉庫')
 assert.equal(new Set(catalog.map(s => s.category)).size, 8)
 
 // Existing metadata keys survive next to the new ones.
