@@ -40,6 +40,8 @@ const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
 // The compact row's skills until the person picks others: the two buttons the band always had.
 const DEFAULT_FAVORITES = ['ponytail-review', 'ponytail-audit']
 const MAX_FAVORITES = 6
+// The fill behind a desktop button's label: a gray at low opacity, so it reads on a dark and on a light theme.
+const BUTTON_FILL = '#8888883d'
 // Columns a skill cell takes (star, name, start of its hint): a wide band fits several per line.
 const SKILL_COLS = 60
 const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
@@ -463,12 +465,24 @@ export const register: Register = (on, options) => {
     // Every row wraps by itself (flexWrap): the surface measures its own font, so no column is counted here.
     const row = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' } as const
     // A desktop draws a Button as bare text until the pointer is on it, so nothing says it can be pressed.
-    // There a group of buttons sits in one rounded frame, a dock, and a button alone in a frame of its own;
-    // the desktop spaces neighboring Buttons itself. A terminal's border costs two rows, so it keeps the gap.
+    // There a button's label stands on a faint fill, in any theme (a gray at low opacity). A border is no
+    // option: a bordered Box costs a row above and a row below on the desktop too (seen on F8, 2026-12-09).
     const desktop = e.surface === 'desktop'
-    const frame = desktop ? ({ borderStyle: 'round', borderColor: 'subtle' } as const) : {}
-    const dock = (key: string, buttons: unknown) => (
-      <Box key={key} {...row} {...frame} {...(desktop ? {} : { columnGap: 2 })}>
+    const face = (label: string, bold = false) =>
+      desktop ? (
+        <Text backgroundColor={BUTTON_FILL} bold={bold}>{`\u00a0${label}\u00a0`}</Text>
+      ) : bold ? (
+        <Text bold>{label}</Text>
+      ) : (
+        label
+      )
+    const button = (key: string, label: string, onPress: () => unknown) => (
+      <Button key={key} plain label={label} onPress={onPress}>
+        {face(label)}
+      </Button>
+    )
+    const group = (key: string, buttons: unknown) => (
+      <Box key={key} {...row} columnGap={desktop ? 1 : 2}>
         {buttons}
       </Box>
     )
@@ -502,10 +516,7 @@ export const register: Register = (on, options) => {
           </Box>
           {/* Grows to the right edge and ends there: beside the status when both fit, on its own line when not. */}
           <Box key="buttons-end" {...row} justifyContent="flex-end" flexGrow={1}>
-            {dock('buttons', [
-              ...favs.map(s => <Button key={`fav-${s.id}`} plain label={s.zh} onPress={() => fillSkill(s.id)} />),
-              <Button key="details" plain label="展開" onPress={toggle} />,
-            ])}
+            {group('buttons', [...favs.map(s => button(`fav-${s.id}`, s.zh, () => fillSkill(s.id))), button('details', '展開', toggle)])}
           </Box>
         </Box>,
       )
@@ -518,7 +529,7 @@ export const register: Register = (on, options) => {
     const cellW = Math.floor(width / perLine) - 2
     const inOpen = CATALOG.filter(s => s.category === open)
     // The star and the name take one width, the longest name's, so what each skill does starts in one column.
-    // shortcut: two columns a character (names are Chinese) plus the star, the frame and a button's own padding;
+    // shortcut: two columns a character (names are Chinese) plus the star, the fill and a button's own padding;
     // a Latin name gets more room than it needs.
     const nameW = Math.max(0, ...inOpen.map(s => [...s.zh].length)) * 2 + (desktop ? 10 : 4)
     const cell = (sk: (typeof CATALOG)[number]) => (
@@ -528,11 +539,9 @@ export const register: Register = (on, options) => {
             <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
               <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
             </Button>
-            <Box {...frame}>
-              <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
-                <Text bold>{sk.zh}</Text>
-              </Button>
-            </Box>
+            <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
+              {face(sk.zh, true)}
+            </Button>
           </Box>
         ) : (
           <Box width={nameW}>
@@ -570,24 +579,26 @@ export const register: Register = (on, options) => {
         <Box key="bottom" {...row} columnGap={2}>
           <Box key="levels-row" {...row} columnGap={1}>
             <Text dimColor>精簡程度</Text>
-            {/* One capsule of the five levels, by the names /task-mode takes; the one that stands has the pill's dot. */}
-            {dock(
+            {/* The five levels, by the names /task-mode takes; the one that stands has the pill's dot. */}
+            {group(
               'levels',
               MODES.map(m =>
                 m === shown ? (
-                  <Button key={`mode-${m}`} plain onPress={() => setMode(m)}>
-                    <Text color={dotColor}>●</Text> <Text bold>{m}</Text>
+                  <Button key={`mode-${m}`} plain label={m} onPress={() => setMode(m)}>
+                    <Text color={dotColor}>●</Text> {face(m, true)}
                   </Button>
                 ) : (
-                  <Button key={`mode-${m}`} plain dimColor label={m} onPress={() => setMode(m)} />
+                  <Button key={`mode-${m}`} plain dimColor label={m} onPress={() => setMode(m)}>
+                    {face(m)}
+                  </Button>
                 ),
               ),
             )}
           </Box>
           <Box key="actions-end" {...row} justifyContent="flex-end" flexGrow={1}>
-            {dock(
+            {group(
               'actions',
-              actions.map(x => <Button key={x.key} plain label={x.label} onPress={x.onPress} />),
+              actions.map(x => button(x.key, x.label, x.onPress)),
             )}
           </Box>
         </Box>

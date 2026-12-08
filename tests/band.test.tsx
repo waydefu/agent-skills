@@ -248,8 +248,8 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
     await ui.press({ key: 'mode-lite' })
     expect(await modeText($)).toContain('mode "lite"')
     // The levels read as /task-mode takes them; the one that stands has the dot.
-    expect(await ui.find({ key: 'mode-lite', text: /● lite/ })).toBeDefined()
-    expect(await ui.find({ key: 'mode-auto', text: /^auto$/ })).toBeDefined()
+    expect(await ui.find({ key: 'mode-lite', text: /● \s?lite/ })).toBeDefined()
+    expect(await ui.find({ key: 'mode-auto', text: /^\s?auto\s?$/ })).toBeDefined()
     await ui.press({ key: 'mode-auto' })
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode-auto' })
@@ -809,25 +809,25 @@ test('status lights: the work light turns yellow while Claude works; stars are y
   expect(lightSvg('warning')).toContain('filter="url(#g)"')
 })
 
-test('a desktop frames its buttons, since it draws them as bare text; a terminal keeps the gap instead', async ($, on) => {
+test('a desktop draws each button label on a faint fill, since it draws buttons as bare text; a terminal does not', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  type Node = { type: string; props: Record<string, unknown>; children: Node[] }
+  type Node = { type: string; props?: Record<string, unknown>; children: (Node | string)[] }
+  const fill = (n: unknown) => ((n as Node).children.at(-1) as Node)?.props?.backgroundColor
   for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    const framed = surface === 'desktop' ? { borderStyle: 'round' } : { columnGap: 2 }
-    // The collapsed row's buttons are one dock.
-    expect(await ui.find({ key: 'buttons' })).toMatchObject({ props: framed })
+    const filled = surface === 'desktop' ? '#8888883d' : undefined
+    for (const key of ['fav-ponytail-review', 'details']) expect(fill(await ui.find({ key }))).toBe(filled)
+    // No frame anywhere: a bordered Box costs two rows on the desktop too.
+    expect(JSON.stringify(await ui.find({ type: 'Box' }))).not.toContain('borderStyle')
     await ui.press({ key: 'details' })
-    // So are the levels and the actions; a skill's name has a frame of its own.
-    for (const key of ['levels', 'actions']) expect(await ui.find({ key })).toMatchObject({ props: framed })
-    const cell = (await ui.find({ key: 'skill-design-and-plan' })) as Node
-    const name = cell.children[0]?.children[1]
-    expect(name?.props?.borderStyle).toBe(surface === 'desktop' ? 'round' : undefined)
-    expect(name?.children[0]?.props.key).toBe('run-design-and-plan')
+    for (const key of ['run-design-and-plan', 'mode-auto', 'mode-ultra', 'copy', 'details']) expect(fill(await ui.find({ key }))).toBe(filled)
+    expect(JSON.stringify(await ui.find({ type: 'Box' }))).not.toContain('borderStyle')
+    // Buttons of a group sit a column apart on the desktop, two on a terminal.
+    for (const key of ['levels', 'actions']) expect(await ui.find({ key })).toMatchObject({ props: { columnGap: surface === 'desktop' ? 1 : 2 } })
     // Star and name take the longest name's width, so the hints start in one column.
     const widths = new Set<unknown>()
-    for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add(((await ui.find({ key: `skill-${id}` })) as Node).children[0]?.props.width)
+    for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[0] as Node).props?.width)
     expect([...widths]).toEqual([surface === 'desktop' ? 20 : 14])
     // The line above the list says what a press does.
     expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
