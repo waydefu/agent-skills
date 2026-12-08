@@ -549,23 +549,11 @@ export const register: Register = (on, options) => {
             {CATALOG.filter(s => s.category === open).map(cell)}
           </Box>
         </Box>
-        {/* Last, like the collapsed row: the levels on the left, the actions ending at the right edge, on their own
-            line when both do not fit. 收合 lands where 展開 was, so the pointer stays put. */}
+        {/* Last, like the collapsed row: the level picker on the left, the actions ending at the right edge.
+            A picker is short, so both fit one line on a computer screen; five level buttons did not, and the
+            actions wrapped under them. 收合 lands where 展開 was, so the pointer stays put. */}
         <Box key="bottom" {...row} columnGap={2}>
-          <Box key="levels" {...row} columnGap={btnGap}>
-            <Text key="mode-label" dimColor>
-              精簡程度
-            </Text>
-            {MODES.map(m =>
-              m === shown ? (
-                <Button key={`mode-${m}`} plain onPress={() => setMode(m)}>
-                  <Text color={dotColor}>●</Text> {MODE_ZH[m]}
-                </Button>
-              ) : (
-                <Button key={`mode-${m}`} plain dimColor label={MODE_ZH[m]} onPress={() => setMode(m)} />
-              ),
-            )}
-          </Box>
+          <Select key="level" label="精簡程度" options={MODES.map(m => ({ value: m, label: MODE_ZH[m] }))} value={shown} onSelect={setMode} />
           <Box key="actions" {...row} justifyContent="flex-end" columnGap={btnGap} flexGrow={1}>
             {actions.map(x => (
               <Button key={x.key} plain label={x.label} onPress={x.onPress} />
