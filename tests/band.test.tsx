@@ -737,11 +737,11 @@ test('update skills: no script says how to install; a check shows the change, a 
 test('a narrow band wraps the categories instead of cutting the last ones off', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  for (const width of [40, 60, 160]) {
+  for (const width of [40, 60, 400]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     await ui.press({ key: 'details' })
     for (const c of ['規劃', '精簡模式', 'Git 與 CI']) expect(await ui.find({ key: `cat-${c}` })).toBeDefined()
-    expect(await ui.find({ key: 'cats-1' })).toEqual(width === 160 ? undefined : expect.anything())
+    expect(await ui.find({ key: 'cats-1' })).toEqual(width === 400 ? undefined : expect.anything())
     await ui.press({ key: 'details' })
     await ui.unmount()
   }
@@ -830,4 +830,19 @@ test('a desktop spaces its native buttons wider, so a hover fill does not cover 
   }
   expect(await gap('desktop')).toBe(4)
   expect(await gap('terminal')).toBe(2)
+})
+
+test('a wide band (a computer screen) puts the controls left and the skills beside them', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  for (const width of [80, 119, 120, 200]) {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
+    if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
+    const wide = (await ui.find({ key: 'wide' })) as { children: { props: { key?: string } }[] } | undefined
+    if (width >= 120) expect(wide?.children.map(c => c.props.key)).toEqual(['controls', 'skills'])
+    else expect(wide).toBeUndefined()
+    for (const key of ['details', 'copy', 'mode-auto', 'cat-規劃']) expect(await ui.find({ key })).toBeDefined()
+    expect(await ui.find({ key: 'skills' })).toBeDefined()
+    await ui.unmount()
+  }
 })

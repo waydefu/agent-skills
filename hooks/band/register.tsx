@@ -50,6 +50,8 @@ const MODE_ZH: Record<string, string> = { auto: '自動', off: '關閉', lite: '
 // The compact row's skills until the person picks others: the two buttons the band always had.
 const DEFAULT_FAVORITES = ['ponytail-review', 'ponytail-audit']
 const MAX_FAVORITES = 6
+// From this many columns the expanded band lays controls and skills side by side.
+const WIDE_COLS = 120
 const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
 // Ids from the store that name a skill this version has, at most MAX_FAVORITES.
 const validFavorites = (ids: unknown): string[] =>
@@ -614,10 +616,14 @@ export const register: Register = (on, options) => {
     // Skills by category: pick a category, run a skill, or star it for the compact row.
     const open = b.category || CATEGORIES[0] || ''
     const inOpen = CATALOG.filter(s => s.category === open)
-    // Lines that fit the band: the row does not wrap by itself, so a narrow window cut the last categories off.
-    const catRows = pack(CATEGORIES, c => textCols(c) + 5 + pad, e.props.bodyColumns - 6)
-    const skills = (
-      <Box key="skills" flexDirection="column">
+    // A wide band (a computer screen) puts the controls on the left and the skill list beside them,
+    // instead of everything in one narrow stack with the right half empty.
+    const wide = e.props.bodyColumns >= WIDE_COLS
+    const leftW = wide ? Math.floor(e.props.bodyColumns * 0.42) : e.props.bodyColumns
+    // Lines that fit their column: the row does not wrap by itself, so a narrow window cut the last categories off.
+    const catRows = pack(CATEGORIES, c => textCols(c) + 5 + pad, leftW - 6)
+    const cats = (
+      <Box key="cats" flexDirection="column">
         {catRows.map((line, i) => (
           <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
             <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
@@ -626,6 +632,10 @@ export const register: Register = (on, options) => {
             ))}
           </Box>
         ))}
+      </Box>
+    )
+    const skills = (
+      <Box key="skills" flexDirection="column" flexGrow={1}>
         {/* One skill per line with what it does, so a name never has to explain itself. */}
         {inOpen.map(sk =>
           sk.runnable ? (
@@ -661,17 +671,16 @@ export const register: Register = (on, options) => {
       { key: 'copy', label: '複製任務摘要', onPress: copy },
     ]
 
-    return stack(
-      <Box flexDirection="column" gap={1} width={e.props.bodyColumns}>
-        {/* Collapse first, so it stays on screen however narrow the window; every row wraps to the band's width. */}
-        {pack(actions, x => btnW(x.label), e.props.bodyColumns).map((line, i) => (
+    // Collapse first, so it stays on screen however narrow the window; every row wraps to its column's width.
+    const controls = [
+      ...pack(actions, x => btnW(x.label), leftW).map((line, i) => (
           <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
             {line.map(x => (
               <Button key={x.key} plain label={x.label} onPress={x.onPress} />
             ))}
           </Box>
-        ))}
-        {pack(['', ...MODES], m => (m === '' ? 10 : textCols(MODE_ZH[m] ?? m) + 4 + pad), e.props.bodyColumns).map((line, i) => (
+      )),
+      ...pack(['', ...MODES], m => (m === '' ? 10 : textCols(MODE_ZH[m] ?? m) + 4 + pad), leftW).map((line, i) => (
           <Box key={`modes-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
             {line.map(m =>
               m === '' ? (
@@ -683,8 +692,22 @@ export const register: Register = (on, options) => {
               ),
             )}
           </Box>
-        ))}
-        {skills}
+      )),
+      cats,
+    ]
+
+    return stack(
+      <Box flexDirection="column" gap={1} width={e.props.bodyColumns}>
+        {wide ? (
+          <Box key="wide" flexDirection="row" gap={4}>
+            <Box key="controls" flexDirection="column" gap={1} width={leftW}>
+              {controls}
+            </Box>
+            {skills}
+          </Box>
+        ) : (
+          [...controls, skills]
+        )}
         {metrics}
       </Box>
     )
