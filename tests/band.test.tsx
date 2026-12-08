@@ -207,11 +207,11 @@ test('the band switches between compact and details on terminal and desktop', as
     expect(await ui.find({ key: 'details', text: /展開/ })).toBeDefined()
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
     expect(await ui.find({ key: 'board' })).toBeUndefined()
-    expect(await ui.find({ key: 'level' })).toBeUndefined()
+    expect(await ui.find({ key: 'mode-ultra' })).toBeUndefined()
 
     await ui.press({ key: 'details' })
     expect(await ui.find({ key: 'details', text: /收合/ })).toBeDefined()
-    for (const key of ['copy', 'board', 'category', 'level']) expect(await ui.find({ key })).toBeDefined()
+    for (const key of ['copy', 'board', 'category', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
     // No metrics row: the collapsed row and the board have the numbers.
     expect(await ui.find({ type: 'Text', text: /花費/ })).toBeUndefined()
 
@@ -230,7 +230,7 @@ const modeText = async ($: Composer) =>
 const notes = (session: { appended: () => readonly { message: unknown }[] }) =>
   session.appended().map(r => JSON.stringify(r.message))
 
-test('the level picker sets the Ponytail level without a turn, and auto hands it back to the router', async ($, on) => {
+test('level buttons set the Ponytail level without a turn, and auto hands it back to the router', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   const session = mock.session(on)
@@ -242,15 +242,17 @@ test('the level picker sets the Ponytail level without a turn, and auto hands it
   })
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    expect(await ui.find({ key: 'mode', text: /自動/ })).toBeDefined()
+    expect(await ui.find({ key: 'mode', text: /精簡：auto/ })).toBeDefined()
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode' })
-    await ui.select({ key: 'level', value: 'lite' })
+    await ui.press({ key: 'mode-lite' })
     expect(await modeText($)).toContain('mode "lite"')
-    expect(await ui.find({ key: 'level' })).toMatchObject({ type: 'Select', props: { label: '精簡程度', value: 'lite' } })
-    await ui.select({ key: 'level', value: 'auto' })
+    // The levels read as /task-mode takes them; the one that stands has the dot.
+    expect(await ui.find({ key: 'mode-lite', text: /● lite/ })).toBeDefined()
+    expect(await ui.find({ key: 'mode-auto', text: /^auto$/ })).toBeDefined()
+    await ui.press({ key: 'mode-auto' })
     expect(await modeText($)).toBeUndefined()
-    await ui.select({ key: 'level', value: 'auto' })
+    await ui.press({ key: 'mode-auto' })
     await ui.press({ key: 'details' })
     await ui.unmount()
   }
@@ -275,7 +277,7 @@ test('/task-mode sets, shows and clears the level, and refuses others', async ($
   expect(await run('')).toBe('等級：ultra。')
   expect(await modeText($)).toContain('mode "ultra"')
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  expect(await ui.find({ key: 'mode', text: /最嚴/ })).toBeDefined()
+  expect(await ui.find({ key: 'mode', text: /精簡：ultra/ })).toBeDefined()
   expect(await run('auto')).toContain('auto')
   expect(await modeText($)).toBeUndefined()
   const rows = notes(session)
@@ -573,7 +575,8 @@ test('the collapsed band is one row that wraps by itself, its buttons ending at 
       // The same tree at every width: the surface wraps it, no line is cut here.
       expect(status.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
       expect(status.children[0]?.props.key).toBe('mode')
-      expect(buttons.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', flexGrow: 1 })
+      expect(buttons.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
+      expect((await ui.find({ key: 'buttons-end' })) as Node).toMatchObject({ props: { justifyContent: 'flex-end', flexGrow: 1 }, children: [{ props: { key: 'buttons' } }] })
       expect(buttons.children.map(c => c.props.key)).toEqual(['fav-ponytail-review', 'fav-ponytail-audit', 'details'])
       await ui.unmount()
     }
@@ -755,7 +758,7 @@ test('a portrait-narrow band keeps collapse, update and every level on screen', 
   for (const width of [36, 50, 160]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     await ui.press({ key: 'details' })
-    for (const key of ['details', 'board', 'update', 'copy', 'level']) expect(await ui.find({ key })).toBeDefined()
+    for (const key of ['details', 'board', 'update', 'copy', 'mode-auto', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
     await ui.press({ key: 'details' })
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
     await ui.unmount()
@@ -806,22 +809,30 @@ test('status lights: the work light turns yellow while Claude works; stars are y
   expect(lightSvg('warning')).toContain('filter="url(#g)"')
 })
 
-test('a desktop spaces its native buttons wider, so a hover fill does not cover the next word', async ($, on) => {
+test('a desktop frames its buttons, since it draws them as bare text; a terminal keeps the gap instead', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  const gap = async (surface: 'desktop' | 'terminal') => {
+  type Node = { type: string; props: Record<string, unknown>; children: Node[] }
+  for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    // The open state is kept across mounts: open it only if the last mount left it closed.
-    if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
-    const row = (await ui.find({ key: 'actions' })) as { props: { columnGap?: number } }
+    const framed = surface === 'desktop' ? { borderStyle: 'round' } : { columnGap: 2 }
+    // The collapsed row's buttons are one dock.
+    expect(await ui.find({ key: 'buttons' })).toMatchObject({ props: framed })
+    await ui.press({ key: 'details' })
+    // So are the levels and the actions; a skill's name has a frame of its own.
+    for (const key of ['levels', 'actions']) expect(await ui.find({ key })).toMatchObject({ props: framed })
+    const cell = (await ui.find({ key: 'skill-design-and-plan' })) as Node
+    const name = cell.children[0]?.children[1]
+    expect(name?.props?.borderStyle).toBe(surface === 'desktop' ? 'round' : undefined)
+    expect(name?.children[0]?.props.key).toBe('run-design-and-plan')
+    // The line above the list says what a press does.
+    expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
+    await ui.press({ key: 'details' })
     await ui.unmount()
-    return row.props.columnGap
   }
-  expect(await gap('desktop')).toBe(3)
-  expect(await gap('terminal')).toBe(2)
 })
 
-test('details: skill cells that wrap, then the level picker and the actions with 收合 last at the right edge', async ($, on) => {
+test('details: skill cells that wrap, then the levels and the actions with 收合 last at the right edge', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   type Node = { props: Record<string, unknown>; children: { props: { key?: string; width?: number } }[] }
@@ -837,10 +848,10 @@ test('details: skill cells that wrap, then the level picker and the actions with
     // Last, as in the collapsed row: 收合 lands where 展開 was.
     const bottom = (await ui.find({ key: 'bottom' })) as Node
     expect(bottom.props).toMatchObject({ flexWrap: 'wrap' })
-    expect(keys(bottom)).toEqual(['level', 'actions'])
-    const actions = (await ui.find({ key: 'actions' })) as Node
-    expect(actions.props).toMatchObject({ flexWrap: 'wrap', justifyContent: 'flex-end', flexGrow: 1 })
-    expect(keys(actions)).toEqual(['copy', 'update', 'board', 'details'])
+    expect(keys(bottom)).toEqual(['levels-row', 'actions-end'])
+    expect(keys((await ui.find({ key: 'levels' })) as Node)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra'])
+    expect((await ui.find({ key: 'actions-end' })) as Node).toMatchObject({ props: { justifyContent: 'flex-end', flexGrow: 1 } })
+    expect(keys((await ui.find({ key: 'actions' })) as Node)).toEqual(['copy', 'update', 'board', 'details'])
     await ui.unmount()
   }
 })

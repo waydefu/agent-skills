@@ -37,8 +37,6 @@ import {
 // machine; the skill buttons put this plugin's commands in the prompt box; no metrics row (the board has the numbers); /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
 // so an existing Ponytail board keeps its history.
 const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
-// What each level means, next to its English name (the name /task-mode takes).
-const MODE_ZH: Record<string, string> = { auto: '自動', off: '關閉', lite: '輕度', full: '標準', ultra: '最嚴' }
 // The compact row's skills until the person picks others: the two buttons the band always had.
 const DEFAULT_FAVORITES = ['ponytail-review', 'ponytail-audit']
 const MAX_FAVORITES = 6
@@ -464,9 +462,16 @@ export const register: Register = (on, options) => {
     const width = e.props.bodyColumns
     // Every row wraps by itself (flexWrap): the surface measures its own font, so no column is counted here.
     const row = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' } as const
-    // A desktop draws each Button natively, its hover fill wider than the label: one more column between
-    // neighbors keeps that fill off the next word.
-    const btnGap = e.surface === 'desktop' ? 3 : 2
+    // A desktop draws a Button as bare text until the pointer is on it, so nothing says it can be pressed.
+    // There a group of buttons sits in one rounded frame, a dock, and a button alone in a frame of its own;
+    // the desktop spaces neighboring Buttons itself. A terminal's border costs two rows, so it keeps the gap.
+    const desktop = e.surface === 'desktop'
+    const frame = desktop ? ({ borderStyle: 'round', borderColor: 'subtle' } as const) : {}
+    const dock = (key: string, buttons: unknown) => (
+      <Box key={key} {...row} {...frame} {...(desktop ? {} : { columnGap: 2 })}>
+        {buttons}
+      </Box>
+    )
     const dotColor = shown === 'off' ? 'inactive' : 'success'
     // A status light: a colored dot, then the text in the normal color.
     // The desktop draws the task board's glowing light; a terminal gets a colored ●.
@@ -488,7 +493,7 @@ export const register: Register = (on, options) => {
           <Box key="status" {...row} columnGap={2}>
             {/* The pill opens the levels: a level is one more click, never a turn. */}
             <Button key="mode" plain onPress={toggle}>
-              <Text color={dotColor}>●</Text> 精簡：{MODE_ZH[shown]}
+              <Text color={dotColor}>●</Text> 精簡：{shown}
             </Button>
             <Text key="spent">{`$${b.spent.toFixed(2)}`}</Text>
             {/* Yellow while Claude works on a turn, gray when it waits for you. */}
@@ -496,11 +501,11 @@ export const register: Register = (on, options) => {
             {alerts.map(a => light(a.key, a.tone, a.text))}
           </Box>
           {/* Grows to the right edge and ends there: beside the status when both fit, on its own line when not. */}
-          <Box key="buttons" {...row} justifyContent="flex-end" columnGap={btnGap} flexGrow={1}>
-            {favs.map(s => (
-              <Button key={`fav-${s.id}`} plain label={s.zh} onPress={() => fillSkill(s.id)} />
-            ))}
-            <Button key="details" plain label="展開" onPress={toggle} />
+          <Box key="buttons-end" {...row} justifyContent="flex-end" flexGrow={1}>
+            {dock('buttons', [
+              ...favs.map(s => <Button key={`fav-${s.id}`} plain label={s.zh} onPress={() => fillSkill(s.id)} />),
+              <Button key="details" plain label="展開" onPress={toggle} />,
+            ])}
           </Box>
         </Box>,
       )
@@ -512,16 +517,17 @@ export const register: Register = (on, options) => {
     const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
     const cellW = Math.floor(width / perLine) - 2
     const cell = (sk: (typeof CATALOG)[number]) => (
-      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={btnGap} width={cellW}>
+      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2} width={cellW}>
         {sk.runnable ? (
-          // No gap between the two: a graphical surface spaces neighboring Buttons itself.
-          <Box flexDirection="row" alignItems="center">
+          <Box flexDirection="row" alignItems="center" gap={1}>
             <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
               <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
             </Button>
-            <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
-              <Text bold>{sk.zh}</Text>
-            </Button>
+            <Box {...frame}>
+              <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
+                <Text bold>{sk.zh}</Text>
+              </Button>
+            </Box>
           </Box>
         ) : (
           <Text dimColor>{sk.zh}</Text>
@@ -544,20 +550,38 @@ export const register: Register = (on, options) => {
     return stack(
       <Box flexDirection="column" gap={1} width={width}>
         <Box key="skills" flexDirection="column">
-          <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
+          <Box key="skills-head" {...row} columnGap={2}>
+            <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
+            <Text dimColor>按名稱把指令填入輸入框，☆ 加入常用</Text>
+          </Box>
           <Box key="skill-list" {...row} columnGap={2}>
             {CATALOG.filter(s => s.category === open).map(cell)}
           </Box>
         </Box>
-        {/* Last, like the collapsed row: the level picker on the left, the actions ending at the right edge.
-            A picker is short, so both fit one line on a computer screen; five level buttons did not, and the
-            actions wrapped under them. 收合 lands where 展開 was, so the pointer stays put. */}
+        {/* Last, like the collapsed row: the levels on the left, the actions ending at the right edge, on a line of
+            their own when both do not fit. 收合 lands where 展開 was, so the pointer stays put. */}
         <Box key="bottom" {...row} columnGap={2}>
-          <Select key="level" label="精簡程度" options={MODES.map(m => ({ value: m, label: MODE_ZH[m] }))} value={shown} onSelect={setMode} />
-          <Box key="actions" {...row} justifyContent="flex-end" columnGap={btnGap} flexGrow={1}>
-            {actions.map(x => (
-              <Button key={x.key} plain label={x.label} onPress={x.onPress} />
-            ))}
+          <Box key="levels-row" {...row} columnGap={1}>
+            <Text dimColor>精簡程度</Text>
+            {/* One capsule of the five levels, by the names /task-mode takes; the one that stands has the pill's dot. */}
+            {dock(
+              'levels',
+              MODES.map(m =>
+                m === shown ? (
+                  <Button key={`mode-${m}`} plain onPress={() => setMode(m)}>
+                    <Text color={dotColor}>●</Text> <Text bold>{m}</Text>
+                  </Button>
+                ) : (
+                  <Button key={`mode-${m}`} plain dimColor label={m} onPress={() => setMode(m)} />
+                ),
+              ),
+            )}
+          </Box>
+          <Box key="actions-end" {...row} justifyContent="flex-end" flexGrow={1}>
+            {dock(
+              'actions',
+              actions.map(x => <Button key={x.key} plain label={x.label} onPress={x.onPress} />),
+            )}
           </Box>
         </Box>
       </Box>,
