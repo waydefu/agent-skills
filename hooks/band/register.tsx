@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { boardHtml, tasksFrom } from './board'
 import { CATALOG } from './catalog'
 import type { Band } from './types'
-import type { Col } from './metrics'
+import type { Col, Tone } from './metrics'
 import {
   GREP_DEFS,
   NO_TOKENS,
@@ -12,6 +12,7 @@ import {
   addedLines,
   callsIn,
   textCols,
+  lightSvg,
   defsIn,
   duplicateOf,
   elapsed,
@@ -455,18 +456,18 @@ export const register: Register = (on, options) => {
       $.ui.toast(done.isCopied ? '已複製任務（Markdown）' : `複製失敗：${done.reason}`)
     }
 
-    const { Box, Text, Button } = $.ui.resolve(e)
+    const { Box, Text, Button, Svg } = $.ui.resolve(e)
     const stack = (mine: NonNullable<typeof below>) => (below ? <Box flexDirection="column">{mine}{below}</Box> : mine)
 
     const testsText =
       b.tests.state === 'pass'
-        ? `✓ ${b.tests.passed ?? ''} 通過`
+        ? `${b.tests.passed ?? ''} 通過`.trim()
         : b.tests.state === 'fail'
-          ? `✗ ${b.tests.failed ?? ''} 失敗`
+          ? `${b.tests.failed ?? ''} 失敗`.trim()
           : b.tests.state === 'stale'
             ? '變更後未測試'
             : ''
-    const testsColor = b.tests.state === 'pass' ? 'success' : b.tests.state === 'fail' ? 'error' : undefined
+    const testsColor: Tone = b.tests.state === 'pass' ? 'success' : b.tests.state === 'fail' ? 'error' : 'warning'
     const dupe = b.dupes[0]
     const hasDupes = dupe !== undefined
     const hasOpen = b.openCallers.length > 0
@@ -489,22 +490,41 @@ export const register: Register = (on, options) => {
       const item = <N,>(key: string, w: number, node: N) => ({ key, w, node })
       const txt = (key: string, text: string, color?: string, dim?: boolean) =>
         item(key, textCols(text) + 2, <Text key={key} color={color} dimColor={dim}>{text}</Text>)
+      // A status light: a colored dot, then the text in the normal color.
+      // The desktop draws the task board's glowing light; a terminal gets a colored ●.
+      const light = (key: string, color: Tone, text: string) =>
+        item(
+          key,
+          textCols(text) + 4,
+          e.surface === 'desktop' ? (
+            <Box key={key} flexDirection="row" alignItems="center" gap={1}>
+              <Svg source={lightSvg(color)} alt="" />
+              <Text>{text}</Text>
+            </Box>
+          ) : (
+            <Text key={key}>
+              <Text color={color}>●</Text> {text}
+            </Text>
+          ),
+        )
       const status = [
         item(
           'mode',
           textCols(`● 精簡：${MODE_ZH[shown]}`) + 2,
           // The pill opens the levels: a level is one more click, never a turn.
           <Button key="mode" plain onPress={toggle}>
-            <Text color={level === '' ? 'inactive' : 'suggestion'}>●</Text> 精簡：{MODE_ZH[shown]}
+            <Text color={shown === 'off' ? 'inactive' : 'success'}>●</Text> 精簡：{MODE_ZH[shown]}
           </Button>,
         ),
         txt('spent', `$${b.spent.toFixed(2)}`),
         ...(last !== undefined ? [txt('last', `上回 $${last.toFixed(2)}`, undefined, true)] : []),
-        txt('busy', elapsed(b.busyMs), undefined, true),
-        ...(reuse !== undefined ? [txt('reuse', `重用 ${reuse}%`)] : []),
-        ...(hasDupes ? [txt('dupes', `${b.dupes.length} 項重複？`, 'warning')] : []),
-        ...(hasOpen ? [txt('open', `⚠ ${b.openCallers.length} 個呼叫端未處理`, 'warning')] : []),
-        ...(testsText !== '' ? [txt('tests', testsText, testsColor, b.tests.state === 'stale')] : []),
+        // Yellow while Claude works on a turn, gray when it waits for you.
+        light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs)),
+        // Reuse is green until a new function looks like an existing one.
+        ...(reuse !== undefined ? [light('reuse', hasDupes ? 'warning' : 'success', `重用 ${reuse}%`)] : []),
+        ...(hasDupes ? [light('dupes', 'warning', `${b.dupes.length} 項重複？`)] : []),
+        ...(hasOpen ? [light('open', 'warning', `${b.openCallers.length} 個呼叫端未處理`)] : []),
+        ...(testsText !== '' ? [light('tests', testsColor, testsText)] : []),
       ]
       const btn = (key: string, label: string, onPress: () => unknown) =>
         item(key, btnW(label), <Button key={key} plain label={label} onPress={onPress} />)
@@ -547,7 +567,7 @@ export const register: Register = (on, options) => {
         label: '重用',
         value: reuse === undefined ? `${b.created.length} 新增` : `${reuse}%`,
         sub: dupe ? `${dupe.name} ≈ ${dupe.like}` : reuse === undefined ? `${b.reused.length} 重用` : `${b.reused.length} 重用 · ${b.created.length} 新增`,
-        tone: hasDupes ? 'warning' : undefined,
+        tone: hasDupes ? 'warning' : 'success',
       })
     }
     if (hasOpen) {
@@ -559,7 +579,7 @@ export const register: Register = (on, options) => {
         label: '測試',
         value: testsZh(testsLabel(b.tests)),
         sub: b.tests.state === 'pass' ? '最後變更之後' : b.tests.state === 'fail' ? '上次執行' : '之後程式碼有變更',
-        tone: b.tests.state === 'pass' ? 'success' : b.tests.state === 'fail' ? 'error' : undefined,
+        tone: b.tests.state === 'pass' ? 'success' : b.tests.state === 'fail' ? 'error' : 'warning',
       })
     }
 
@@ -585,7 +605,6 @@ export const register: Register = (on, options) => {
     )
     // Text glyphs make broken lines in the desktop's proportional font; an SVG draws real ones.
     if (e.surface === 'desktop') {
-      const { Svg } = $.ui.resolve(e)
       metrics = <Svg source={metricsSvg(cols, b.turnCosts)} alt={cols.map(c => `${c.label} ${c.value}`).join(', ')} />
     }
 
@@ -608,7 +627,9 @@ export const register: Register = (on, options) => {
         {inOpen.map(sk =>
           sk.runnable ? (
             <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1}>
-              <Button key={`star-${sk.id}`} plain label={b.favorites.includes(sk.id) ? '★' : '☆'} onPress={() => star(sk.id)} />
+              <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
+                <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
+              </Button>
               <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)} />
               <Text dimColor wrap="truncate-end">
                 {sk.hint}
