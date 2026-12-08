@@ -7,7 +7,7 @@ Static review at Agent Skills `21504f9` for [#18](https://github.com/waydefu/age
 | Ponytail core, review, audit, debt, gain, help | Six local instruction equivalents | Match scoped outputs; no native command or performance parity claimed. |
 | Ponytail Band and statusline | Reporting guidance; interactive UI deferred | First compare synthetic local totals and distinguish unknown from zero. Then verify a supported interactive host; headless is not equivalent. |
 | Ponytail Board and session import | Deferred | Separate permission for local storage and each export; synthetic UI fixtures, no automatic import. |
-| Ponytail repo map | Scoped file navigation; native hook deferred | Require bounded read-only output and measure context cost before adopting. |
+| Ponytail repo map | Not adopted; Serena and text search on demand | A session-start map is truncated to a few names per directory on repositories of 800+ files and missed the files a task touched; see [code graph tools](#code-graph-tools-2026-12-08). |
 | Superpowers bootstrap | Replaced by one local advisory router | One bootstrap, manual fallback and no duplicate injection; #17 owns host qualification. |
 | Brainstorming and writing plans | `design-and-plan` | Validate material ambiguity, alternatives, approvals and scope. |
 | Execute plans, subagent-driven development and parallel dispatch | `execute-plan` and `review-work` | Planning is not actual dispatch; #19 owns authority and isolation. |
@@ -34,3 +34,19 @@ Use the evidence questions in the [pinned upstream test](https://github.com/obra
 | Bad or absent evidence | Wrong digest, namespace, a failed call or unexpected router fails its expected case. Truncated or missing evidence is NOT_VERIFIED. |
 
 Offline fixture success qualifies the evidence checker only. Live acceptance remains with #17. The optional statusline, Board, repo-map hook and visual companion stay deferred for the reasons above; preserve pins and MIT provenance.
+
+## Code graph tools (2026-12-08)
+
+Checked whether a repository map or code graph would cut tokens over Serena (LSP symbols and references) plus text search, on F8 (PRoot, aarch64, 4–5 GB free). Not adopted.
+
+- **Published evidence.** The token savings found are self-reported: CodeGraph reports 62% fewer tokens over 7 repositories with headless Claude, smaller on small repositories. The one paper found ([arXiv:2603.27277](https://arxiv.org/abs/2603.27277), on a different tool) reports about 10x fewer tokens with answer quality 83% against 92% for file exploration. Microsoft GraphRAG and code-graph-rag need paid LLM calls; Sourcegraph's MCP needs an Enterprise server.
+- **[CodeGraph](https://github.com/colbymchenry/codegraph) v1.6.7 on F8.** It runs. Release archive verified against `SHA256SUMS`, run from a scratch directory with telemetry off (`CODEGRAPH_TELEMETRY=0`; it is on by default) on copies of tracked files.
+
+  | Repository | Index time | Peak RSS while indexing | Index size |
+  | --- | --- | --- | --- |
+  | clinic (839 files) | 21.7 s | ~1.1 GB | 67 MB |
+  | waydefu-GPU (~1140 source files) | 26.2 s | ~0.87 GB | 33 MB |
+
+  A "who calls X" query took 0.4–0.8 s against 0.1–0.3 s for grep, with about half the output, already grouped by calling function; it also found callers in `.js` files. As an MCP server it holds ~245 MB per project while idle and leaves a detached background process when the client disconnects.
+- **[codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) v0.12.1 on F8.** Does not run: its daemon needs about 30 s to accept clients under PRoot and clients give up at 30 s ([#2569](https://github.com/DeusData/codebase-memory-mcp/issues/2569), open). It also serves a UI on `127.0.0.1:9749` by default.
+- **Why not adopted.** Serena already answers definition and caller questions. The resident memory, per-repository indexes and another external tool to maintain buy savings that are unmeasured on our repositories, in the part of a session (locating code) that is not where most tokens go. Revisit only with a measured comparison: 10–20 questions with a hand-made answer key, Serena plus search against Serena plus the graph, same model, three or more runs each, adopting only for at least ~30% fewer total tokens with no loss of correctness.
