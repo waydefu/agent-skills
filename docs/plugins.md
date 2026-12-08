@@ -40,6 +40,17 @@ It is a port of Ponytail 5.3.2's band (MIT). Differences: levels default to the 
 
 `claude plugin test .` runs `tests/band.test.tsx`; CI does not run it, since it needs the Claude Code CLI.
 
+## Recording requests
+
+`tools/fake-api.mjs` shows what Claude Code actually sends the model, for checks a plugin test cannot make (what a thread resends, what a subagent receives, what survives resume, `/clear` or compaction). It runs a local stand-in for the Messages API that logs every request body with credentials redacted, and drives `claude -p` in stream-json mode, one turn per `-m`, waiting for each result. The child runs in a scratch `HOME`, `XDG_CONFIG_HOME` and `CLAUDE_CONFIG_DIR` with the calling session's `CLAUDE_CODE_*` and `ANTHROPIC_*` variables removed, so no real ledger, config or session marker is written, and no account or cost is involved.
+
+```sh
+node tools/fake-api.mjs --out /tmp/rec --find "The person set the Ponytail" \
+  -m "hello one" -m "/task-mode lite" -m "hello two" -- --plugin-dir .
+```
+
+It prints the session id, then one line per model request saying whether each `--find` text is in the system prompt and in the messages. `--rules <file.json>` scripts replies (`[{ "when": "spawn", "tool": { "name": "Agent", "input": { ... } } }]` makes the stand-in call a tool when the last user text contains "spawn"); `-- --resume <session>` continues a recorded session from the same `--out` (each run starts a fresh `requests.jsonl`). The replies are fixed, so it checks plumbing, never model behavior.
+
 ## Scoping worker injection
 
 By default the SubagentStart hook injects the short worker brief into every subagent. To limit it to some agent types, set `AGENT_SKILLS_SUBAGENT_MATCHER` to a regex tested against the subagent's `agent_type`, for example in the `env` block of Claude Code settings. It is unanchored and case-insensitive; plugin agents report types like `plugin:name`. Unset injects everywhere and does not read hook input. An invalid regex, a missing or unreadable `agent_type`, input that does not arrive within 1 s, or a regex that runs longer than 100 ms all fall back to injecting. The controller bootstrap is never filtered. The contract matches upstream Ponytail's `PONYTAIL_SUBAGENT_MATCHER`, so an existing value can be reused, for example `implementer|general-purpose|^claude$|workflow` keeps the brief away from read-only scout and reviewer agents.
