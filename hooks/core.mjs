@@ -1,4 +1,17 @@
 import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
+
+// SubagentStart scoping, same contract as upstream Ponytail's PONYTAIL_SUBAGENT_MATCHER:
+// unanchored, case-insensitive regex on agent_type; any doubt injects.
+export function workerWanted(matcher,input){
+  if(!matcher)return true;
+  let re,type='';
+  try{re=new RegExp(matcher,'i');}catch{return true;}
+  try{type=String(JSON.parse(String(input).replace(/^\uFEFF/,'')).agent_type||'').trim();}catch{}
+  if(!type)return true;
+  // A catastrophic-backtracking matcher must not stall subagent start.
+  try{return runInNewContext('re.test(s)',{re,s:type},{timeout:100});}catch{return true;}
+}
 
 export function hookPayload(host,event,context){if(!["claude","codex"].includes(host)||!["SessionStart","SubagentStart"].includes(event)||typeof context!=="string"||!context||context.length>1200)throw new TypeError("invalid hook arguments");return {hookSpecificOutput:{hookEventName:event,additionalContext:context}};}
 export function inject(messages,context,version){

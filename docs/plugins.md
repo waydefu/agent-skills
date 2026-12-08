@@ -12,6 +12,10 @@ One package, one bootstrap, one canonical catalog. Install only after reviewing 
 
 Use a reviewed, pinned checkout for first tests. Run `npm test`; core does not need npm install or upstream submodules. Retrieve upstream sources only for approved comparisons; do not install upstream plugins. This is not a published release.
 
+## Scoping worker injection
+
+By default the SubagentStart hook injects the short worker brief into every subagent. To limit it to some agent types, set `AGENT_SKILLS_SUBAGENT_MATCHER` to a regex tested against the subagent's `agent_type`, for example in the `env` block of Claude Code settings. It is unanchored and case-insensitive; plugin agents report types like `plugin:name`. Unset injects everywhere and does not read hook input. An invalid regex, a missing or unreadable `agent_type`, input that does not arrive within 1 s, or a regex that runs longer than 100 ms all fall back to injecting. The controller bootstrap is never filtered. The contract matches upstream Ponytail's `PONYTAIL_SUBAGENT_MATCHER`, so an existing value can be reused, for example `implementer|general-purpose|^claude$|workflow` keeps the brief away from read-only scout and reviewer agents.
+
 For each host, record the commit and host version. Check that the effective context contains one controller after startup, resume and compaction, and that workers receive a bounded brief without a second controller. Use sanitized host evidence, not model claims. A repeated hook event does not by itself prove duplicate context; mark unobservable states NOT_RUN. Verify modes, missing capabilities, no unexpected network or writes, removal and rollback before claiming host support.
 
 Original Ponytail Band/statusline/board, repo map, Superpowers visual companion, original eval/diagnostic scripts and other platform-specific helpers are retained in pinned trees, not native ports yet. Use only after separate review and authorization. Full source preservation is not full runtime feature parity. MIT attribution retained; independent project, not official upstream product.
