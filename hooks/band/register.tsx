@@ -423,12 +423,17 @@ export const register: Register = (on, options) => {
       if ((await $.fs.read(script).catch(() => undefined)) === undefined)
         return $.ui.toast('找不到安裝腳本：請先在技能倉庫執行 scripts/install-claude.sh')
       await update($, updating, () => 'busy')
-      const r = await $.process.run(['bash', script, ...(state === 'ready' ? [] : ['--check'])]).catch(() => undefined)
-      const out = (r?.stdout ?? '').trim()
       if (state === 'ready') {
+        // Detached, so the install outlives this band: the host may unload the plugin while it is being replaced.
+        const log = `${dir}/last-update.log`
+        const r = await $.process
+          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f bash "$0" >"$1" 2>&1 </dev/null; else nohup bash "$0" >"$1" 2>&1 </dev/null & fi', script, log])
+          .catch(() => undefined)
         await update($, updating, () => '')
-        return $.ui.toast(r?.exitCode === 0 ? '技能已更新，開新的工作階段後生效' : `更新失敗，沒有安裝：${(r?.stderr ?? '').trim().split('\n').pop() ?? ''}`)
+        return $.ui.toast(r?.exitCode === 0 ? `技能更新已在背景開始（約 1–2 分鐘）；完成後開新的工作階段生效。紀錄：${log}` : '無法啟動更新，沒有安裝任何東西')
       }
+      const r = await $.process.run(['bash', script, '--check']).catch(() => undefined)
+      const out = (r?.stdout ?? '').trim()
       const fresh = r?.exitCode === 0 && /up to date/.test(out)
       await update($, updating, () => (r?.exitCode === 0 && !fresh ? 'ready' : ''))
       $.ui.toast(r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`)
