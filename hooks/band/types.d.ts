@@ -7,7 +7,6 @@ export type Tests = {
 export type Tokens = { input: number; output: number; cacheRead: number; cacheWrite: number }
 
 export type Band = {
-  level: string
   model: string
   cost: number
   spent: number
@@ -31,6 +30,6 @@ export type Band = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'agent-skills': { band: Band }
+    'agent-skills': { band: Band; mode: string }
   }
 }

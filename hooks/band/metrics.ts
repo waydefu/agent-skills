@@ -233,14 +233,14 @@ export function resume(b: Band, csv: string, key: string): Band {
   }
 }
 
-export function snapshot(b: Band, startedAt: number): Snapshot {
+export function snapshot(b: Band, startedAt: number, level = ''): Snapshot {
   return {
     key: taskKey(b.session, startedAt),
     started: stamp(startedAt),
     project: b.project,
     name: b.name,
     session: b.session,
-    level: b.level,
+    level,
     model: b.model,
     // The session's cost as /cost totals it, since its start or the last /clear.
     cost: +b.spent.toFixed(4),
@@ -271,6 +271,7 @@ export function markdown(s: Snapshot): string {
     ['Reuse', `${s.reuse === null ? '–' : `${s.reuse}%`} (${s.reused} used, ${s.created} new)`],
     ['Callers open', `${s.callersOpen}`],
     ['Tests', s.tests],
+    ['Ponytail level', s.level || 'auto'],
     ['Session', `\`${s.session}\``],
   ]
   // Backslashes first, so a name ending in one cannot unescape the pipe after it.

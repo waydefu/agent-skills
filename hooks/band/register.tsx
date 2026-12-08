@@ -35,12 +35,12 @@ import {
   upsertCsv,
 } from './metrics'
 
-// Ported from Ponytail 5.3.2 hooks/band (MIT, ../../skills/LICENSE-Ponytail). Changes: no level control,
-// since agent-skills picks the Ponytail mode per task; no webhook, since the plugin sends nothing off the
+// Ported from Ponytail 5.3.2 hooks/band (MIT, ../../skills/LICENSE-Ponytail). Changes: the level is the router's
+// per-task choice unless the person sets one (band buttons or /task-mode), kept in the `mode` atom ('' = auto); no webhook, since the plugin sends nothing off the
 // machine; Review and Audit run this plugin's skills; /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
 // so an existing Ponytail board keeps its history.
+const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
 const EMPTY: Band = {
-  level: '',
   model: '',
   cost: 0,
   spent: 0,
@@ -78,6 +78,8 @@ const TASK = {
   tests: { state: 'none' as const },
 }
 const band = atom({ plugin: 'agent-skills', key: 'band' } as const, EMPTY)
+// The level the person set ('' = auto). It lasts with the transcript, so a resume or a fork draws what the model was told; /clear starts at auto.
+const mode = atom({ plugin: 'agent-skills', key: 'mode' } as const, '')
 // State kept from an older version of the band lacks newer fields.
 const load = async ($: EngineInterface): Promise<Band> => ({ ...EMPTY, ...(await read($, band)) })
 
@@ -88,6 +90,24 @@ const base = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? path
 const home = async ($: EngineInterface) => (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE'))
 
 // `/task-band` keeps the choice across sessions in the store, and in the band so the row redraws.
+// What the model reads about the level: the router takes a set level as `mode`.
+const levelText = (level: string) =>
+  level === ''
+    ? 'The person set the Ponytail level back to auto (task band or /task-mode): the agent-router picks the mode per task again, and no level the person set earlier applies.'
+    : `The person set the Ponytail level for this session to ${level} (task band or /task-mode). The agent-router receives it as mode "${level}" for each task, in place of its per-task choice, until the person picks auto. Required safety, tests and the person's requirements stay in force.`
+
+// A thread resends the system prompt it first recorded, so a change mid-thread reaches the model as a row of its own,
+// sent with the next request at no turn; the prompt section covers a new thread and a compaction.
+async function setLevel($: EngineInterface, level: string) {
+  // The previous value comes from inside the update, so two overlapping changes each see the other's.
+  let before = level
+  await update($, mode, prev => ((before = prev), level), { lasts: 'transcript' })
+  if (before !== level)
+    await $.session
+      .append({ message: { type: 'user', content: [{ type: 'text', text: levelText(level) }] } })
+      .catch(() => $.ui.status('band: could not tell the model the new level'))
+}
+
 const storedHidden = async ($: EngineInterface) => (await $.store.get('hidden')) === true
 
 // Upstream Ponytail draws the same band and writes the same ledger rows; while it is on, this one stands down.
@@ -128,7 +148,7 @@ const ledgerFile = (dir: string, project: string) => `${dir}/${project.replace(/
 // After every turn: the task's row in a CSV per project.
 async function record($: EngineInterface, b: Band, options: Options) {
   const startedAt = (await $.session.usage()).startedAt
-  const row = snapshot(b, startedAt)
+  const row = snapshot(b, startedAt, await read($, mode))
   if (options.ledger !== false && b.project !== '') {
     const dir = await ledgerDir($)
     const file = ledgerFile(dir, b.project)
@@ -180,8 +200,29 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     known = await start($)
     // A refused registration leaves the band drawing; only the command is missing.
+    await $.command.register({ name: 'task-mode', description: 'Set the Ponytail level for this session (auto, off, lite, full, ultra); no argument shows it', argumentHint: '[auto|off|lite|full|ultra]' }).catch(() => undefined)
     await $.command.register({ name: 'task-band', description: 'Show or hide the task band above the prompt (on, off, or no argument to switch)' }).catch(() => undefined)
     return next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('command.run', { command: 'task-mode' }, async ($, e) => {
+    const arg = e.args.trim().toLowerCase()
+    if (arg === '') {
+      const level = await read($, mode)
+      return { text: `Ponytail level: ${level || 'auto (the router picks per task)'}.` }
+    }
+    if (!MODES.includes(arg)) return { text: `Usage: /task-mode ${MODES.join('|')}` }
+    if (await upstreamBand($)) return { text: 'Upstream Ponytail is enabled and sets the level; /task-mode works once it is disabled.' }
+    await setLevel($, arg === 'auto' ? '' : arg)
+    return { text: arg === 'auto' ? 'Ponytail level: auto; the router picks per task.' : `Ponytail level set to ${arg} for this session.` }
+  }).catch(() => ({ text: 'task-mode: could not change the level.' }))
+
+  // A new thread or a compaction starts with the set level in its system prompt.
+  on('prompt.compose', async ($, e, next) => {
+    const composed = await next(e)
+    const level = await read($, mode)
+    if (level === '' || (await upstreamBand($))) return composed
+    return { ...composed, sections: [...composed.sections, { id: 'agent-skills:task-mode', text: levelText(level), scope: 'session' as const }] }
   }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'task-band' }, async ($, e) => {
@@ -333,6 +374,9 @@ export const register: Register = (on, options) => {
     const avg = b.turns > 0 ? b.spent / b.turns : 0
     const last = b.turnCosts[b.turnCosts.length - 1]
 
+    const level = await read($, mode)
+    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('band: could not change the level'))
+    const shown = level || 'auto'
     const toggle = async () => {
       await update($, band, x => ({ ...x, details: !x.details }))
       await $.store.set('details', !b.details)
@@ -341,7 +385,7 @@ export const register: Register = (on, options) => {
     const audit = () => run($, 'agent-skills:ponytail-audit')
     const board = () => openBoard($).catch(() => $.ui.toast('band: could not open the board'))
     const copy = async () => {
-      const done = await $.ui.copy({ text: markdown(snapshot(await load($), startedAt)), surface: e.surface })
+      const done = await $.ui.copy({ text: markdown(snapshot(await load($), startedAt, await read($, mode))), surface: e.surface })
       $.ui.toast(done.isCopied ? 'Task copied as Markdown' : `Copy failed: ${done.reason}`)
     }
 
@@ -364,6 +408,10 @@ export const register: Register = (on, options) => {
     if (!b.details) {
       return stack(
         <Box flexDirection="row" alignItems="center" gap={2} width={e.props.bodyColumns}>
+          {/* The pill opens the levels: a level is one more click, never a turn. */}
+          <Button key="mode" plain onPress={toggle}>
+            <Text color={level === '' ? 'inactive' : 'suggestion'}>●</Text> {shown}
+          </Button>
           <Text>${b.spent.toFixed(2)}</Text>
           {last !== undefined && <Text dimColor>last ${last.toFixed(2)}</Text>}
           <Text dimColor>{elapsed(b.busyMs)}</Text>
@@ -441,6 +489,14 @@ export const register: Register = (on, options) => {
     return stack(
       <Box flexDirection="column" gap={1} width={e.props.bodyColumns}>
         <Box flexDirection="row" alignItems="center" gap={1}>
+          {MODES.map(m => (
+            <Button
+              key={`mode-${m}`}
+              label={m}
+              {...(m === shown ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })}
+              onPress={() => setMode(m)}
+            />
+          ))}
           <Box flexGrow={1} />
           <Button key="copy" plain label="Copy" onPress={copy} />
           <Button key="review" plain label="Review" onPress={review} />
