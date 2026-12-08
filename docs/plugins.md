@@ -1,21 +1,63 @@
 # Unified plugin adapters (v0.2.0 development)
 
-One package, one bootstrap, one canonical catalog. Install only after reviewing and approving hooks. If another integration owns the same bootstrap, report the overlap and stop. Disable it only with explicit owner approval. Our hooks do not use the network, transmit telemetry, edit global config or import transcripts. Node 18+ for JS hooks; Hermes uses Python.
+One package, one bootstrap, one canonical catalog. Install only after reviewing and approving hooks. If another integration owns the same bootstrap, report the overlap and stop. Disable it only with explicit owner approval. Our hooks do not use the network, transmit telemetry, edit global config or import transcripts (the task band's update button is the one exception: it downloads only when a person presses it, see [Task band](#task-band)); the Claude Code [task band](#task-band) writes a local ledger, as described there. Node 18+ for JS hooks; Hermes uses Python.
 
 | Host | Candidate integration | Qualification |
 | --- | --- | --- |
 | Claude Code | local marketplace, manifest, SessionStart/SubagentStart hooks | Live install pending; [qualification procedure](references/claude-install-qualification.md) |
 | Codex | manifest + own hook config | Host trust and validation pending |
 | Antigravity | native manifest + router metadata | agy plugin validate, discovery pending; no native hook claimed |
-| Hermes | Python skill registration and pre_llm_call, first top-level turn | Mock/live validation pending; rehydrate ledger after compaction |
+| Hermes | Python skill registration and pre_llm_call, first top-level turn | [Installed; first turn, resume, compaction and subagents checked on v0.23.6](#hermes-install) |
 | OpenCode | V1 config/message transform; V2 skill registration and context hooks | Host API tests pending; skip injection if identity unavailable |
-| Muse | manifest + SessionStart command | Install and hook approval pending |
 
 Use a reviewed, pinned checkout for first tests. Run `npm test`; core does not need npm install or upstream submodules. Retrieve upstream sources only for approved comparisons; do not install upstream plugins. This is not a published release.
 
+## Hermes install
+
+Install from the `hermes` branch, pinned to a commit:
+
+```sh
+hermes plugins install waydefu/agent-skills --ref "$(git ls-remote https://github.com/waydefu/agent-skills refs/heads/hermes | cut -f1)" --enable
+```
+
+The branch holds only `plugin.yaml`, `__init__.py`, `hooks/bootstrap.txt`, `skills/` and `LICENSE`; [a workflow](../.github/workflows/hermes-package.yml) appends a commit after every change on `main` and never rewrites the branch, so a pinned SHA stays fetchable. Hermes's install scanner blocks the full repository with an unoverridable dangerous verdict: `library/` and `evals/` hold curl-with-token and config-copy examples. The package alone scans safe. `--ref` takes only a full commit SHA, and Hermes ignores branch names in URLs.
+
+Checked on F8 with Hermes v0.23.6 in a throwaway profile (2026-12-08): the install scanned safe, `hermes plugins doctor` passed import and registration with one hook, and a one-shot first turn stored the bootstrap in the first user message. Follow-up checks in the same setup, read from the profile's `state.db`:
+
+- **Resume:** a second turn after `--resume` stored no second copy; the bootstrap stays in the first user message.
+- **Compaction:** `/compress` folded 18 messages into 6 and kept that first message verbatim, because Hermes protects the first three non-system messages (`compression.protect_first_n: 3`). With `protect_first_n: 0` the bootstrap would be summarized away; the hook does not re-inject, so start a fresh session.
+- **Subagents:** a `delegate_task` child (`platform` `subagent`, with a parent session) got no bootstrap. Hermes has no worker brief.
+
+Remove with `hermes plugins remove agent-skills`.
+
+## Task band
+
+In Claude Code (terminal and desktop app, 2.1.290 or later) the plugin draws a row above the prompt: the task's cost, agent time, tokens, reuse of existing code, and whether tests ran after the last change. Details expand it. The compact row shows favourite skills (default: Review and Audit, i.e. `ponytail-review` and `ponytail-audit`; at most 6, the rest fold into `+N`); details add every skill in `skills/` by category, in Traditional Chinese, with ☆/★ to add or remove a favourite. Names, hints and categories live in each `SKILL.md`'s `metadata` (`zh`, `zh-hint`, `category`, optional `invoke: "none"`) and `node scripts/build-catalog.mjs` generates `hooks/band/catalog.ts`; `npm test` fails when the two disagree. Update skills (in details) runs `~/.local/state/agent-skills/install-claude.sh --check` and shows the change; a second press installs. That copy is written by `scripts/install-claude.sh`, the one-step install (pinned to a full commit; `--switch` also disables upstream Ponytail and moves `~/.claude/skills/agent-router` aside, with a backup; `scripts/uninstall-claude.sh` reverses it). Board opens a local page of every task; Copy puts the task on the clipboard as Markdown. `/task-band off` hides it and `/task-band on` brings it back; with no argument it switches. The band, its replies and the board page are in Traditional Chinese (Taiwan); the command and level names stay in English.
+
+The Ponytail level is the router's per-task choice by default. The level pill opens auto/off/lite/full/ultra buttons, and `/task-mode <level>` does the same where the band is hidden; `/task-mode` alone shows it. A change reaches the model as a short note sent with the next request, so a click costs no turn; a new thread or a compaction also carries the set level in its system prompt. The router takes it as `mode` until auto. The level stays with the conversation through resume and fork; `/clear` returns to auto. While upstream Ponytail is enabled, `/task-mode` changes nothing and says so.
+
+It is a port of Ponytail 5.3.2's band (MIT). Differences: levels default to the router's choice instead of a global level; no webhook, so nothing leaves the machine; no `import` of past sessions. The ledger stays at `~/.config/ponytail/band/`, so a Ponytail board keeps its history. While upstream Ponytail is enabled this band stands down: it draws nothing and writes no ledger row, so the two never write the same rows. Disable upstream Ponytail to use this one. The `ledger` option off writes nothing.
+
+`claude plugin test .` runs `tests/band.test.tsx`; CI does not run it, since it needs the Claude Code CLI.
+
+## Recording requests
+
+`tools/fake-api.mjs` shows what Claude Code actually sends the model, for checks a plugin test cannot make (what a thread resends, what a subagent receives, what survives resume, `/clear` or compaction). It runs a local stand-in for the Messages API that logs every request body with credentials redacted, and drives `claude -p` in stream-json mode, one turn per `-m`, waiting for each result. The child runs in a scratch `HOME`, `XDG_CONFIG_HOME` and `CLAUDE_CONFIG_DIR` with the calling session's `CLAUDE_CODE_*` and `ANTHROPIC_*` variables removed, so no real ledger, config or session marker is written, and no account or cost is involved.
+
+```sh
+node tools/fake-api.mjs --out /tmp/rec --find "The person set the Ponytail" \
+  -m "hello one" -m "/task-mode lite" -m "hello two" -- --plugin-dir .
+```
+
+It prints the session id, then one line per model request saying whether each `--find` text is in the system prompt and in the messages. `--rules <file.json>` scripts replies (`[{ "when": "spawn", "tool": { "name": "Agent", "input": { ... } } }]` makes the stand-in call a tool when the last user text contains "spawn"); `-- --resume <session>` continues a recorded session from the same `--out` (each run starts a fresh `requests.jsonl`). The replies are fixed, so it checks plumbing, never model behavior.
+
+## Scoping worker injection
+
+By default the SubagentStart hook injects the short worker brief into every subagent. To limit it to some agent types, set `AGENT_SKILLS_SUBAGENT_MATCHER` to a regex tested against the subagent's `agent_type`, for example in the `env` block of Claude Code settings. It is unanchored and case-insensitive; plugin agents report types like `plugin:name`. Unset injects everywhere and does not read hook input. An invalid regex, a missing or unreadable `agent_type`, input that does not arrive within 1 s, or a regex that runs longer than 100 ms all fall back to injecting. The controller bootstrap is never filtered. The contract matches upstream Ponytail's `PONYTAIL_SUBAGENT_MATCHER`, so an existing value can be reused, for example `implementer|general-purpose|^claude$|workflow` keeps the brief away from read-only scout and reviewer agents.
+
 For each host, record the commit and host version. Check that the effective context contains one controller after startup, resume and compaction, and that workers receive a bounded brief without a second controller. Use sanitized host evidence, not model claims. A repeated hook event does not by itself prove duplicate context; mark unobservable states NOT_RUN. Verify modes, missing capabilities, no unexpected network or writes, removal and rollback before claiming host support.
 
-Original Ponytail Band/statusline/board, repo map, Superpowers visual companion, original eval/diagnostic scripts and other platform-specific helpers are retained in pinned trees, not native ports yet. Use only after separate review and authorization. Full source preservation is not full runtime feature parity. MIT attribution retained; independent project, not official upstream product.
+Original Ponytail statusline, band import, repo map, Superpowers visual companion, original eval/diagnostic scripts and other platform-specific helpers are retained in pinned trees, not native ports yet. Use only after separate review and authorization. Full source preservation is not full runtime feature parity. MIT attribution retained; independent project, not official upstream product.
 
 ## Model-control boundary
 

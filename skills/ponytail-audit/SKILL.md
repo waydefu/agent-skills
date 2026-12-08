@@ -6,6 +6,10 @@ description: >
   split. Ranked, each finding explained in plain English. One-shot report,
   changes nothing. Use for "audit this codebase", "review the whole repo",
   "find bloat", "what can I delete", /ponytail-audit.
+metadata:
+  zh: "稽核整個倉庫"
+  zh-hint: "稽核整個倉庫並排序問題，不改任何檔案"
+  category: "精簡模式"
 ---
 
 Audit the whole repo like the senior developer who just inherited it and

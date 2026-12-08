@@ -2,6 +2,10 @@
 name: ponytail-help
 description: Explain integrated modes, canonical skills and available host features.
 license: MIT
+metadata:
+  zh: "精簡模式說明"
+  zh-hint: "說明各等級、技能與可用功能"
+  category: "精簡模式"
 ---
 
 # Help

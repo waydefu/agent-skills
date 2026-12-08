@@ -8,6 +8,24 @@ Supply optional execution object to existing route CLI; schema is validated in r
 
 The planner uses verified lane IDs supplied by the controller, only when the skill route supports delegation. It reserves a separate reviewer when required, including same-model independent review. Explicit single-agent mode conflicts with a mandatory independent reviewer rather than silently dropping the gate. An explicit heterogeneous preference may fall back only when fallbackAuthorized is true; adaptive can use one model on constrained hosts. maxWorkers includes reviewers; maxConcurrent is an advisory worker concurrency limit; retryReserve reserves additional estimated runs per role. budgetLimit, usedUnits and estimates are nonnegative safe integers or null where documented; unknown estimates fail a requested budget check. Estimate is not actual enforcement, provider quota, or a guarantee; runtime must recheck remaining limits before each call and reserve final verification. Never retry denied/quota failures or switch provider/account to evade limits. Escalate only after evidence and within authorized profiles; reroute on new observations. Do not expand a single task into agents merely because a premium mode exists.
 
+## Resource facts
+
+`execution.resources` is optional; without it the plan is unchanged. The planner never measures: the device owner (GPU for F8) supplies the facts and its own tier table, so device rules stay out of this repository. Refs [#41](https://github.com/waydefu/agent-skills/issues/41).
+
+```json
+{"now":"2026-12-08T10:00:00Z","maxAgeSeconds":300,
+ "memAvailableMB":{"value":3500,"source":"/proc/meminfo MemAvailable","observedAt":"2026-12-08T09:59:30Z"},
+ "tiers":[{"minMemAvailableMB":1500,"maxWorkers":1,"maxConcurrent":1},{"minMemAvailableMB":3000,"maxWorkers":3,"maxConcurrent":3}]}
+```
+
+- `now` is the caller's clock, so the planner stays pure; `maxAgeSeconds` defaults to 300.
+- The highest tier at or below `memAvailableMB.value` caps `maxWorkers` and `maxConcurrent`; the lower of tier and config wins. Below every tier, no workers.
+- Times are RFC 3339 with `Z` or an offset; anything else is rejected, because offset-less strings would be read in the host's time zone.
+- A missing fact, one older than `maxAgeSeconds`, or one observed after `now` allows no workers. A plan that needs workers then carries `resource-facts-missing`, `-stale` or `-contradictory`; one that needs more workers than the tier allows carries `resource-tier-limits-workers`. A controller-only plan is unaffected; a required independent reviewer counts as a worker.
+- Native workflows own their own delegation, so the caps are echoed with a note and not enforced.
+- The result echoes `resources` with `status`, the measured value as a number, the chosen tier and the caps. Malformed facts or tiers are rejected.
+- Only available memory is accepted for now. Thermal, quota and concurrent heavy jobs need their own evidence before they are added.
+
 ## Native orchestration
 
 A native workflow already on owns delegation. Do not run a competing framework worker tree; the pure planner returns zero assignments. Native state unknown blocks planning/dispatch advice until checked. Explicit native requested but off is blocked; never toggle it automatically. Native mode cannot promise a strict cost cap, explicit topology or independent review without a separately verified runtime; when these are required, stop or arrange approved framework mode instead. Existing project blockers remain binding. No output grants dispatch authorization. User can change controls through supported client surfaces after review.
@@ -16,7 +34,7 @@ A native workflow already on owns delegation. Do not run a competing framework w
 
 - Claude Code: [model configuration](https://code.claude.com/docs/en/model-config), [workflows](https://code.claude.com/docs/en/workflows), [fast mode](https://code.claude.com/docs/en/fast-mode). Ultracode is orchestration, independent of effort in v2.1.284+; legacy launch flag sets xhigh as well. Native workflow size guidance is a target, not a cap. Fast is speed/cost, not stronger reasoning. Subscription Fast uses usage credits per official docs; do not equate Ultra subscription with Ultracode or Fast availability. Observe active model, account caps, effective effort and workflow state through actual supported controls. Do not write settings automatically.
 - OpenAI: [Ultrafast](https://developers.openai.com/api/docs/guides/ultrafast-mode), [reasoning](https://developers.openai.com/api/docs/guides/reasoning). Ultrafast is service tier, separate from effort and agent orchestration, with separate limits; API support does not imply a particular Codex UI/account supports it. For Codex use supported composer/host controls; do not pretend a prompt toggles speed.
-- Antigravity, Hermes, OpenCode, Muse and local models: use supplied live model inventory and verified host capability mapping. No inferred availability based on model display names or upstream examples. Native model-control adapters, provider meters and actual dispatch are not implemented in this pass.
+- Antigravity, Hermes, OpenCode and local models: use supplied live model inventory and verified host capability mapping. No inferred availability based on model display names or upstream examples. Native model-control adapters, provider meters and actual dispatch are not implemented in this pass.
 
 ## Example
 

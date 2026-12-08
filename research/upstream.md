@@ -47,7 +47,7 @@ See [repository governance research](repository-governance.md) for source pins, 
 
 ## Compatibility repair
 
-GPU instruction bodies remain unchanged; four files normalize legacy top-level metadata and array-valued related_skills into specification-compatible string metadata. Original GPU revision, paths and original blob IDs remain in the registry. no-guess-search needs no normalization. See https://agentskills.io/specification. OpenCode adapter moved out of automatic discovery, with explicit package entrypoint based on https://opencode.ai/docs/build/plugins/server/; no live installation claimed.
+GPU instruction bodies remain unchanged; four files normalize legacy top-level metadata and array-valued related_skills into specification-compatible string metadata. Original GPU revision, paths and original blob IDs remain in the registry. no-guess-search needs no normalization. Update 2026-12-07: four GPU-sourced bodies now carry local revisions, recorded in the registry adaptation notes; safe-git-ci-discipline is unchanged. See https://agentskills.io/specification. OpenCode adapter moved out of automatic discovery, with explicit package entrypoint based on https://opencode.ai/docs/build/plugins/server/; no live installation claimed.
 
 ## Domain skills
 

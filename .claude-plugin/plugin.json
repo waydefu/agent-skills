@@ -1,11 +1,19 @@
 {
   "name": "agent-skills",
-  "version": "0.2.0",
   "description": "Unified risk-based engineering skills, planning, verification and complexity control.",
   "author": {
     "name": "waydefu"
   },
   "homepage": "https://github.com/waydefu/agent-skills",
   "repository": "https://github.com/waydefu/agent-skills",
-  "license": "MIT"
+  "license": "MIT",
+  "types": "./hooks/band/types.d.ts",
+  "userConfig": {
+    "ledger": {
+      "type": "boolean",
+      "title": "Task board",
+      "description": "After every turn, write this task's row (cost, turns, agent time, tokens, reuse, tests) to ~/.config/ponytail/band/<project>.csv and rebuild board.html there. Nothing leaves this machine.",
+      "default": true
+    }
+  }
 }

@@ -2,6 +2,10 @@
 name: web-design-engineering
 description: Design, redesign, polish or critique web visual identity, typography, responsive UX, accessibility and purposeful motion. Use for actual interface work, not backend-only tasks.
 license: MIT
+metadata:
+  zh: "網頁設計"
+  zh-hint: "網頁介面的視覺、排版、響應式與無障礙"
+  category: "網頁與寫作"
 ---
 
 # Web design engineering

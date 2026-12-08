@@ -44,6 +44,10 @@ Six Ponytail command skills plus metrics guidance are local canonical entries. a
 - [safe-migration](safe-migration/SKILL.md): staged compatibility and rollback.
 - Existing planning, execution and review skills now link to on-demand architecture, property-testing and deep-review references. No additional bootstrap.
 
+## Exhaustive audit
+
+- [exhaustive-audit](exhaustive-audit/SKILL.md): explicitly requested, read-only, coverage-tracked and resumable whole-repository audit (`exhaustiveAudit:true`). Reuses ponytail-audit criteria, deep review, variant-analysis and verification-integrity; ponytail-audit stays the quick path.
+
 ## Repository governance
 
 - [repository-governance-bootstrap](repository-governance-bootstrap/SKILL.md): initialize/audit/upgrade/reconcile/optimize solo public repository governance. Portable SOP and non-destructive planners; administrative changes require separate approval.
@@ -51,7 +55,7 @@ Six Ponytail command skills plus metrics guidance are local canonical entries. a
 - [markdown-governance](markdown-governance/SKILL.md): document authority, lifecycle, scoped rules and indexes.
 - [repository-agent-collaboration](repository-agent-collaboration/SKILL.md): cross-model ownership, isolated writers, handoff and integration.
 
-GPU frontmatter is normalized for the Agent Skills specification: version/author/platforms and related_skills become string metadata. Original pinned source paths, blob hashes and adaptation notes are in the registry. Instruction bodies are unchanged. CI parses actual YAML and validates allowed keys, name, description and metadata types.
+GPU frontmatter is normalized for the Agent Skills specification: version/author/platforms and related_skills become string metadata. Original pinned source paths, blob hashes and adaptation notes are in the registry. Instruction bodies are unchanged unless the registry adaptation note records a local revision. CI parses actual YAML and validates allowed keys, name, description and metadata types.
 
 ## Domain skills
 

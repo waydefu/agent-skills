@@ -2,6 +2,10 @@
 name: agent-router
 description: Use when starting engineering work; choose task-specific mode, workflow and skills without duplicates.
 license: MIT
+metadata:
+  zh: "自動選技能"
+  zh-hint: "開始工程工作時，依任務選出模式、流程與技能"
+  category: "規劃"
 ---
 
 # Unified routing
@@ -14,12 +18,14 @@ For original upstream details consult router/upstream-map.json and pinned source
 
 Use the returned phases in order as a load plan, not a permission or execution schedule: one primary skill plus distinct supporting skills for the active phase; load supporting bodies only when their check is needed. Mandatory checks and blockers apply throughout. Unknown or ambiguous intent is not a reason to activate every skill. Do not hide required governance to fit a skill cap. Source: [ATS skill router](https://github.com/Supersynergy/agent-token-saver-skill-router/blob/613f58cf12c782793c3423a290dabedd7b804256/SKILL.md).
 
-If model selection or native workflow modes matter, use the optional execution facts and [model orchestration](../../docs/model-orchestration.md). Never infer account capabilities or conflate Ponytail Ultra, reasoning effort, Ultracode and speed. No second delegation tree under an active native orchestrator.
+A Ponytail level the person set for the session (band buttons or `/task-mode`, stated in a note or the system prompt; the latest statement wins) is passed as `mode`; without one the router picks per task. If model selection or native workflow modes matter, use the optional execution facts and [model orchestration](../../docs/model-orchestration.md). Never infer account capabilities or conflate Ponytail Ultra, reasoning effort, Ultracode and speed. No second delegation tree under an active native orchestrator.
 
 For code navigation or output filtering, use verified tooling facts and [optional tooling guide](../../docs/tooling-setup.md). Native LSP first when sufficient; Serena for qualified symbol work, ast-grep for structural patterns, native text/file tools for literals and small edits. RTK is optional preview only, not a global default. Preserve raw evidence and approvals; do not auto-install or stack hooks.
 
 Use kind markdown for document governance; kind collaboration or crossModelCollaboration=true with actual task kind for repository coordination. Standalone kinds default read-only; writes=true only for authorized changes. Do not preload collaboration for ordinary single-agent work.
 
-For review/audit/feedback, set `reviewScope` to `fiction` (manuscript only), `technical` (code only), or `mixed` (both). In mixed review, bind technical review to the code and literary review to the manuscript in the same brief; each skill is loaded once. Fiction-only scope rejects webDesign=true; choose mixed for both manuscript and web/code targets. Preserve any required separate reviewer. Scoped review does not allow edits; re-route as a separate authorized change to implement feedback.
+For review/audit/feedback, set `reviewScope` to `fiction` (manuscript only), `technical` (code only), or `mixed` (both); `fictionProse=true` alone keeps the code reviews and returns `declare-review-scope`. In mixed review, bind technical review to the code and literary review to the manuscript in the same brief; each skill is loaded once. Fiction-only scope rejects webDesign=true; choose mixed for both manuscript and web/code targets. Preserve any required separate reviewer. Scoped review does not allow edits; re-route as a separate authorized change to implement feedback. Set `exhaustiveAudit:true` with kind audit only when the user explicitly asks for an exhaustive or resumed audit; it replaces ponytail-audit and stays read-only.
+
+Unregistered on-demand skills (F8 workstation procedures, Hermes skills) are listed in [library/INDEX.md](../../library/INDEX.md); read one by path only when the task needs it, never as a routed or preloaded skill.
 
 For web design use kind web-design or webDesign=true; fiction kind fiction or fictionProse=true; unfamiliar external repo use read-only repository-scout. Do not load domain skills for unrelated tasks. No domain route authorizes a browser, network scan, downloader, or execution of foreign code.

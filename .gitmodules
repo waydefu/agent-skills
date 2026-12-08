@@ -1,6 +1,8 @@
 [submodule "upstream/ponytail"]
 	path = upstream/ponytail
 	url = https://github.com/DietrichGebert/ponytail.git
+	update = none
 [submodule "upstream/superpowers"]
 	path = upstream/superpowers
 	url = https://github.com/obra/superpowers.git
+	update = none

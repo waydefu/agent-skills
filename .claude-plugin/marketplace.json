@@ -1,12 +1,12 @@
 {
   "name": "waydefu-agent-skills",
+  "description": "Agent Skills: one catalog of engineering skills with a minimal routing bootstrap, by waydefu.",
   "owner": {
     "name": "waydefu"
   },
   "plugins": [
     {
       "name": "agent-skills",
-      "version": "0.2.0",
       "description": "Unified risk-based engineering skills, planning, verification and complexity control.",
       "author": {
         "name": "waydefu"

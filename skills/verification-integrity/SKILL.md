@@ -3,9 +3,12 @@ name: verification-integrity
 description: Prove every green signal ran on the intended inputs.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
+  zh: "查綠燈真假"
+  zh-hint: "證明每個綠燈真的跑在該跑的輸入上"
+  category: "審查與驗證"
 ---
 
 # Verification Integrity
@@ -40,6 +43,8 @@ A PASS is only meaningful when its inputs, artifact, environment, and acceptance
 - Reporting a host-tool blocker as a source defect.
 - Replacing a missing artifact with an older one.
 - Reading secrets to test whether redaction works.
+- Reading only a job's status; a green job can still log warnings or skipped steps.
+- Accepting a passing test of the decision logic as proof that the emitted value is one the consumer accepts; compare the real output with the consumer's documented contract.
 
 ## Report
 

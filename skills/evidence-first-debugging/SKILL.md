@@ -3,9 +3,12 @@ name: evidence-first-debugging
 description: Debug from reproducible evidence before changing code.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.1.1"
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
+  zh: "先取證再除錯"
+  zh-hint: "先拿到可重現的證據，再動程式"
+  category: "除錯"
 ---
 
 # Evidence-First Debugging
@@ -31,7 +34,7 @@ Do not use this as permission to alter production, credentials, permissions, or 
    - If a crash occurs in dynamic JIT/VM memory without an identifiable native caller, classify as `OBSERVED / VM-JIT-CLASS`. Do not blindly edit native C/C++ source code to "fix" an unlocalizable JIT null dereference.
 5. **Find the first missing boundary.** Instrument or test the boundary immediately before and after it. Do not add broad logging or record secrets, raw credentials, private payloads, or unrelated process data.
 6. **Test hypotheses cheaply.** Prefer a minimal local reproducer, unit test, socketpair, fixture, or source invariant before device/runtime repetition.
-7. **卡住一次才查，一定要官方或權威文件，不可過時.** Search only after getting stuck once. Use current official or authoritative documents only. Do not use outdated sources. Do not search preemptively. Do not guess a second time. Reject blogs, forums, and superseded docs. Bind URL + version/date. See `no-guess-search` and `mem:global/no-guess-search`.
+7. **卡住一次才查，一定要官方或權威文件，不可過時.** When stuck, retry once with a different approach; if that also fails, search at once. Use current official or authoritative documents only. Do not use outdated sources. Do not guess a second time. An external fact the diagnosis or fix depends on (platform or tool behaviour, a version) is checked on the current official page before planning around it. Reject blogs, forums, and superseded docs. Bind URL + version/date. See `no-guess-search` and `mem:global/no-guess-search`.
 8. **Write a regression test first.** Verify it fails for the expected reason on the baseline, then make the smallest fix.
 9. **Check sibling paths.** Fix the defect class when the same invariant is violated elsewhere, but do not expand into unrelated refactoring.
 10. **Re-run the same reproducer.** Then run broader project gates and review the final diff.

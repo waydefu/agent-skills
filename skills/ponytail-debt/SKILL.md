@@ -4,6 +4,10 @@ description: >
   List every `shortcut:` comment (and older `ponytail:` ones) as a debt ledger. One-shot report,
   changes nothing. Use for "ponytail debt", "what did ponytail defer", "list the
   shortcuts", /ponytail-debt.
+metadata:
+  zh: "列出技術債"
+  zh-hint: "列出所有 shortcut 註解，當作技術債清單"
+  category: "精簡模式"
 ---
 
 Every deliberate ponytail shortcut is marked with a `shortcut:` comment naming

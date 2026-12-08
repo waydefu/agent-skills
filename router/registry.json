@@ -5,7 +5,7 @@
     "sourceBlob": "5be86b1ca6adb4a5ca394a763389e0f798f1ac69",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/evidence-first-debugging/SKILL.md",
-    "adaptation": "frontmatter compatibility; original body preserved"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (step 7 aligned with no-guess-search)"
   },
   "evidence-first-gate-test-design": {
     "source": "GPU",
@@ -13,7 +13,7 @@
     "sourceBlob": "4d7046061180da9272e63269614962e2e94d81a1",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/evidence-first-gate-test-design/SKILL.md",
-    "adaptation": "frontmatter compatibility; original body preserved"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (rubric trial paragraph in step 9)"
   },
   "verification-integrity": {
     "source": "GPU",
@@ -21,7 +21,7 @@
     "sourceBlob": "db162a6f364642cf1bda4f0cac92c4c5a38a88fb",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/verification-integrity/SKILL.md",
-    "adaptation": "frontmatter compatibility; original body preserved"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (two anti-patterns added)"
   },
   "safe-git-ci-discipline": {
     "source": "GPU",
@@ -37,7 +37,7 @@
     "sourceBlob": "17bd5b14f0d7c57bc5d7307d3d598c98df252059",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/no-guess-search/SKILL.md",
-    "adaptation": "frontmatter compatibility; original body preserved"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (before-planning trigger, unverified marking, other-model answers as leads)"
   },
   "design-and-plan": {
     "source": "Superpowers adaptation",
@@ -118,5 +118,9 @@
   "repository-scout": {
     "source": "Domain synthesis; see research/domain-skills.md",
     "path": "skills/repository-scout/SKILL.md"
+  },
+  "exhaustive-audit": {
+    "source": "Local review synthesis; see issue #29",
+    "path": "skills/exhaustive-audit/SKILL.md"
   }
 }
