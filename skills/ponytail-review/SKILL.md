@@ -7,9 +7,9 @@ description: >
   explained in plain English. Use for "review this", "code review", "review
   the last commit", "review my PR", "is this over-engineered", /ponytail-review.
 metadata:
-  zh: "審查"
+  zh: "審查變更"
   zh-hint: "審查一次變更：邏輯、安全、負載、測試、效能、是否多寫"
-  category: "Ponytail"
+  category: "精簡模式"
 ---
 
 Review a change like the senior developer who will be paged when it breaks.

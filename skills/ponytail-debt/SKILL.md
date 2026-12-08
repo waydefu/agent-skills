@@ -5,9 +5,9 @@ description: >
   changes nothing. Use for "ponytail debt", "what did ponytail defer", "list the
   shortcuts", /ponytail-debt.
 metadata:
-  zh: "捷徑清單"
+  zh: "列出技術債"
   zh-hint: "列出所有 shortcut 註解，當作技術債清單"
-  category: "Ponytail"
+  category: "精簡模式"
 ---
 
 Every deliberate ponytail shortcut is marked with a `shortcut:` comment naming

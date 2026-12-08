@@ -5,9 +5,9 @@ description: >
   One-shot display. Use for /ponytail-gain, "what does ponytail save",
   "ponytail impact".
 metadata:
-  zh: "節省成效"
+  zh: "精簡省了多少"
   zh-hint: "顯示精簡模式實測省下的程式碼、花費與時間"
-  category: "Ponytail"
+  category: "精簡模式"
 ---
 
 # Ponytail Gain

@@ -3,7 +3,7 @@ name: variant-analysis
 description: After a root cause is confirmed, investigate related defects without treating textual matches as proof.
 license: MIT
 metadata:
-  zh: "同類缺陷"
+  zh: "找同類缺陷"
   zh-hint: "確認根因後，找出同一類的其他缺陷"
   category: "除錯"
 ---
