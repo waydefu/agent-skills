@@ -100,6 +100,9 @@ const band = atom({ plugin: 'agent-skills', key: 'band' } as const, EMPTY)
 const mode = atom({ plugin: 'agent-skills', key: 'mode' } as const, '')
 // The update button: '' idle, 'busy' while a check or install runs, 'ready' after a check found a newer commit.
 const updating = atom({ plugin: 'agent-skills', key: 'update' } as const, '')
+// The skill a first press armed, as `id@ms`: a second press within CONFIRM_MS runs it.
+const armed = atom({ plugin: 'agent-skills', key: 'armed' } as const, '')
+const CONFIRM_MS = 6000
 // 'busy:<ms>' older than this is a run that was cut off (the band was unloaded mid-run); the button works again.
 const UPDATE_STALE_MS = 10 * 60 * 1000
 // State kept from an older version of the band lacks newer fields.
@@ -404,13 +407,31 @@ export const register: Register = (on, options) => {
 
     const level = await read($, mode)
     const updateState = await read($, updating)
+    const armedState = await read($, armed)
     const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
     const shown = level || 'auto'
     const toggle = async () => {
       await update($, band, x => ({ ...x, details: !x.details }))
       await $.store.set('details', !b.details)
     }
-    const runSkill = (id: string) => run($, `agent-skills:${id}`)
+    // Two presses run a skill: on a touch screen a tap clicks wherever the pointer is moved, and one stray
+    // tap must not start a review turn (seen on F8, 2026-12-09). The first press arms it for CONFIRM_MS.
+    const armedId = (() => {
+      const [id = '', at = '0'] = armedState.split('@')
+      return now - Number(at) < CONFIRM_MS ? id : ''
+    })()
+    const runSkill = async (id: string) => {
+      const t = await $.clock.now()
+      const [was = '', at = '0'] = (await read($, armed)).split('@')
+      if (was === id && t - Number(at) < CONFIRM_MS) {
+        await update($, armed, () => '')
+        return run($, `agent-skills:${id}`)
+      }
+      const token = `${id}@${t}`
+      await update($, armed, () => token)
+      $.clock.after(CONFIRM_MS, () => update($, armed, x => (x === token ? '' : x)))
+    }
+    const runLabel = (id: string, zh: string) => (armedId === id ? `再按一次：${zh}` : zh)
     // Favorites and the open category last across sessions in the store, and in the band so the row redraws.
     const star = async (id: string) => {
       const x = await load($)
@@ -534,26 +555,40 @@ export const register: Register = (on, options) => {
       const btn = (key: string, label: string, onPress: () => unknown) =>
         item(key, btnW(label), <Button key={key} plain label={label} onPress={onPress} />)
       const buttons = [
-        ...favs.slice(0, fit).map(s => btn(`fav-${s.id}`, s.zh, () => runSkill(s.id))),
+        ...favs.slice(0, fit).map(s => btn(`fav-${s.id}`, runLabel(s.id, s.zh), () => runSkill(s.id))),
         ...(favs.length > fit ? [btn('more', `+${favs.length - fit}`, toggle)] : []),
         btn('board', '任務看板', board),
         btn('details', '展開', toggle),
       ]
+      // Status items sit two columns apart; only the buttons need the wider gap for the desktop's hover fill.
+      const statusRow = (key: string, xs: typeof status) => (
+        <Box key={key} flexDirection="row" alignItems="center" gap={2}>
+          {xs.map(x => x.node)}
+        </Box>
+      )
+      const buttonRow = (key: string, xs: typeof buttons) => (
+        <Box key={key} flexDirection="row" alignItems="center" gap={2 + pad}>
+          {xs.map(x => x.node)}
+        </Box>
+      )
       const total = [...status, ...buttons].reduce((n, x) => n + x.w, 0)
       if (total <= bodyCols)
         return stack(
-          <Box flexDirection="row" alignItems="center" gap={2 + pad} width={bodyCols}>
-            {status.map(x => x.node)}
+          <Box flexDirection="row" alignItems="center" gap={2} width={bodyCols}>
+            {statusRow('status', status)}
             <Box flexGrow={1} />
-            {buttons.map(x => x.node)}
+            {buttonRow('buttons', buttons)}
           </Box>,
         )
-      const lines = [...pack(status, x => x.w, bodyCols), ...pack(buttons, x => x.w, bodyCols)]
+      // Too wide for one row: status lines, then the buttons at the right end, as upstream Ponytail keeps them.
+      const statusLines = pack(status, x => x.w, bodyCols)
       return stack(
         <Box flexDirection="column" width={bodyCols}>
-          {lines.map((line, i) => (
-            <Box key={`compact-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
-              {line.map(x => x.node)}
+          {statusLines.map((line, i) => statusRow(`compact-${i}`, line))}
+          {pack(buttons, x => x.w, bodyCols).map((line, i) => (
+            <Box key={`compact-${statusLines.length + i}`} flexDirection="row" alignItems="center">
+              <Box flexGrow={1} />
+              {buttonRow(`buttons-${i}`, line)}
             </Box>
           ))}
         </Box>,
@@ -629,7 +664,7 @@ export const register: Register = (on, options) => {
           <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
             <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
           </Button>
-          <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)} />
+          <Button key={`run-${sk.id}`} plain label={runLabel(sk.id, sk.zh)} onPress={() => runSkill(sk.id)} />
           <Text dimColor wrap="truncate-end">
             {sk.hint}
           </Text>
@@ -686,7 +721,7 @@ export const register: Register = (on, options) => {
     const oneLine = levels.reduce((n, m) => n + levelW(m), 0) + actions.reduce((n, x) => n + btnW(x.label), 0) <= width
 
     // Upstream Ponytail's layout: the levels on the left and the actions at the right end of one row, the
-    // metrics under it. A band too narrow for that row splits it, 收合 first so it stays on screen.
+    // metrics under it. A band too narrow for that row puts the actions on their own lines, still at the right.
     const top = oneLine
       ? [
           <Box key="top" flexDirection="row" alignItems="center" gap={1 + pad} width={width}>
@@ -696,8 +731,10 @@ export const register: Register = (on, options) => {
           </Box>,
         ]
       : [
-          ...pack([...actions].reverse(), x => btnW(x.label), width).map((line, i) => (
-            <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
+          // The actions at the right end, 收合 last as upstream's Compact; packing keeps each line on screen.
+          ...pack(actions, x => btnW(x.label), width).map((line, i) => (
+            <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad} width={width}>
+              <Box flexGrow={1} />
               {line.map(actionNode)}
             </Box>
           )),

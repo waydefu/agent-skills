@@ -478,9 +478,37 @@ test('review and audit run the same commands a person types', async ($, on) => {
   // Without a stored choice the compact row shows the two skills the band always had, with their old labels.
   expect(await ui.find({ key: 'fav-ponytail-review', text: /審查/ })).toBeDefined()
   expect(await ui.find({ key: 'fav-ponytail-audit', text: /稽核/ })).toBeDefined()
+  // One press only arms a skill (a stray tap on a touch screen must not start a turn); a second runs it.
+  await ui.press({ key: 'fav-ponytail-review' })
+  expect(sent).toEqual([])
+  expect(await ui.find({ key: 'fav-ponytail-review', text: /再按一次：審查變更/ })).toBeDefined()
+  await ui.press({ key: 'fav-ponytail-audit' })
+  await ui.press({ key: 'fav-ponytail-review' })
+  expect(sent).toEqual([])
   await ui.press({ key: 'fav-ponytail-review' })
   await ui.press({ key: 'fav-ponytail-audit' })
+  await ui.press({ key: 'fav-ponytail-audit' })
   expect(sent).toEqual(['/agent-skills:ponytail-review', '/agent-skills:ponytail-audit'])
+  await ui.unmount()
+})
+
+test('an armed skill runs only on a second press within six seconds', async ($, on) => {
+  let now = 1_000_000
+  on('clock.now', () => ({ value: now }) as never)
+  mock.store(on)
+  const sent: string[] = []
+  on('command.run', ($, e) => {
+    sent.push(e.command)
+    return { text: '' }
+  })
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND })
+  await ui.press({ key: 'fav-ponytail-review' })
+  now += 7000
+  await ui.press({ key: 'fav-ponytail-review' })
+  expect(sent).toEqual([])
+  now += 1000
+  await ui.press({ key: 'fav-ponytail-review' })
+  expect(sent).toEqual(['agent-skills:ponytail-review'])
   await ui.unmount()
 })
 
@@ -501,6 +529,7 @@ test('details browse skills by category; a star puts a skill on the compact row'
     expect(await ui.find({ key: 'cat-除錯', text: /▸除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-evidence-first-debugging', text: /先取證再除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
+    await ui.press({ key: 'run-variant-analysis' })
     await ui.press({ key: 'run-variant-analysis' })
     await ui.press({ key: 'star-evidence-first-debugging' })
     await ui.press({ key: 'details' })
@@ -848,8 +877,14 @@ test('upstream layout: levels left and actions right in one row; a wide band lay
       expect(first.children.length).toBe(3)
     } else {
       expect(top).toBeUndefined()
-      const actions = (await ui.find({ key: 'actions-0' })) as Node
-      expect(actions.children[0]?.props.key).toBe('details')
+      // Split: the actions stay at the right end, 收合 last on the last line.
+      const lines: Node[] = []
+      for (let i = 0; ; i++) {
+        const line = (await ui.find({ key: `actions-${i}` })) as Node | undefined
+        if (!line) break
+        lines.push(line)
+      }
+      expect(lines.at(-1)?.children.at(-1)?.props.key).toBe('details')
       expect(first.children.length).toBe(1)
     }
     await ui.unmount()

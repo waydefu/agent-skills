@@ -33,6 +33,6 @@ export type Band = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'agent-skills': { band: Band; mode: string; update: string }
+    'agent-skills': { band: Band; mode: string; update: string; armed: string }
   }
 }
