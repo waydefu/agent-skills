@@ -1,0 +1,6 @@
+name: agent-skills
+version: 0.2.0
+description: Unified skills and compact engineering workflow bootstrap
+author: waydefu
+provides_hooks:
+  - pre_llm_call
