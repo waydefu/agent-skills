@@ -472,35 +472,66 @@ export const register: Register = (on, options) => {
     const hasOpen = b.openCallers.length > 0
 
     const favs = b.favorites.flatMap(id => CATALOG.filter(s => s.id === id))
-    // shortcut: a fixed width per favorite (about six columns); the row has no measure of what it already holds.
-    const fit = Math.min(MAX_FAVORITES, Math.max(2, Math.floor((e.props.bodyColumns - 70) / 6)))
+    const bodyCols = e.props.bodyColumns
+    const btnW = (label: string) => textCols(label) + 6
+    // Favorites that fit one line next to 任務看板 and 展開; the rest fold into +N.
+    let room = bodyCols - btnW('任務看板') - btnW('展開')
+    if (favs.reduce((n, s) => n + btnW(s.zh), 0) > room) room -= btnW(`+${favs.length}`)
+    let fit = 0
+    for (const s of favs) {
+      if (btnW(s.zh) > room) break
+      room -= btnW(s.zh)
+      fit++
+    }
 
     if (!b.details) {
-      return stack(
-        <Box flexDirection="row" alignItems="center" gap={2} width={e.props.bodyColumns}>
-          {/* The pill opens the levels: a level is one more click, never a turn. */}
+      // Each item with the columns it takes, gap included: a row that does not fit is split, never squeezed.
+      const item = <N,>(key: string, w: number, node: N) => ({ key, w, node })
+      const txt = (key: string, text: string, color?: string, dim?: boolean) =>
+        item(key, textCols(text) + 2, <Text key={key} color={color} dimColor={dim}>{text}</Text>)
+      const status = [
+        item(
+          'mode',
+          textCols(`● 精簡：${MODE_ZH[shown]}`) + 2,
+          // The pill opens the levels: a level is one more click, never a turn.
           <Button key="mode" plain onPress={toggle}>
             <Text color={level === '' ? 'inactive' : 'suggestion'}>●</Text> 精簡：{MODE_ZH[shown]}
-          </Button>
-          <Text>${b.spent.toFixed(2)}</Text>
-          {last !== undefined && <Text dimColor>上回 ${last.toFixed(2)}</Text>}
-          <Text dimColor>{elapsed(b.busyMs)}</Text>
-          {reuse !== undefined && <Text>重用 {reuse}%</Text>}
-          {hasDupes && <Text color="warning">{b.dupes.length} 項重複？</Text>}
-          {hasOpen && <Text color="warning">⚠ {b.openCallers.length} 個呼叫端未處理</Text>}
-          {testsText !== '' && (
-            <Text color={testsColor} dimColor={b.tests.state === 'stale'}>
-              {testsText}
-            </Text>
-          )}
-          <Box flexGrow={1} />
-          {favs.slice(0, fit).map(s => (
-            <Button key={`fav-${s.id}`} plain label={s.zh} onPress={() => runSkill(s.id)} />
+          </Button>,
+        ),
+        txt('spent', `$${b.spent.toFixed(2)}`),
+        ...(last !== undefined ? [txt('last', `上回 $${last.toFixed(2)}`, undefined, true)] : []),
+        txt('busy', elapsed(b.busyMs), undefined, true),
+        ...(reuse !== undefined ? [txt('reuse', `重用 ${reuse}%`)] : []),
+        ...(hasDupes ? [txt('dupes', `${b.dupes.length} 項重複？`, 'warning')] : []),
+        ...(hasOpen ? [txt('open', `⚠ ${b.openCallers.length} 個呼叫端未處理`, 'warning')] : []),
+        ...(testsText !== '' ? [txt('tests', testsText, testsColor, b.tests.state === 'stale')] : []),
+      ]
+      const btn = (key: string, label: string, onPress: () => unknown) =>
+        item(key, btnW(label), <Button key={key} plain label={label} onPress={onPress} />)
+      const buttons = [
+        ...favs.slice(0, fit).map(s => btn(`fav-${s.id}`, s.zh, () => runSkill(s.id))),
+        ...(favs.length > fit ? [btn('more', `+${favs.length - fit}`, toggle)] : []),
+        btn('board', '任務看板', board),
+        btn('details', '展開', toggle),
+      ]
+      const total = [...status, ...buttons].reduce((n, x) => n + x.w, 0)
+      if (total <= bodyCols)
+        return stack(
+          <Box flexDirection="row" alignItems="center" gap={2} width={bodyCols}>
+            {status.map(x => x.node)}
+            <Box flexGrow={1} />
+            {buttons.map(x => x.node)}
+          </Box>,
+        )
+      const lines = [...pack(status, x => x.w, bodyCols), ...pack(buttons, x => x.w, bodyCols)]
+      return stack(
+        <Box flexDirection="column" width={bodyCols}>
+          {lines.map((line, i) => (
+            <Box key={`compact-${i}`} flexDirection="row" alignItems="center" gap={2}>
+              {line.map(x => x.node)}
+            </Box>
           ))}
-          {favs.length > fit && <Button key="more" plain label={`+${favs.length - fit}`} onPress={toggle} />}
-          <Button key="board" plain label="任務看板" onPress={board} />
-          <Button key="details" plain label="展開" onPress={toggle} />
-        </Box>
+        </Box>,
       )
     }
 
@@ -595,7 +626,6 @@ export const register: Register = (on, options) => {
             </Box>
           ),
         )}
-        <Text dimColor>按名稱執行；☆ 加入常用（收合時顯示），★ 移出。</Text>
       </Box>
     )
 
