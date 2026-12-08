@@ -514,3 +514,9 @@ test('while upstream Ponytail is enabled the band neither draws nor writes the l
   expect(written).toEqual([])
   await ui.unmount()
 })
+
+test('the Markdown export escapes backslashes before pipes, so a name cannot break the table', () => {
+  const b: Band = { level: '', model: '', cost: 0, spent: 0, turns: 0, turnCosts: [], tokens: NO_TOKENS, busyMs: 0, name: 'a\\|b', project: 'p', session: 's', transcript: '',
+    reused: [], created: [], dupes: [], removed: [], openCallers: [], tests: { state: 'none' }, details: false, hidden: false }
+  expect(markdown(snapshot(b, 0)).split('\n')[0]).toBe('## a\\\\\\|b')
+})

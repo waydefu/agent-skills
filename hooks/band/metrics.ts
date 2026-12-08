@@ -273,7 +273,8 @@ export function markdown(s: Snapshot): string {
     ['Tests', s.tests],
     ['Session', `\`${s.session}\``],
   ]
-  const cell = (v: string) => v.replace(/\|/g, '\\|')
+  // Backslashes first, so a name ending in one cannot unescape the pipe after it.
+  const cell = (v: string) => v.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')
   return [`## ${cell(s.name || 'Untitled session')}`, '', '| | |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${cell(v ?? '')} |`)].join('\n')
 }
 
