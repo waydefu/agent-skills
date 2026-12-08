@@ -32,11 +32,11 @@ Remove with `hermes plugins remove agent-skills`.
 
 ## Task band
 
-In Claude Code (terminal and desktop app, 2.1.290 or later) the plugin draws a row above the prompt: the task's cost, agent time, tokens, reuse of existing code, and whether tests ran after the last change. Details expand it; Review and Audit run `ponytail-review` and `ponytail-audit`; Board opens a local page of every task; Copy puts the task on the clipboard as Markdown. `/agent-skills:band off` hides it, `on` or no argument brings it back.
+In Claude Code (terminal and desktop app, 2.1.290 or later) the plugin draws a row above the prompt: the task's cost, agent time, tokens, reuse of existing code, and whether tests ran after the last change. Details expand it; Review and Audit run `ponytail-review` and `ponytail-audit`; Board opens a local page of every task; Copy puts the task on the clipboard as Markdown. `/task-band off` hides it and `/task-band on` brings it back; with no argument it switches.
 
-It is a port of Ponytail 5.3.2's band (MIT). Differences: no level buttons, because this plugin picks the Ponytail mode per task; no webhook, so nothing leaves the machine; no `import` of past sessions. The ledger stays at `~/.config/ponytail/band/`, so a Ponytail board keeps its history. Run only one band: with upstream Ponytail also enabled, both draw a row and both write the same file. The `ledger` option off writes nothing.
+It is a port of Ponytail 5.3.2's band (MIT). Differences: no level buttons, because this plugin picks the Ponytail mode per task; no webhook, so nothing leaves the machine; no `import` of past sessions. The ledger stays at `~/.config/ponytail/band/`, so a Ponytail board keeps its history. While upstream Ponytail is enabled this band stands down: it draws nothing and writes no ledger row, so the two never write the same rows. Disable upstream Ponytail to use this one. The `ledger` option off writes nothing.
 
-`claude plugin test .` runs `tests/band.test.tsx` (28 cases); CI does not run it, since it needs the Claude Code CLI.
+`claude plugin test .` runs `tests/band.test.tsx`; CI does not run it, since it needs the Claude Code CLI.
 
 ## Scoping worker injection
 

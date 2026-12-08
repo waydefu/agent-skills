@@ -1,3 +1,4 @@
+// From Ponytail 5.3.2 hooks/band/board.ts (MIT, ../../skills/LICENSE-Ponytail).
 // The task board: one self-contained HTML page built from the band's CSV ledgers.
 // No server and no network: inline CSS, inline SVG and a few lines of script.
 

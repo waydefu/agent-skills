@@ -1,3 +1,4 @@
+// From Ponytail 5.3.2 hooks/band/metrics.ts (MIT, ../../skills/LICENSE-Ponytail); webhook removed.
 // Pure helpers for the band: no `$`, so the tests call them directly.
 
 import { duration, elapsed, fmtTokens, parseCsv } from './board'

@@ -248,7 +248,7 @@ test('the band has no level control: agent-skills picks the Ponytail mode per ta
   }
 })
 
-test('/agent-skills:band off hides the band, on and no argument bring it back', async ($, on) => {
+test('/task-band off hides the band, on and no argument bring it back', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   // What Claude Code draws without the band.
@@ -258,14 +258,14 @@ test('/agent-skills:band off hides the band, on and no argument bring it back', 
   })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   expect(await ui.find({ key: 'board' })).toBeDefined()
-  expect((await $.command.run({ command: 'band', args: 'off' } as never)).text).toBe('Task band hidden.')
+  expect((await $.command.run({ command: 'task-band', args: 'off' } as never)).text).toBe('Task band hidden.')
   expect(await ui.find({ key: 'board' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /prompt only/ })).toBeDefined()
-  expect((await $.command.run({ command: 'band', args: '' } as never)).text).toBe('Task band shown.')
+  expect((await $.command.run({ command: 'task-band', args: '' } as never)).text).toBe('Task band shown.')
   expect(await ui.find({ key: 'board' })).toBeDefined()
-  await $.command.run({ command: 'band', args: '' } as never)
+  await $.command.run({ command: 'task-band', args: '' } as never)
   expect(await ui.find({ key: 'board' })).toBeUndefined()
-  await $.command.run({ command: 'band', args: 'on' } as never)
+  await $.command.run({ command: 'task-band', args: 'on' } as never)
   expect(await ui.find({ key: 'board' })).toBeDefined()
   await ui.unmount()
 })
@@ -452,5 +452,65 @@ test('a test run shows its count, and an edit after it marks the tests stale', a
 
   await $.tool.call({ tool: 'Edit', file_path: '/repo/cart.py', old_string: 'a = 1', new_string: 'a = 2', replace_all: false } as never)
   expect(await ui.find({ type: 'Text', text: /no test since change/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('/task-band reads its argument in any case and refuses others without switching', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  expect((await $.command.run({ command: 'task-band', args: 'bogus' } as never)).text).toContain('Usage')
+  expect(await ui.find({ key: 'board' })).toBeDefined()
+  expect((await $.command.run({ command: 'task-band', args: 'ON' } as never)).text).toBe('Task band shown.')
+  expect((await $.command.run({ command: 'task-band', args: ' Off ' } as never)).text).toBe('Task band hidden.')
+  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('where the store refuses, /task-band still hides the band for this session and says so', async ($, on) => {
+  mock.clock(on)
+  on('store.get', () => ({ value: undefined }) as never)
+  on('store.set', () => ({ deny: 'store refused' }) as never)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  expect((await $.command.run({ command: 'task-band', args: 'off' } as never)).text).toContain('could not be saved')
+  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a band hidden in an earlier session stays hidden after session.start', async ($, on) => {
+  mock.clock(on)
+  // What an earlier session's /task-band off left in the store.
+  on('store.get', ($, e) => ({ value: (e as { key: string }).key === 'hidden' ? true : undefined }) as never)
+  on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
+  on('session.id', () => ({ value: 's1' }))
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('while upstream Ponytail is enabled the band neither draws nor writes the ledger', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({ value: [{ name: 'ponytail', scope: 'user', state: 'enabled' }] }) as never)
+  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+  on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
+  on('session.id', () => ({ value: 's1' }))
+  on('session.turns', () => ({ value: 1 }))
+  on('session.usage', () => ({ value: { startedAt: 0, cost: { usd: 0.5 } } }) as never)
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
+  on('fs.read', () => ({ deny: 'missing' }) as never)
+  const written: string[] = []
+  on('fs.write', ($, e) => {
+    written.push(e.path)
+    return { value: undefined }
+  })
+  on('turn.complete', () => ({ text: '' }))
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  await $.turn.complete({ answer: '', durationMs: 1000 } as never)
+  expect(written).toEqual([])
   await ui.unmount()
 })

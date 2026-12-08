@@ -37,7 +37,7 @@ import {
 
 // Ported from Ponytail 5.3.2 hooks/band (MIT, ../../skills/LICENSE-Ponytail). Changes: no level control,
 // since agent-skills picks the Ponytail mode per task; no webhook, since the plugin sends nothing off the
-// machine; Review and Audit run this plugin's skills; /agent-skills:band hides it. The ledger path is unchanged,
+// machine; Review and Audit run this plugin's skills; /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
 // so an existing Ponytail board keeps its history.
 const EMPTY: Band = {
   level: '',
@@ -87,8 +87,14 @@ const base = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? path
 // Windows sets USERPROFILE, not HOME.
 const home = async ($: EngineInterface) => (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE'))
 
-// `/agent-skills:band` keeps the choice across sessions in the store, and in the band so the row redraws.
+// `/task-band` keeps the choice across sessions in the store, and in the band so the row redraws.
 const storedHidden = async ($: EngineInterface) => (await $.store.get('hidden')) === true
+
+// Upstream Ponytail draws the same band and writes the same ledger rows; while it is on, this one stands down.
+async function upstreamBand($: EngineInterface): Promise<boolean> {
+  const plugins = await $.state.get({ plugin: 'engine', key: 'plugins' }).catch(() => undefined)
+  return Array.isArray(plugins) && plugins.some(p => p.name === 'ponytail' && p.state === 'enabled')
+}
 
 // The same commands a person types, so the skills stay the only logic.
 const run = ($: EngineInterface, command: string, args = '') => $.command.run({ command, args })
@@ -174,22 +180,22 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     known = await start($)
     // A refused registration leaves the band drawing; only the command is missing.
-    await $.command.register({ name: 'band', description: 'Show or hide the task band above the prompt (on, off, or no argument to switch)' }).catch(() => undefined)
+    await $.command.register({ name: 'task-band', description: 'Show or hide the task band above the prompt (on, off, or no argument to switch)' }).catch(() => undefined)
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'band' }, async ($, e) => {
-    const arg = e.args.trim()
+  on('command.run', { command: 'task-band' }, async ($, e) => {
+    const arg = e.args.trim().toLowerCase()
+    if (!['', 'on', 'off'].includes(arg)) return { text: 'Usage: /task-band [on|off]; no argument switches.' }
     const hidden = arg === 'off' ? true : arg === 'on' ? false : !(await load($)).hidden
-    await $.store.set('hidden', hidden)
     await update($, band, b => ({ ...EMPTY, ...b, hidden }))
-    return { text: hidden ? 'Task band hidden.' : 'Task band shown.' }
-  })
+    // The row follows the choice in this session even where the store refuses to keep it.
+    const kept = await $.store.set('hidden', hidden).then(() => true, () => false)
+    return { text: `Task band ${hidden ? 'hidden' : 'shown'}${kept ? '.' : ' for this session; the setting could not be saved.'}` }
+  }).catch(() => ({ text: 'task-band: could not change the band.' }))
 
   // /clear and /resume go on under another session id with an empty band and no session.start, so the band showed
-  // "off" until the first turn ended. Set it up again once a command has moved the session.
-  // shortcut: after /clear, ponytail-activate.js may reset the flag to the default level after this, so a level switched
-  // before /clear can show until the first turn ends; a session skips a plugin's classic.SessionStart hook, the one later point.
+  // nothing of the new session until the first turn ended. Set it up again once a command has moved the session.
   on('command.run', async ($, e, next) => {
     const session = await $.session.id()
     const result = await next(e)
@@ -309,13 +315,13 @@ export const register: Register = (on, options) => {
         openCallers: open,
       }
     })
-    await record($, b, options).catch(() => $.ui.status('band: could not write the task ledger'))
+    if (!(await upstreamBand($))) await record($, b, options).catch(() => $.ui.status('band: could not write the task ledger'))
 
     return next(e)
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.props.hasSurvey || (await load($)).hidden) return next(e)
+    if (e.props.hasSurvey || (await load($)).hidden || (await upstreamBand($))) return next(e)
     // Other mods share this slot: draw theirs below ours instead of replacing it.
     // next(e) rejects only when nothing answers beneath (the test harness): the band still draws.
     const below = await next(e).catch(() => undefined)
