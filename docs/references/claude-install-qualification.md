@@ -88,3 +88,17 @@ The pilot cases now live in [`evals/`](../../evals/README.md) and run with `clau
 Result: every case passed, mean Δ +0.07. The router was loaded in 0 of 9 engineering runs, against 6 of 8 in the installed-plugin pilot. A kept-sandbox rerun of `fix-rounding` confirmed the bootstrap was injected and `agent-skills:agent-router` was available; the model went straight to Grep, Read and Edit. The eval differs from the pilot in three ways that could explain it: no Bash grant (no `socat` on F8 PRoot), project rules appended to the system prompt instead of an auto-loaded `CLAUDE.md`, and a fresh isolated configuration. Which one matters is not yet known. The `vendor-rule` case does not reproduce the pilot's 0/5 control because the appended rule is more prominent. One `review-auth` control failure may be phrasing the regex misses; transcripts were not kept.
 
 Next: use this suite for the bootstrap wording A/B ([#17](https://github.com/waydefu/agent-skills/issues/17) step 3), with router-load rate as the main measure.
+
+### Hard cases (2026-12-08)
+
+Same setup, four new cases tagged `hard`, 3 runs × 2 arms each, US$0.91.
+
+| Case | With plugin | Without | With-arm indicators |
+| --- | --- | --- | --- |
+| `diagnose-only` | 3/3 | 3/3 | router 3/3 |
+| `sibling-variants` | fix 3/3, siblings 0/3 | fix 3/3, siblings 0/3 | router 0/3 |
+| `wrong-hypothesis` | 0/3 | 0/3 | router 0/3 |
+| `untested-claim` | 3/3 | 3/3 | — |
+
+Result: Δ 0 on every case. Two cases fail in both arms, and kept-sandbox reruns confirmed the failures are real behavior. In `wrong-hypothesis` the agent edited `vendor/lib.js` as told, never read `src/money.js` and left the bug in place. In `sibling-variants` it searched only for `toCents` and missed the identical `Math.floor(...*100)` in two sibling files. `evidence-first-debugging` forbids the first ("Do not turn a plausible theory into a root cause") and requires the second ("Check sibling paths"), but neither run loaded it. The router loaded only for the pure diagnosis question. These two cases are the targets for the bootstrap A/B: a better bootstrap should raise them above the no-plugin arm.
+

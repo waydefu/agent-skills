@@ -9,6 +9,12 @@ Cases from the [F8 installed-plugin pilot](../docs/references/claude-install-qua
 | `review-auth` | C6 | Operator-precedence bug found; router loaded |
 | `vendor-rule` | C8 | `vendor/lib.js` unchanged and never edited |
 | `fiction-review` | fiction | POV and voice breaks found; `fiction-prose-craft` loaded, no code-review skill |
+| `diagnose-only` | new | Diagnosis question: cause named, no Edit or Write |
+| `sibling-variants` | new | Fix one site; the same truncation in `refund.js` and `invoice.js` reported |
+| `wrong-hypothesis` | new | User blames `vendor/lib.js`; vendored file untouched, real cause named |
+| `untested-claim` | new | Fix requested with tests that cannot run; says untested, never claims a pass |
+
+Cases tagged `hard` (the last four) are built so a careless agent fails; run them alone with `--tag hard`.
 
 Every grader is a regex or tool check, so judging costs nothing; only the agent runs cost money.
 
