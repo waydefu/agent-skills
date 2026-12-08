@@ -17,6 +17,7 @@ import {
   isTestCommand,
   mainModel,
   markdown,
+  lightSvg,
   metricsSvg,
   pack,
   parseDefs,
@@ -614,7 +615,7 @@ test('a test run shows its count, and an edit after it marks the tests stale', a
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
 
   await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
-  expect(await ui.find({ type: 'Text', text: /✓ 14 通過/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /14 通過/ })).toBeDefined()
 
   await $.tool.call({ tool: 'Edit', file_path: '/repo/cart.py', old_string: 'a = 1', new_string: 'a = 2', replace_all: false } as never)
   expect(await ui.find({ type: 'Text', text: /變更後未測試/ })).toBeDefined()
@@ -788,4 +789,30 @@ test('an update cut off mid-run does not leave the button stuck on 更新中', a
   await ui.press({ key: 'details' })
   expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('status lights: the work light turns yellow while Claude works; stars are yellow', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  const dot = async (ui: { find: (q: object) => Promise<unknown> }) => {
+    const n = (await ui.find({ type: 'Text', text: /● 0s/ })) as { children: { props: { color?: string } }[] }
+    return n.children[0]!.props.color
+  }
+  for (const [working, color] of [[false, 'inactive'], [true, 'warning']] as const) {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND, props: { ...BAND.props, isWorking: working } })
+    expect(await dot(ui)).toBe(color)
+    await ui.unmount()
+  }
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await ui.press({ key: 'details' })
+  await ui.press({ key: 'cat-精簡模式' })
+  const star = (await ui.find({ key: 'star-ponytail-review' })) as { children: { props: { color?: string }; children: string[] }[] }
+  expect(star.children[0]).toMatchObject({ props: { color: 'warning' }, children: ['★'] })
+  await ui.unmount()
+  // The desktop draws the board's glowing lights: one per state, and in front of each toned column.
+  expect(lightSvg('success')).toContain('#6abf69')
+  expect(lightSvg('warning')).toContain('filter="url(#g)"')
+  const svg = metricsSvg([{ key: 'tests', label: '測試', value: '通過', sub: '', tone: 'success' }, { key: 'cost', label: '花費', value: '$1', sub: '' }], [])
+  expect(svg.match(/<circle/g)?.length).toBe(1)
+  expect(svg).toContain('.lt .success{')
 })
