@@ -97,7 +97,8 @@ else
 fi
 mkdir -p "$STATE" && printf '%s\n' "$sha" >"$STATE/installed-commit"
 # The task band's update button runs this copy, since it cannot know where a checkout is.
-cp "$stage/scripts/install-claude.sh" "$STATE/install-claude.sh"
+# A commit older than this script has none of its own: keep the one that is running.
+cp "$stage/scripts/install-claude.sh" "$STATE/install-claude.sh" 2>/dev/null || cp "$0" "$STATE/install-claude.sh"
 
 # 5. What this plugin replaces, if still present.
 upstream_on=$(claude plugin list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).some(p=>p.id==="ponytail@ponytail"&&p.enabled)?1:0))')
