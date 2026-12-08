@@ -1,1 +1,0 @@
-AGENT-SKILLS worker — follow the bounded parent brief, its selected mode and skills; preserve ownership, safety and tests. Do not restart controller planning or spawn duplicate reviewers. Report evidence and blockers.
