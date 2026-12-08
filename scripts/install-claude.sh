@@ -61,7 +61,7 @@ if [ "$check" = 1 ]; then
   git -C "$tmp" init -q && git -C "$tmp" fetch -q --filter=blob:none "$url" "$sha"
   if [ -n "$inst_ver" ] && base=$(git -C "$tmp" rev-parse -q --verify "$inst_ver^{commit}"); then
     say "changed skills:"; git -C "$tmp" diff --name-only "$base" "$sha" -- skills library | cut -d/ -f1-2 | sort -u | sed 's/^/  /'
-  else say "changed skills: (no installed commit to compare; full install)"; fi
+  else say "changed skills: (the installed commit is not in the history of this ref; full install)"; fi
   exit 0
 fi
 
