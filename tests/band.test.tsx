@@ -222,6 +222,7 @@ test('the band switches between compact and details on terminal and desktop', as
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     expect(await ui.find({ key: 'board' })).toBeDefined()
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
+    expect(await ui.find({ key: 'mode-ultra' })).toBeUndefined()
 
     await ui.press({ key: 'details' })
     expect(await ui.find({ key: 'copy' })).toBeDefined()
@@ -235,17 +236,52 @@ test('the band switches between compact and details on terminal and desktop', as
   }
 })
 
-test('the band has no level control: agent-skills picks the Ponytail mode per task', async ($, on) => {
+// What the model would read: the plugin's section of the composed system prompt, if any.
+type Composer = { prompt: { compose: (facts: never) => Promise<{ sections: readonly { id: string; text: string }[] }> } }
+const FACTS = { model: 'claude-test', promptModel: 'claude-test', surfaces: [], tools: [], outputStyle: null, traits: [] }
+const modeText = async ($: Composer) =>
+  (await $.prompt.compose(FACTS as never)).sections.find(x => x.id === 'agent-skills:task-mode')?.text
+
+test('level buttons set the Ponytail level without a turn, and auto hands it back to the router', async ($, on) => {
   mock.clock(on)
   mock.store(on)
+  on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+  const sent: string[] = []
+  on('command.run', ($, e) => {
+    sent.push(e.command)
+    return { text: '' }
+  })
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    expect(await ui.find({ key: 'level' })).toBeUndefined()
-    await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'level-ultra' })).toBeUndefined()
+    expect(await ui.find({ key: 'mode', text: /auto/ })).toBeDefined()
+    expect(await modeText($)).toBeUndefined()
+    await ui.press({ key: 'mode' })
+    await ui.press({ key: 'mode-lite' })
+    expect(await modeText($)).toContain('mode "lite"')
+    expect(await ui.find({ key: 'mode-lite', props: { variant: 'primary' } } as never)).toBeDefined()
+    await ui.press({ key: 'mode-auto' })
+    expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'details' })
     await ui.unmount()
   }
+  expect(sent).toEqual([])
+})
+
+test('/task-mode sets, shows and clears the level, and refuses others', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  on('prompt.compose', () => ({ sections: [] }) as never)
+  const run = async (args: string) => (await $.command.run({ command: 'task-mode', args } as never)).text
+  expect(await run('')).toContain('auto')
+  expect(await run('bogus')).toContain('Usage')
+  expect(await run('ULTRA')).toBe('Ponytail level set to ultra for this session.')
+  expect(await run('')).toBe('Ponytail level: ultra.')
+  expect(await modeText($)).toContain('mode "ultra"')
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  expect(await ui.find({ key: 'mode', text: /ultra/ })).toBeDefined()
+  expect(await run('auto')).toContain('auto')
+  expect(await modeText($)).toBeUndefined()
+  await ui.unmount()
 })
 
 test('/task-band off hides the band, on and no argument bring it back', async ($, on) => {
@@ -491,7 +527,7 @@ test('a band hidden in an earlier session stays hidden after session.start', asy
   await ui.unmount()
 })
 
-test('while upstream Ponytail is enabled the band neither draws nor writes the ledger', async ($, on) => {
+test('while upstream Ponytail is enabled the band neither draws, sets the level nor writes the ledger', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({ value: [{ name: 'ponytail', scope: 'user', state: 'enabled' }] }) as never)
@@ -508,6 +544,9 @@ test('while upstream Ponytail is enabled the band neither draws nor writes the l
     return { value: undefined }
   })
   on('turn.complete', () => ({ text: '' }))
+  on('prompt.compose', () => ({ sections: [] }) as never)
+  await $.command.run({ command: 'task-mode', args: 'lite' } as never)
+  expect(await modeText($)).toBeUndefined()
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   expect(await ui.find({ key: 'board' })).toBeUndefined()
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)

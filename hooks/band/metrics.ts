@@ -271,6 +271,7 @@ export function markdown(s: Snapshot): string {
     ['Reuse', `${s.reuse === null ? '–' : `${s.reuse}%`} (${s.reused} used, ${s.created} new)`],
     ['Callers open', `${s.callersOpen}`],
     ['Tests', s.tests],
+    ['Ponytail level', s.level || 'auto'],
     ['Session', `\`${s.session}\``],
   ]
   // Backslashes first, so a name ending in one cannot unescape the pipe after it.

@@ -4,7 +4,7 @@ The reference router is advisory and accepts explicit task facts; it does not in
 
 `node router/cli.mjs '{"kind":"feature","risk":"medium","size":"multi","budget":"tight","reviewAvailable":true}'`
 
-Required facts: kind, risk (low/medium/high), size (single/multi/large), budget (tight/normal/ample). Optional boolean facts are defined by route.mjs; set them from verified host capabilities, project requirements and task scope, not guesses. Unknown/invalid facts are rejected. Set reviewRequired/approvalPending when project authority requires them. The router cannot establish permissions; check authority separately. It returns selected skills, checks and blockers. Off disables Ponytail simplification only. User mode override is honored subject to safety and correctness. Re-route when risk/scope changes. A compatible band must be verified before selection; no session import is implicit.
+Required facts: kind, risk (low/medium/high), size (single/multi/large), budget (tight/normal/ample). Optional boolean facts are defined by route.mjs; set them from verified host capabilities, project requirements and task scope, not guesses. Unknown/invalid facts are rejected. Set reviewRequired/approvalPending when project authority requires them. The router cannot establish permissions; check authority separately. It returns selected skills, checks and blockers. Off disables Ponytail simplification only. User mode override is honored subject to safety and correctness; in Claude Code the person sets it with the task band or `/task-mode` (see plugins.md). Re-route when risk/scope changes. A compatible band must be verified before selection; no session import is implicit.
 
 ## Investigation before repair
 

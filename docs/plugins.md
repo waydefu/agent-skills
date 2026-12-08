@@ -34,7 +34,9 @@ Remove with `hermes plugins remove agent-skills`.
 
 In Claude Code (terminal and desktop app, 2.1.290 or later) the plugin draws a row above the prompt: the task's cost, agent time, tokens, reuse of existing code, and whether tests ran after the last change. Details expand it; Review and Audit run `ponytail-review` and `ponytail-audit`; Board opens a local page of every task; Copy puts the task on the clipboard as Markdown. `/task-band off` hides it and `/task-band on` brings it back; with no argument it switches.
 
-It is a port of Ponytail 5.3.2's band (MIT). Differences: no level buttons, because this plugin picks the Ponytail mode per task; no webhook, so nothing leaves the machine; no `import` of past sessions. The ledger stays at `~/.config/ponytail/band/`, so a Ponytail board keeps its history. While upstream Ponytail is enabled this band stands down: it draws nothing and writes no ledger row, so the two never write the same rows. Disable upstream Ponytail to use this one. The `ledger` option off writes nothing.
+The Ponytail level is the router's per-task choice by default. The level pill opens auto/off/lite/full/ultra buttons, and `/task-mode <level>` does the same where the band is hidden; `/task-mode` alone shows it. A set level lasts for the session and reaches the model as a system-prompt section, so a click costs no turn; the router takes it as `mode` until auto.
+
+It is a port of Ponytail 5.3.2's band (MIT). Differences: levels default to the router's choice instead of a global level; no webhook, so nothing leaves the machine; no `import` of past sessions. The ledger stays at `~/.config/ponytail/band/`, so a Ponytail board keeps its history. While upstream Ponytail is enabled this band stands down: it draws nothing and writes no ledger row, so the two never write the same rows. Disable upstream Ponytail to use this one. The `ledger` option off writes nothing.
 
 `claude plugin test .` runs `tests/band.test.tsx`; CI does not run it, since it needs the Claude Code CLI.
 
