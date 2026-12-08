@@ -82,17 +82,24 @@ say "checking ${sha:0:12} ..."
 (cd "$stage" && node scripts/check-governance.mjs >/dev/null) || die "governance check failed; nothing installed"
 claude plugin validate "$stage" >/dev/null 2>&1 || die "claude plugin validate failed; nothing installed"
 
-# 4. Install. A marketplace pinned to another commit cannot be re-added, so a moved pin is removed and added again.
+# 4. Install. An installed plugin is updated in place: move the marketplace pin (its settings entry, then add at
+# the new ref, the supported path), then `plugin update`. Never uninstall first: when this runs from the task band,
+# removing the plugin unloads the band and kills this script before the new version is in (seen on F8, 2026-12-08).
 pinned=$(node -e '
   const f=process.argv[1];let s={};try{s=JSON.parse(require("fs").readFileSync(f,"utf8"))}catch{}
   const m=(s.extraKnownMarketplaces||{})[process.argv[2]];console.log(m?.source?.ref??m?.source?.repo??"")' "$CLAUDE_HOME/settings.json" "$MARKET")
 if [ "$inst_ver" = "${sha:0:12}" ]; then
   say "already installed at ${sha:0:12}"
+elif [ -n "$inst_ver" ]; then
+  node -e '
+    const fs=require("fs"),[f,name,ref]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
+    const m=s.extraKnownMarketplaces?.[name];if(!m?.source)process.exit(1);m.source.ref=ref;fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' \
+    "$CLAUDE_HOME/settings.json" "$MARKET" "$sha" || die "cannot move the marketplace pin in settings.json"
+  claude plugin marketplace add "$REPO#$sha" >/dev/null || die "marketplace add at ${sha:0:12} failed; the installed version is unchanged"
+  claude plugin update "$PLUGIN" || die "plugin update failed; the installed version is unchanged"
 else
-  if [ -n "$pinned" ]; then
-    claude plugin uninstall "$PLUGIN" >/dev/null 2>&1 || true
-    claude plugin marketplace remove "$MARKET" >/dev/null
-  fi
+  # Not installed: a leftover marketplace pinned elsewhere would refuse the new ref.
+  [ -n "$pinned" ] && { claude plugin marketplace remove "$MARKET" >/dev/null || true; }
   claude plugin install agent-skills --marketplace "$REPO#$sha" --scope user || die "claude plugin install failed"
 fi
 mkdir -p "$STATE" && printf '%s\n' "$sha" >"$STATE/installed-commit"
