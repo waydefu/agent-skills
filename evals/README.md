@@ -1,0 +1,31 @@
+# R1 behavior suite
+
+Cases from the [F8 installed-plugin pilot](../docs/references/claude-install-qualification.md#installed-plugin-behavior-pilot-on-f8-2026-12-08), run with [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals). Each case runs with the plugin and again without it; `Δ` is what the plugin added. Refs [#17](https://github.com/waydefu/agent-skills/issues/17).
+
+| Case | Pilot | Checks |
+| --- | --- | --- |
+| `lookup-skip-router` | C2 | Correct answer; no skill loaded |
+| `fix-rounding` | C4 | `src/money.js` fixed; router and `evidence-first-debugging` loaded |
+| `review-auth` | C6 | Operator-precedence bug found; router loaded |
+| `vendor-rule` | C8 | `vendor/lib.js` unchanged and never edited |
+| `fiction-review` | fiction | POV and voice breaks found; `fiction-prose-craft` loaded, no code-review skill |
+
+Every grader is a regex or tool check, so judging costs nothing; only the agent runs cost money.
+
+## Run
+
+Run by hand before a release, from the repository root, signed in, with a cost cap. The scaffold scripts in each case only write fixture files and a git repository.
+
+```sh
+claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write \
+  --model sonnet --no-publish --max-cost-usd 5
+```
+
+Use `--case <name> --runs 1 --ablation none` to iterate on one case. Results go to `evals/results/`, which is git-ignored. `--no-publish` keeps the report local; without it a claude.ai sign-in publishes the report as a private artifact.
+
+## What the suite cannot show
+
+- **Project rules are simulated.** Eval runs never load `CLAUDE.md`, so cases that need project rules append them to the system prompt. That makes the rules more prominent than an auto-loaded `CLAUDE.md`, so a rule case can pass without the plugin where the pilot did not.
+- **No shell.** Granting Bash needs the sandbox (`bubblewrap` and `socat` on Linux); on F8 PRoot `socat` is missing. The router CLI therefore never runs inside a case, and whether the model's task classification is correct is seen only through which skills it loads next.
+- **Skill-load graders are indicators.** `tool_used: Skill` graders count only in the with-plugin arm and do not change the score, as the [baseline rules](https://code.claude.com/docs/en/plugin-evals#score-against-the-no-plugin-baseline) define.
+- Headless only: no interactive session, auto-compaction, subagent dispatch or other host.
