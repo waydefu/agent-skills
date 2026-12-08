@@ -2,6 +2,10 @@
 name: fiction-prose-craft
 description: Improve Chinese fiction prose, diagnose formulaic language, build approved author voice profiles, review style drift and protect plot, character voice, POV and continuity.
 license: MIT
+metadata:
+  zh: "小說文筆"
+  zh-hint: "改善中文小說文筆，保護情節、角色與視角"
+  category: "專門領域"
 ---
 
 # Fiction prose craft

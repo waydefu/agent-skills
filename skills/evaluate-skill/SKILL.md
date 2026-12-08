@@ -2,6 +2,10 @@
 name: evaluate-skill
 description: Test a skill's behavioral value and regression risk before promotion.
 license: MIT
+metadata:
+  zh: "技能評估"
+  zh-hint: "上線前測一個技能的實際效果與退化風險"
+  category: "審查與驗證"
 ---
 
 # evaluate-skill

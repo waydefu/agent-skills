@@ -2,6 +2,10 @@
 name: diagnose-session
 description: Investigate an authorized agent-session failure using scoped private evidence.
 license: MIT
+metadata:
+  zh: "會話診斷"
+  zh-hint: "在授權範圍內調查代理會話為何失敗"
+  category: "除錯"
 ---
 
 # diagnose-session

@@ -8,6 +8,10 @@ description: >-
   compile flags, headers, ABI, SCM_RIGHTS, host tests, missing includes, or
   any next step that would be invented rather than read. Trigger on 卡住,
   不要瞎猜, 規劃前, 新標準, 官方, 權威, 過時, look up, search the web.
+metadata:
+  zh: "查證不猜"
+  zh-hint: "依賴外部事實或卡住時，先查官方現行文件"
+  category: "搜尋與偵查"
 ---
 
 # No Guess Search

@@ -6,6 +6,9 @@ metadata:
   version: "0.1.0"
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
+  zh: "Git與CI"
+  zh-hint: "修改 Git 與 CI 時不削弱任何關卡"
+  category: "Git 與 CI"
 ---
 
 # Safe Git and CI Discipline
