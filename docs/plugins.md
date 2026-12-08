@@ -7,10 +7,22 @@ One package, one bootstrap, one canonical catalog. Install only after reviewing 
 | Claude Code | local marketplace, manifest, SessionStart/SubagentStart hooks | Live install pending; [qualification procedure](references/claude-install-qualification.md) |
 | Codex | manifest + own hook config | Host trust and validation pending |
 | Antigravity | native manifest + router metadata | agy plugin validate, discovery pending; no native hook claimed |
-| Hermes | Python skill registration and pre_llm_call, first top-level turn | Mock/live validation pending; rehydrate ledger after compaction |
+| Hermes | Python skill registration and pre_llm_call, first top-level turn | [Installed and injected on v0.23.6](#hermes-install); rehydrate ledger after compaction |
 | OpenCode | V1 config/message transform; V2 skill registration and context hooks | Host API tests pending; skip injection if identity unavailable |
 
 Use a reviewed, pinned checkout for first tests. Run `npm test`; core does not need npm install or upstream submodules. Retrieve upstream sources only for approved comparisons; do not install upstream plugins. This is not a published release.
+
+## Hermes install
+
+Install from the `hermes` branch, pinned to a commit:
+
+```sh
+hermes plugins install waydefu/agent-skills --ref "$(git ls-remote https://github.com/waydefu/agent-skills refs/heads/hermes | cut -f1)" --enable
+```
+
+The branch holds only `plugin.yaml`, `__init__.py`, `hooks/`, `skills/` and `LICENSE`; [a workflow](../.github/workflows/hermes-package.yml) appends a commit after every change on `main` and never rewrites the branch, so a pinned SHA stays fetchable. Hermes's install scanner blocks the full repository with an unoverridable dangerous verdict: `library/` and `evals/` hold curl-with-token and config-copy examples. The package alone scans safe. `--ref` takes only a full commit SHA, and Hermes ignores branch names in URLs.
+
+Checked on F8 with Hermes v0.23.6 in a throwaway profile (2026-12-08): the install scanned safe, `hermes plugins doctor` passed import and registration with one hook, and a one-shot first turn stored the bootstrap in the first user message. Resume, compaction and subagents are not yet checked. Remove with `hermes plugins remove agent-skills`.
 
 ## Scoping worker injection
 

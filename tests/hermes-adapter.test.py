@@ -6,7 +6,7 @@ import unittest
 
 sys.dont_write_bytecode = True
 root = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("hermes_adapter", root / ".hermes-plugin" / "__init__.py")
+spec = importlib.util.spec_from_file_location("hermes_adapter", root / "__init__.py")
 adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
 
