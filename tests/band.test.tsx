@@ -845,18 +845,23 @@ test('details: skill cells that wrap, then the levels and the actions with 收�
   for (const width of [40, 200]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
-    // The same tree at every width: the surface wraps each row.
     const list = (await ui.find({ key: 'skill-list' })) as Node
-    expect(list.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
-    // A cell is as wide as its longest line needs, never wider than the band: the right column fits beside the list.
-    const cellWidths = [...new Set(list.children.map(c => c.props.width))]
-    expect(cellWidths).toHaveLength(1)
-    expect(cellWidths[0]).toBeLessThanOrEqual(width === 200 ? 64 : 38)
-    if (width === 40) expect(cellWidths[0]).toBe(38)
+    const bottom = (await ui.find({ key: 'bottom' })) as Node
+    const skills = (await ui.find({ key: 'skills' })) as Node
     // Beside the list on a wide band, under it on a narrow one: the task's numbers, the levels, the tools, each
     // line ending at the right edge; 收合 is last, where 展開 was.
-    const bottom = (await ui.find({ key: 'bottom' })) as Node
-    expect(bottom.props).toMatchObject({ flexDirection: 'column', alignItems: 'flex-end', flexGrow: 1 })
+    expect(bottom.props).toMatchObject({ flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0 })
+    if (width === 200) {
+      // Side by side: the right column keeps its width, the list takes the rest and cuts a long hint short.
+      expect(skills.props).toMatchObject({ flexGrow: 1, flexShrink: 1, minWidth: 0 })
+      expect(list.props).toMatchObject({ flexDirection: 'column' })
+      expect(list.children[0]?.props).toMatchObject({ flexShrink: 1, minWidth: 0 })
+      expect(list.children[0]?.props.width).toBeUndefined()
+    } else {
+      // Stacked: the list wraps its cells, one a line at this width.
+      expect(list.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
+      expect(list.children[0]?.props.width).toBe(38)
+    }
     expect(keys(bottom)).toEqual(['facts', 'levels-row', 'actions-end'])
     // The cost and the work light: nothing else while nothing needs a look.
     expect(((await ui.find({ key: 'facts' })) as Node).children).toHaveLength(2)

@@ -530,10 +530,13 @@ export const register: Register = (on, options) => {
     const longest = Math.max(0, ...inOpen.map(s => [...s.zh].length))
     const nameW = desktop ? Math.ceil(longest * 1.7) + 8 : longest * 2 + 4
     const hintOf = (sk: (typeof CATALOG)[number]) => (sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`)
-    // A cell is as wide as the longest line needs and no wider, so the levels and the tools fit beside the list.
-    const lineW = Math.min(cellW, nameW + 3 + Math.ceil(Math.max(0, ...inOpen.map(sk => [...hintOf(sk)].length)) * (desktop ? 1.7 : 2)))
+    // A band wide enough holds two columns side by side: the right one keeps its own width, the list takes the
+    // rest, and a hint too long for it is cut short. Counted widths put the right column on a line of its own on
+    // F8 (2026-12-09), so nothing is counted: the list shrinks instead. A narrow band stacks the two.
+    const wideBand = width >= 70
+    const shrink = wideBand ? ({ flexShrink: 1, minWidth: 0 } as const) : {}
     const cell = (sk: (typeof CATALOG)[number]) => (
-      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2} width={lineW}>
+      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2} {...(wideBand ? shrink : { width: cellW })}>
         {sk.runnable ? (
           <Box flexDirection="row" alignItems="center" {...(desktop ? {} : { gap: 1 })} width={nameW}>
             <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
@@ -559,17 +562,17 @@ export const register: Register = (on, options) => {
       // Two columns on a wide band, so the right half is not left empty: the skills on the left; on the right the
       // task's numbers, the levels and the tools, each line ending at the right edge. A narrow band wraps the right
       // column under the list. 收合 is last at the bottom right, where 展開 was, so the pointer stays put.
-      <Box {...row} alignItems="flex-end" columnGap={2} rowGap={1} width={width}>
-        <Box key="skills" flexDirection="column" flexGrow={1}>
+      <Box flexDirection={wideBand ? 'row' : 'column'} alignItems="flex-end" columnGap={2} rowGap={1} width={width}>
+        <Box key="skills" flexDirection="column" flexGrow={1} {...shrink} {...(wideBand ? {} : { width })}>
           <Box key="skills-head" {...row} columnGap={2}>
             <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
             <Text dimColor>按名稱把指令填入輸入框，☆ 加入常用</Text>
           </Box>
-          <Box key="skill-list" {...row} columnGap={2}>
+          <Box key="skill-list" {...(wideBand ? ({ flexDirection: 'column', ...shrink } as const) : { ...row, columnGap: 2 })}>
             {inOpen.map(cell)}
           </Box>
         </Box>
-        <Box key="bottom" flexDirection="column" alignItems="flex-end" flexGrow={1}>
+        <Box key="bottom" flexDirection="column" alignItems="flex-end" flexShrink={0}>
           <Box key="facts" {...right} columnGap={2}>
             {facts}
           </Box>
