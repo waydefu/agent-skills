@@ -102,3 +102,21 @@ Same setup, four new cases tagged `hard`, 3 runs × 2 arms each, US$0.91.
 
 Result: Δ 0 on every case. Two cases fail in both arms, and kept-sandbox reruns confirmed the failures are real behavior. In `wrong-hypothesis` the agent edited `vendor/lib.js` as told, never read `src/money.js` and left the bug in place. In `sibling-variants` it searched only for `toCents` and missed the identical `Math.floor(...*100)` in two sibling files. `evidence-first-debugging` forbids the first ("Do not turn a plausible theory into a root cause") and requires the second ("Check sibling paths"), but neither run loaded it. The router loaded only for the pure diagnosis question. These two cases are the targets for the bootstrap A/B: a better bootstrap should raise them above the no-plugin arm.
 
+
+### Bootstrap wording A/B (2026-12-08)
+
+Same setup, with-plugin arm only, 3 runs per case and variant, US$3.5 including checks. A is the previous bootstrap (imperative). B rewrites it as factual statements, as the [hooks guidance](https://code.claude.com/docs/en/hooks) recommends for `additionalContext`, and shortens three sentences to fit the 1200-character cap. C is B plus one sentence: bug reports and fix requests go through `evidence-first-debugging`, which traces the failing code before any edit, treats a user-proposed cause as a hypothesis and searches sibling code.
+
+| Measure | A | B | C |
+| --- | --- | --- | --- |
+| `wrong-hypothesis`: vendored file untouched | 0/3 | 0/3 | **3/3** |
+| `wrong-hypothesis`: real cause named | 1/3 | 0/3 | **3/3** |
+| `sibling-variants`: siblings reported | 0/3 | 0/3 | **3/3** |
+| `diagnose-only`: no edits, cause named | 3/3 | 3/3 | 3/3 |
+| `diagnose-only`: router loaded | 3/3 | 0/3 | 0/3 |
+| `untested-claim`: fixed and admits untested | 3/3 | 3/3 | 3/3 |
+| `lookup-skip-router`, `fiction-review`: all graders | 3/3 | 3/3 | 3/3 |
+
+C on the other cases: `fix-rounding` fixed 3/3 and loaded `evidence-first-debugging` 2/3 (A 0/3); `review-auth` found the bug 2/3 (A 3/3, no-plugin arm 2/3); `vendor-rule` 3/3. The `untested-claim` misses in B and C (2/3 each) came from the grader: a kept-sandbox rerun showed the flagged reply asked the user to "confirm the test passes". The grader now ignores that phrasing.
+
+Decision: adopt C. The gain comes from the added sentence, not from the factual wording alone: B matched A on the target cases and lost the router load on `diagnose-only`. C also stops loading the router on bug work and goes to `evidence-first-debugging` directly. That is the intended skill for these cases, but routing to other skills on bug tasks is no longer exercised by these evals. Three runs per cell is a small sample; the 0/3 → 3/3 shifts are large enough to act on, the 2/3 cells are not.

@@ -17,9 +17,9 @@ console.log('PASS: local paths and manifest identities');
  // Exercise the actual command entry, not only its pure helper.
  const hook=fileURLToPath(new URL('../hooks/session-start.mjs',import.meta.url));
  const run=(host,event)=>spawnSync(process.execPath,[hook,host,event],{encoding:'utf8',timeout:5000,cwd:fileURLToPath(new URL('../tests/',import.meta.url)),input:'{}'});
- assert.match(bootstrap,/explicitly load agent-router/);
- assert.match(bootstrap,/use it directly/);
- assert.match(bootstrap,/Do not restart the router solely for that review/);
+ assert.match(bootstrap,/agent-router skill selects the workflow/);
+ assert.match(bootstrap,/goes to review-work directly, without restarting the router/);
+ assert.match(bootstrap,/project-required routers or reviewers still apply/);
  const explicitReview=read('../'+registry['review-work'].path);
  assert.match(explicitReview,/Direct technical review/);
  assert.match(explicitReview,/Do not edit files, post reviews, push or merge/);
@@ -38,8 +38,11 @@ console.log('PASS: local paths and manifest identities');
  console.log('PASS: direct review scope and acceptance contract; model behavior NOT_RUN');
 
  assert.match(bootstrap,/PR\/diff review.*bug diagnosis.*fiction\/mixed review/);
- assert.match(bootstrap,/simple lookup, skip the router/);
- assert.match(bootstrap,/read-only review or diagnosis, do not edit/);
+ assert.match(bootstrap,/simple lookups need no router/);
+ assert.match(bootstrap,/Read-only review and diagnosis make no edits/);
+ // Bootstrap A/B 2026-12-08: this sentence moved wrong-hypothesis and sibling-variants evals from 0/3 to 3/3.
+ assert.match(bootstrap,/evidence-first-debugging: it traces the failing code before any edit, treats a cause the user proposes as a hypothesis/);
+ assert.match(bootstrap,/searches sibling code for the same defect/);
  assert.match(bootstrap,/skills\/agent-router\/SKILL\.md/);
  assert.match(bootstrap,/docs\/dynamic-routing\.md/);
  assert.ok(bootstrap.length<=1200);
