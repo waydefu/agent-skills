@@ -832,17 +832,26 @@ test('a desktop spaces its native buttons wider, so a hover fill does not cover 
   expect(await gap('terminal')).toBe(2)
 })
 
-test('a wide band (a computer screen) puts the controls left and the skills beside them', async ($, on) => {
+test('upstream layout: levels left and actions right in one row; a wide band lays skills side by side', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  for (const width of [80, 119, 120, 200]) {
+  type Node = { children: { props: { key?: string } }[] }
+  for (const width of [40, 200]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
-    const wide = (await ui.find({ key: 'wide' })) as { children: { props: { key?: string } }[] } | undefined
-    if (width >= 120) expect(wide?.children.map(c => c.props.key)).toEqual(['controls', 'skills'])
-    else expect(wide).toBeUndefined()
-    for (const key of ['details', 'copy', 'mode-auto', 'cat-規劃']) expect(await ui.find({ key })).toBeDefined()
-    expect(await ui.find({ key: 'skills' })).toBeDefined()
+    for (const key of ['details', 'copy', 'update', 'board', 'mode-auto', 'mode-ultra', 'cat-規劃']) expect(await ui.find({ key })).toBeDefined()
+    const top = (await ui.find({ key: 'top' })) as Node | undefined
+    const first = (await ui.find({ key: 'skills-0' })) as Node
+    if (width === 200) {
+      // The row ends with the actions, 收合 last, as upstream Ponytail's ends with Compact.
+      expect(top?.children.map(c => c.props.key).slice(-4)).toEqual(['copy', 'update', 'board', 'details'])
+      expect(first.children.length).toBe(3)
+    } else {
+      expect(top).toBeUndefined()
+      const actions = (await ui.find({ key: 'actions-0' })) as Node
+      expect(actions.children[0]?.props.key).toBe('details')
+      expect(first.children.length).toBe(1)
+    }
     await ui.unmount()
   }
 })
