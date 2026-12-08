@@ -516,10 +516,15 @@ export const register: Register = (on, options) => {
     // (a computer screen) fits several cells on a line.
     const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
     const cellW = Math.floor(width / perLine) - 2
+    const inOpen = CATALOG.filter(s => s.category === open)
+    // The star and the name take one width, the longest name's, so what each skill does starts in one column.
+    // shortcut: two columns a character (names are Chinese) plus the star, the frame and a button's own padding;
+    // a Latin name gets more room than it needs.
+    const nameW = Math.max(0, ...inOpen.map(s => [...s.zh].length)) * 2 + (desktop ? 10 : 4)
     const cell = (sk: (typeof CATALOG)[number]) => (
       <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2} width={cellW}>
         {sk.runnable ? (
-          <Box flexDirection="row" alignItems="center" gap={1}>
+          <Box flexDirection="row" alignItems="center" gap={1} width={nameW}>
             <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
               <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
             </Button>
@@ -530,7 +535,9 @@ export const register: Register = (on, options) => {
             </Box>
           </Box>
         ) : (
-          <Text dimColor>{sk.zh}</Text>
+          <Box width={nameW}>
+            <Text dimColor>{sk.zh}</Text>
+          </Box>
         )}
         <Text dimColor wrap="truncate-end">
           {sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`}
@@ -555,7 +562,7 @@ export const register: Register = (on, options) => {
             <Text dimColor>按名稱把指令填入輸入框，☆ 加入常用</Text>
           </Box>
           <Box key="skill-list" {...row} columnGap={2}>
-            {CATALOG.filter(s => s.category === open).map(cell)}
+            {inOpen.map(cell)}
           </Box>
         </Box>
         {/* Last, like the collapsed row: the levels on the left, the actions ending at the right edge, on a line of

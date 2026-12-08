@@ -825,6 +825,10 @@ test('a desktop frames its buttons, since it draws them as bare text; a terminal
     const name = cell.children[0]?.children[1]
     expect(name?.props?.borderStyle).toBe(surface === 'desktop' ? 'round' : undefined)
     expect(name?.children[0]?.props.key).toBe('run-design-and-plan')
+    // Star and name take the longest name's width, so the hints start in one column.
+    const widths = new Set<unknown>()
+    for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add(((await ui.find({ key: `skill-${id}` })) as Node).children[0]?.props.width)
+    expect([...widths]).toEqual([surface === 'desktop' ? 20 : 14])
     // The line above the list says what a press does.
     expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
     await ui.press({ key: 'details' })
