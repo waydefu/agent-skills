@@ -563,21 +563,21 @@ test('stored favorites: unknown ids are skipped and at most six show, at any wid
   }
 })
 
-test('the collapsed band is one row that wraps by itself, its buttons ending at the right edge with 展開 last', async ($, on) => {
+test("the collapsed band is upstream's one line: the status, a spacer, the buttons with 展開 last", async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  type Node = { props: Record<string, unknown>; children: { props: { key?: string } }[] }
+  type Node = { type?: string; props: Record<string, unknown>; children: { type?: string; props?: { key?: string; flexGrow?: number } }[] }
   for (const surface of ['terminal', 'desktop'] as const) {
     for (const width of [40, 200]) {
       const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND, props: { ...BAND.props, bodyColumns: width } })
-      const status = (await ui.find({ key: 'status' })) as Node
-      const buttons = (await ui.find({ key: 'buttons' })) as Node
-      // The same tree at every width: the surface wraps it, no line is cut here.
-      expect(status.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
-      expect((await ui.find({ key: 'buttons-end' })) as Node).toMatchObject({ props: { flexWrap: 'wrap', justifyContent: 'flex-end', flexGrow: 1 } })
-      expect(status.children[0]?.props.key).toBe('mode')
-      expect(buttons.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
-      expect(buttons.children.map(c => c.props.key)).toEqual(['fav-ponytail-review', 'fav-ponytail-audit', 'details'])
+      const line = (await ui.find({ key: 'band-line' })) as Node
+      // One line on a wide band; a narrow one wraps so nothing falls off its edge.
+      expect(line.props.flexDirection).toBe('row')
+      expect(line.props.flexWrap).toBe(width === 200 ? undefined : 'wrap')
+      const keys = line.children.map(c => c.props?.key)
+      expect(keys[0]).toBe('mode')
+      expect(keys.slice(keys.indexOf('spacer'))).toEqual(['spacer', 'fav-ponytail-review', 'fav-ponytail-audit', 'details'])
+      expect(line.children[keys.indexOf('spacer')]?.props.flexGrow).toBe(1)
       await ui.unmount()
     }
   }
@@ -825,7 +825,6 @@ test('buttons are plain text; the level in force is the only filled button', asy
     // No frame, no fill, no drawing under the buttons.
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
     for (const word of ['borderStyle', 'backgroundColor', '"position"']) expect(tree).not.toContain(word)
-    for (const key of ['levels', 'actions']) expect(((await ui.find({ key })) as Node).props?.columnGap).toBe(surface === 'desktop' ? undefined : 2)
     // Star and name take the longest name's width, so the hints start in one column.
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[0] as Node).props?.width)
@@ -837,37 +836,24 @@ test('buttons are plain text; the level in force is the only filled button', asy
   }
 })
 
-test('details: skill cells that wrap, then the levels and the actions with 收合 last at the right edge', async ($, on) => {
+test("details: upstream's first line (levels, a spacer, the tools with 收合 last), then the facts and the skills", async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  type Node = { props: Record<string, unknown>; children: { props: { key?: string; width?: number } }[] }
+  type Node = { props: Record<string, unknown>; children: { props: { key?: string; flexGrow?: number } }[] }
   const keys = (n: Node) => n.children.map(c => c.props.key)
   for (const width of [40, 200]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
-    const list = (await ui.find({ key: 'skill-list' })) as Node
-    const bottom = (await ui.find({ key: 'bottom' })) as Node
-    const skills = (await ui.find({ key: 'skills' })) as Node
-    // Beside the list on a wide band, under it on a narrow one: the task's numbers, the levels, the tools, each
-    // line ending at the right edge; 收合 is last, where 展開 was.
-    expect(bottom.props).toMatchObject({ flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0 })
-    if (width === 200) {
-      // Side by side: the right column keeps its width, the list takes the rest and cuts a long hint short.
-      expect(skills.props).toMatchObject({ flexGrow: 1, flexShrink: 1, minWidth: 0 })
-      expect(list.props).toMatchObject({ flexDirection: 'column' })
-      expect(list.children[0]?.props).toMatchObject({ flexShrink: 1, minWidth: 0 })
-      expect(list.children[0]?.props.width).toBeUndefined()
-    } else {
-      // Stacked: the list wraps its cells, one a line at this width.
-      expect(list.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
-      expect(list.children[0]?.props.width).toBe(38)
-    }
-    expect(keys(bottom)).toEqual(['facts', 'levels-row', 'actions-end'])
+    const top = (await ui.find({ key: 'top' })) as Node
+    expect(keys(top)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra', 'spacer', 'actions'])
+    expect(top.props.flexWrap).toBe(width === 200 ? undefined : 'wrap')
+    expect(keys((await ui.find({ key: 'actions' })) as Node)).toEqual(['copy', 'update', 'board', 'details'])
     // The cost and the work light: nothing else while nothing needs a look.
     expect(((await ui.find({ key: 'facts' })) as Node).children).toHaveLength(2)
-    for (const key of ['facts', 'levels-row', 'actions-end']) expect((await ui.find({ key })) as Node).toMatchObject({ props: { flexWrap: 'wrap', justifyContent: 'flex-end' } })
-    expect(keys((await ui.find({ key: 'levels' })) as Node)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra'])
-    expect(keys((await ui.find({ key: 'actions' })) as Node)).toEqual(['copy', 'update', 'board', 'details'])
+    // One skill a line, its hint cut short when the band is narrow.
+    const list = (await ui.find({ key: 'skill-list' })) as Node
+    expect(list.props).toMatchObject({ flexDirection: 'column' })
+    expect(keys(list)).toEqual(['skill-agent-router', 'skill-design-and-plan', 'skill-execute-plan'])
     await ui.unmount()
   }
 })
