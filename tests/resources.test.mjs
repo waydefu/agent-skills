@@ -27,7 +27,7 @@ assert.deepEqual(fresh.blockers,[]);
 assert.equal(plan({now,tiers:[{minMemAvailableMB:0,maxWorkers:3,maxConcurrent:1}],memAvailableMB:fact(100)}).maxConcurrent,1,"tier caps concurrency below config");
 const tight=plan({now,tiers,memAvailableMB:fact(2000)});
 assert.equal(tight.resources.maxWorkers,1);
-assert.ok(tight.blockers.includes("worker-budget-exceeded"),"three workers needed, tier allows one");
+assert.deepEqual(tight.blockers,["resource-tier-limits-workers"],"three workers needed, tier allows one");
 
 for(const [resources,status] of [
   [{now,tiers},"missing"],
@@ -37,14 +37,17 @@ for(const [resources,status] of [
   const p=plan(resources);
   assert.equal(p.resources.status,status);
   assert.equal(p.resources.maxWorkers,0);
-  assert.ok(p.blockers.includes("resource-facts-"+status),status);
+  assert.deepEqual(p.blockers,["resource-facts-"+status],status);
   assert.equal(p.maxConcurrent,0);
 }
 const low=plan({now,tiers,memAvailableMB:fact(1000)});
 assert.equal(low.resources.status,"fresh");
-assert.ok(low.blockers.includes("resource-tier-allows-no-workers"));
+assert.deepEqual(low.blockers,["resource-tier-limits-workers"]);
 assert.equal(plan({now,tiers,maxAgeSeconds:900,memAvailableMB:fact(5000,"2026-12-08T09:50:00Z")}).resources.status,"fresh");
 
+const offset=plan({now,tiers,memAvailableMB:fact(3500,"2026-12-08T17:59:30+08:00")});
+assert.equal(offset.resources.status,"fresh","explicit offsets compare as instants");
+assert.ok(cli({...task,execution:{...execution,host:{...execution.host,nativeState:"on"},resources:{now,tiers}}}).execution.notes.includes("Resource caps are not enforced on native workflows."));
 const single=cli({kind:"lookup",risk:"low",size:"single",budget:"tight",execution:{...execution,lanes:[],resources:{now,tiers}}}).execution;
 assert.ok(!single.blockers.some(b=>b.startsWith("resource-")),"controller-only plan needs no resource facts");
 
@@ -52,6 +55,8 @@ for(const bad of [
   {tiers},{now:"yesterday",tiers},{now,tiers:[]},{now,tiers:[{minMemAvailableMB:1500,maxWorkers:1}]},
   {now,tiers:[tiers[0],tiers[0]]},{now,tiers,memAvailableMB:{value:-1,source:"x",observedAt:now}},
   {now,tiers,memAvailableMB:{value:1,observedAt:now}},{now,tiers,thermal:"ok"},
+  {now:"2026",tiers},{now:"2026-12-08 10:00:00Z",tiers},{now:"2026-02-30T00:00:00Z",tiers},{now:"2026-12-08T25:00:00Z",tiers},
+  {now,tiers,memAvailableMB:fact(1,"2026-12-08T08:00:00")},{now,tiers,memAvailableMB:{value:1,source:" ",observedAt:now}},
 ]){
   assert.throws(()=>execFileSync(process.execPath,['router/cli.mjs',JSON.stringify({...task,execution:{...execution,resources:bad}})],{stdio:'pipe'}),JSON.stringify(bad));
 }

@@ -20,8 +20,10 @@ The planner uses verified lane IDs supplied by the controller, only when the ski
 
 - `now` is the caller's clock, so the planner stays pure; `maxAgeSeconds` defaults to 300.
 - The highest tier at or below `memAvailableMB.value` caps `maxWorkers` and `maxConcurrent`; the lower of tier and config wins. Below every tier, no workers.
-- A missing fact, one older than `maxAgeSeconds`, or one observed after `now` allows no workers. A plan that needs workers then carries `resource-facts-missing`, `-stale` or `-contradictory`; a controller-only plan is unaffected.
-- The result echoes `resources` with `status`, the chosen tier and the caps. Malformed facts or tiers are rejected.
+- Times are RFC 3339 with `Z` or an offset; anything else is rejected, because offset-less strings would be read in the host's time zone.
+- A missing fact, one older than `maxAgeSeconds`, or one observed after `now` allows no workers. A plan that needs workers then carries `resource-facts-missing`, `-stale` or `-contradictory`; one that needs more workers than the tier allows carries `resource-tier-limits-workers`. A controller-only plan is unaffected; a required independent reviewer counts as a worker.
+- Native workflows own their own delegation, so the caps are echoed with a note and not enforced.
+- The result echoes `resources` with `status`, the measured value as a number, the chosen tier and the caps. Malformed facts or tiers are rejected.
 - Only available memory is accepted for now. Thermal, quota and concurrent heavy jobs need their own evidence before they are added.
 
 ## Native orchestration

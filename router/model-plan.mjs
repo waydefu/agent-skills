@@ -50,6 +50,7 @@ export function modelPlan(task,route,config){
     if(limit!==null)blockers.add("native-budget-not-enforceable");
     if(mandatory)blockers.add("native-independent-review-not-verified");
     notes.push("Native workflow owns delegation; no framework worker dispatch. Counts and costs are unknown. Native size guidance is not a hard cap.");
+    if(resources)notes.push("Resource caps are not enforced on native workflows.");
     return result();
   }
   if(orchestrator==="native"){owner="none";blockers.add("native-workflow-not-active");return result();}
@@ -72,9 +73,12 @@ export function modelPlan(task,route,config){
   if(requestsPremium(requestedProfiles)&&!config.premiumAuthorized){blockers.add("premium-speed-not-authorized");return result();}
   if(requestedProfiles.some(p=>p.speed!=="inherit")&&!h.speedControl){blockers.add("speed-control-unavailable");return result();}
   if(requestedProfiles.some(p=>p.effort!=="inherit")&&!h.effortControl){blockers.add("effort-control-unavailable");return result();}
-  if(resources&&tasks.length>1&&resources.maxWorkers===0)blockers.add(resources.status==="fresh"?"resource-tier-allows-no-workers":"resource-facts-"+resources.status);
-  const workerCap=Math.min(maxWorkers,resources?.maxWorkers??maxWorkers),concurrentCap=Math.min(maxConcurrent,resources?.maxConcurrent??maxConcurrent);
-  if(tasks.length-1>workerCap||((tasks.length>1)&&concurrentCap===0)){blockers.add("worker-budget-exceeded");return result();}
+  if(tasks.length-1>maxWorkers||((tasks.length>1)&&maxConcurrent===0)){blockers.add("worker-budget-exceeded");return result();}
+  if(resources&&tasks.length>1){
+    if(resources.status!=="fresh"){blockers.add("resource-facts-"+resources.status);return result();}
+    if(tasks.length-1>resources.maxWorkers||resources.maxConcurrent===0){blockers.add("resource-tier-limits-workers");return result();}
+  }
+  const concurrentCap=Math.min(maxConcurrent,resources?.maxConcurrent??maxConcurrent);
   const topology=mode==="single"||mode==="homogeneous"||!h.perAgentModel?"same":"flexible";
   if(mode==="heterogeneous"&&!h.perAgentModel){if(!config.fallbackAuthorized){blockers.add("per-agent-model-control-unavailable");return result();}notes.push("Explicit fallback to one model; heterogeneous control unavailable.");}
   const alternatives=new Map();
@@ -136,8 +140,8 @@ export function modelPlan(task,route,config){
 // the facts and its own tier table. Stale, missing or contradictory facts allow no workers.
 function resourceCaps(r,fail,strict,uint){
   strict(r,["now","maxAgeSeconds","memAvailableMB","tiers"],"resources");
-  const now=Date.parse(r.now),maxAge=r.maxAgeSeconds??300;
-  if(typeof r.now!=="string"||Number.isNaN(now)||!uint(maxAge))fail("invalid resources clock");
+  const now=instant(r.now),maxAge=r.maxAgeSeconds??300;
+  if(now===null||!uint(maxAge))fail("invalid resources clock");
   if(!Array.isArray(r.tiers)||!r.tiers.length||r.tiers.length>20)fail("invalid resource tiers");
   for(const t of r.tiers){strict(t,["minMemAvailableMB","maxWorkers","maxConcurrent"],"resource tier");if(![t.minMemAvailableMB,t.maxWorkers,t.maxConcurrent].every(uint)||t.maxWorkers>100||t.maxConcurrent>100)fail("invalid resource tier");}
   if(new Set(r.tiers.map(t=>t.minMemAvailableMB)).size!==r.tiers.length)fail("duplicate resource tier");
@@ -145,10 +149,18 @@ function resourceCaps(r,fail,strict,uint){
   const m=r.memAvailableMB;
   if(m===undefined)return none("missing");
   strict(m,["value","source","observedAt"],"memAvailableMB fact");
-  const at=Date.parse(m.observedAt);
-  if(!uint(m.value)||typeof m.source!=="string"||!m.source||typeof m.observedAt!=="string"||Number.isNaN(at))fail("invalid memAvailableMB fact");
+  const at=instant(m.observedAt);
+  if(!uint(m.value)||typeof m.source!=="string"||!m.source.trim()||at===null)fail("invalid memAvailableMB fact");
   if(at>now)return none("contradictory");
   if(now-at>maxAge*1000)return none("stale");
   const tier=[...r.tiers].sort((a,b)=>b.minMemAvailableMB-a.minMemAvailableMB).find(t=>m.value>=t.minMemAvailableMB);
   return tier?{status:"fresh",memAvailableMB:m.value,tier:tier.minMemAvailableMB,maxWorkers:tier.maxWorkers,maxConcurrent:tier.maxConcurrent}:{...none("fresh"),memAvailableMB:m.value};
+}
+// RFC 3339 with an explicit offset only: Date.parse reads offset-less strings in the host's time zone.
+function instant(s){
+  const m=typeof s==="string"&&/^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/.exec(s);
+  const t=m?Date.parse(s):NaN;
+  // Rejects rolled-over dates such as 02-30 and out-of-range times.
+  if(Number.isNaN(t)||new Date(Date.parse(m[1]+"T00:00:00Z")).toISOString().slice(0,10)!==m[1])return null;
+  return t;
 }
