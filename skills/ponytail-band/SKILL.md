@@ -5,7 +5,7 @@ license: MIT
 metadata:
   zh: "用量指標"
   zh-hint: "回報會話用量；任務列已直接顯示"
-  category: "Ponytail"
+  category: "精簡模式"
   invoke: "none"
 ---
 

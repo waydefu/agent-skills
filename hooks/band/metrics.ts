@@ -304,3 +304,18 @@ export function upsertCsv(existing: string, s: Snapshot): string {
 // shortcut: no share below 3 functions, where one new helper would read as "0% reuse"; tune the 3 if it shows too late.
 export const percent = (reused: number, created: number) =>
   reused + created < 3 ? undefined : Math.round((reused / (reused + created)) * 100)
+
+// Terminal columns of a label: CJK and full-width characters take two.
+export const textCols = (text: string) => [...text].reduce((n, ch) => n + (/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/.test(ch) ? 2 : 1), 0)
+// Greedy lines of items whose widths add up to at most `limit`; an item wider than the limit gets a line of its own.
+export function pack<T>(items: readonly T[], width: (item: T) => number, limit: number): T[][] {
+  const lines: T[][] = []
+  let used = Infinity
+  for (const item of items) {
+    const w = width(item)
+    if (used + w > limit) lines.push([]), (used = 0)
+    lines[lines.length - 1]!.push(item)
+    used += w
+  }
+  return lines
+}

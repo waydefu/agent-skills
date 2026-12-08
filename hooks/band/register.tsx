@@ -11,6 +11,7 @@ import {
   addTokens,
   addedLines,
   callsIn,
+  textCols,
   defsIn,
   duplicateOf,
   elapsed,
@@ -23,6 +24,7 @@ import {
   markdown,
   metricsSvg,
   MODEL_PATTERN,
+  pack,
   parseDefs,
   percent,
   resume,
@@ -42,6 +44,8 @@ import {
 // machine; Review and Audit run this plugin's skills; /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
 // so an existing Ponytail board keeps its history.
 const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
+// What each level means, next to its English name (the name /task-mode takes).
+const MODE_ZH: Record<string, string> = { auto: '自動', off: '關閉', lite: '輕度', full: '標準', ultra: '最嚴' }
 // The compact row's skills until the person picks others: the two buttons the band always had.
 const DEFAULT_FAVORITES = ['ponytail-review', 'ponytail-audit']
 const MAX_FAVORITES = 6
@@ -468,7 +472,7 @@ export const register: Register = (on, options) => {
         <Box flexDirection="row" alignItems="center" gap={2} width={e.props.bodyColumns}>
           {/* The pill opens the levels: a level is one more click, never a turn. */}
           <Button key="mode" plain onPress={toggle}>
-            <Text color={level === '' ? 'inactive' : 'suggestion'}>●</Text> {shown}
+            <Text color={level === '' ? 'inactive' : 'suggestion'}>●</Text> 精簡 {shown} {MODE_ZH[shown]}
           </Button>
           <Text>${b.spent.toFixed(2)}</Text>
           {last !== undefined && <Text dimColor>上回 ${last.toFixed(2)}</Text>}
@@ -486,8 +490,8 @@ export const register: Register = (on, options) => {
             <Button key={`fav-${s.id}`} plain label={s.zh} onPress={() => runSkill(s.id)} />
           ))}
           {favs.length > fit && <Button key="more" plain label={`+${favs.length - fit}`} onPress={toggle} />}
-          <Button key="board" plain label="看板" onPress={board} />
-          <Button key="details" plain label="詳情" onPress={toggle} />
+          <Button key="board" plain label="任務看板" onPress={board} />
+          <Button key="details" plain label="展開" onPress={toggle} />
         </Box>
       )
     }
@@ -549,51 +553,61 @@ export const register: Register = (on, options) => {
     // Skills by category: pick a category, run a skill, or star it for the compact row.
     const open = b.category || CATEGORIES[0] || ''
     const inOpen = CATALOG.filter(s => s.category === open)
-    const perRow = Math.max(1, Math.floor(e.props.bodyColumns / 16))
-    const rows = Array.from({ length: Math.ceil(inOpen.length / perRow) }, (_, i) => inOpen.slice(i * perRow, (i + 1) * perRow))
+    // Lines that fit the band: the row does not wrap by itself, so a narrow window cut the last categories off.
+    const catRows = pack(CATEGORIES, c => textCols(c) + 5, e.props.bodyColumns - 6)
     const skills = (
       <Box key="skills" flexDirection="column">
-        <Box flexDirection="row" alignItems="center" gap={1}>
-          <Text dimColor>技能</Text>
-          {CATEGORIES.map(c => (
-            <Button key={`cat-${c}`} label={c} {...(c === open ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })} onPress={() => pickCategory(c)} />
-          ))}
-        </Box>
-        {rows.map((row, i) => (
-          <Box key={`skills-${i}`} flexDirection="row" alignItems="center" gap={2}>
-            {row.map(s =>
-              s.runnable ? (
-                <Box key={`skill-${s.id}`} flexDirection="row" gap={0}>
-                  <Button key={`run-${s.id}`} plain label={s.zh} onPress={() => runSkill(s.id)} />
-                  <Button key={`star-${s.id}`} plain label={b.favorites.includes(s.id) ? '★' : '☆'} onPress={() => star(s.id)} />
-                </Box>
-              ) : (
-                <Text key={`skill-${s.id}`} dimColor>
-                  {s.zh}（由路由器選用）
-                </Text>
-              ),
-            )}
+        {catRows.map((line, i) => (
+          <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1}>
+            <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
+            {line.map(c => (
+              <Button key={`cat-${c}`} label={c} {...(c === open ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })} onPress={() => pickCategory(c)} />
+            ))}
           </Box>
         ))}
+        {/* One skill per line with what it does, so a name never has to explain itself. */}
+        {inOpen.map(sk =>
+          sk.runnable ? (
+            <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1}>
+              <Button key={`star-${sk.id}`} plain label={b.favorites.includes(sk.id) ? '★' : '☆'} onPress={() => star(sk.id)} />
+              <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)} />
+              <Text dimColor wrap="truncate-end">
+                {sk.hint}
+              </Text>
+            </Box>
+          ) : (
+            <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1}>
+              <Text dimColor>
+                {'  '}
+                {sk.zh}
+              </Text>
+              <Text dimColor wrap="truncate-end">
+                {sk.hint}（不能直接執行）
+              </Text>
+            </Box>
+          ),
+        )}
+        <Text dimColor>按名稱執行；☆ 加入常用（收合時顯示），★ 移出。</Text>
       </Box>
     )
 
     return stack(
       <Box flexDirection="column" gap={1} width={e.props.bodyColumns}>
         <Box flexDirection="row" alignItems="center" gap={1}>
+          <Text dimColor>精簡程度</Text>
           {MODES.map(m => (
             <Button
               key={`mode-${m}`}
-              label={m}
+              label={`${m} ${MODE_ZH[m]}`}
               {...(m === shown ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })}
               onPress={() => setMode(m)}
             />
           ))}
           <Box flexGrow={1} />
-          <Button key="copy" plain label="複製" onPress={copy} />
+          <Button key="copy" plain label="複製摘要" onPress={copy} />
           <Button key="update" plain label={updateState === 'ready' ? '套用更新' : updateState === 'busy' ? '更新中…' : '更新技能'} onPress={() => updateSkills().catch(() => update($, updating, () => ''))} />
-          <Button key="board" plain label="看板" onPress={board} />
-          <Button key="details" plain label="精簡" onPress={toggle} />
+          <Button key="board" plain label="任務看板" onPress={board} />
+          <Button key="details" plain label="收合" onPress={toggle} />
         </Box>
         {skills}
         {metrics}
