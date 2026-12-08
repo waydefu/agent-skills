@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { boardHtml, tasksFrom } from './board'
+import { CATALOG } from './catalog'
 import type { Band } from './types'
 import type { Col } from './metrics'
 import {
@@ -41,6 +42,13 @@ import {
 // machine; Review and Audit run this plugin's skills; /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
 // so an existing Ponytail board keeps its history.
 const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
+// The compact row's skills until the person picks others: the two buttons the band always had.
+const DEFAULT_FAVORITES = ['ponytail-review', 'ponytail-audit']
+const MAX_FAVORITES = 6
+const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
+// Ids from the store that name a skill this version has, at most MAX_FAVORITES.
+const validFavorites = (ids: unknown): string[] =>
+  Array.isArray(ids) ? ids.filter(id => CATALOG.some(s => s.id === id && s.runnable)).slice(0, MAX_FAVORITES) : DEFAULT_FAVORITES
 const EMPTY: Band = {
   model: '',
   cost: 0,
@@ -61,6 +69,8 @@ const EMPTY: Band = {
   tests: { state: 'none' },
   details: false,
   hidden: false,
+  favorites: DEFAULT_FAVORITES,
+  category: '',
 }
 // The counters of one task: what a new session or /clear starts over.
 const TASK = {
@@ -81,6 +91,8 @@ const TASK = {
 const band = atom({ plugin: 'agent-skills', key: 'band' } as const, EMPTY)
 // The level the person set ('' = auto). It lasts with the transcript, so a resume or a fork draws what the model was told; /clear starts at auto.
 const mode = atom({ plugin: 'agent-skills', key: 'mode' } as const, '')
+// The update button: '' idle, 'busy' while a check or install runs, 'ready' after a check found a newer commit.
+const updating = atom({ plugin: 'agent-skills', key: 'update' } as const, '')
 // State kept from an older version of the band lacks newer fields.
 const load = async ($: EngineInterface): Promise<Band> => ({ ...EMPTY, ...(await read($, band)) })
 
@@ -186,6 +198,9 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   const grep = await $.process.run(['git', 'grep', '--untracked', '-nE', GREP_DEFS]).catch(() => undefined)
   const details = (await $.store.get('details')) === true
   const hidden = await storedHidden($)
+  const favorites = validFavorites(await $.store.get('favorites').catch(() => undefined))
+  const stored = await $.store.get('category').catch(() => undefined)
+  const category = typeof stored === 'string' && CATEGORIES.includes(stored) ? stored : ''
   const repo = await $.session.repo().catch(() => null)
   const project = base(repo?.root ?? (await $.session.cwd()))
   const session = await $.session.id()
@@ -193,7 +208,7 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   const usage = await $.session.usage().catch(() => undefined)
   const csv = usage ? await $.fs.read(ledgerFile(await ledgerDir($), project)).catch(() => '') : ''
   const key = usage ? taskKey(session, usage.startedAt) : ''
-  await update($, band, b => resume({ ...EMPTY, ...b, details, hidden, project, session, cost: usage?.cost?.usd ?? b.cost }, csv, key))
+  await update($, band, b => resume({ ...EMPTY, ...b, details, hidden, favorites, category, project, session, cost: usage?.cost?.usd ?? b.cost }, csv, key))
   return grep?.exitCode === 0 ? parseDefs(grep.stdout) : new Map()
 }
 
@@ -379,14 +394,45 @@ export const register: Register = (on, options) => {
     const last = b.turnCosts[b.turnCosts.length - 1]
 
     const level = await read($, mode)
+    const updateState = await read($, updating)
     const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
     const shown = level || 'auto'
     const toggle = async () => {
       await update($, band, x => ({ ...x, details: !x.details }))
       await $.store.set('details', !b.details)
     }
-    const review = () => run($, 'agent-skills:ponytail-review')
-    const audit = () => run($, 'agent-skills:ponytail-audit')
+    const runSkill = (id: string) => run($, `agent-skills:${id}`)
+    // Favorites and the open category last across sessions in the store, and in the band so the row redraws.
+    const star = async (id: string) => {
+      const x = await load($)
+      const favorites = x.favorites.includes(id) ? x.favorites.filter(f => f !== id) : x.favorites.length >= MAX_FAVORITES ? x.favorites : [...x.favorites, id]
+      if (favorites === x.favorites) return $.ui.toast(`常用最多 ${MAX_FAVORITES} 個，請先移除一個`)
+      await update($, band, y => ({ ...EMPTY, ...y, favorites }))
+      await $.store.set('favorites', favorites).catch(() => $.ui.toast('任務列：常用清單無法儲存，只在本次工作階段有效'))
+    }
+    // First press checks and shows what would change; a second press installs. Network only on a press.
+    const updateSkills = async () => {
+      const state = await read($, updating)
+      if (state === 'busy') return
+      const dir = `${(await $.env.get('XDG_STATE_HOME')) ?? `${await home($)}/.local/state`}/agent-skills`
+      const script = `${dir}/install-claude.sh`
+      if ((await $.fs.read(script).catch(() => undefined)) === undefined)
+        return $.ui.toast('找不到安裝腳本：請先在技能倉庫執行 scripts/install-claude.sh')
+      await update($, updating, () => 'busy')
+      const r = await $.process.run(['bash', script, ...(state === 'ready' ? [] : ['--check'])]).catch(() => undefined)
+      const out = (r?.stdout ?? '').trim()
+      if (state === 'ready') {
+        await update($, updating, () => '')
+        return $.ui.toast(r?.exitCode === 0 ? '技能已更新，開新的工作階段後生效' : `更新失敗，沒有安裝：${(r?.stderr ?? '').trim().split('\n').pop() ?? ''}`)
+      }
+      const fresh = r?.exitCode === 0 && /up to date/.test(out)
+      await update($, updating, () => (r?.exitCode === 0 && !fresh ? 'ready' : ''))
+      $.ui.toast(r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`)
+    }
+    const pickCategory = async (category: string) => {
+      await update($, band, y => ({ ...EMPTY, ...y, category }))
+      await $.store.set('category', category).catch(() => undefined)
+    }
     const board = () =>
       openBoard($).then(
         ({ file, opened }) => $.ui.toast(opened ? `看板已交給系統開啟：${file}` : `無法開啟看板，檔案在 ${file}`),
@@ -413,6 +459,10 @@ export const register: Register = (on, options) => {
     const hasDupes = dupe !== undefined
     const hasOpen = b.openCallers.length > 0
 
+    const favs = b.favorites.flatMap(id => CATALOG.filter(s => s.id === id))
+    // shortcut: a fixed width per favorite (about six columns); the row has no measure of what it already holds.
+    const fit = Math.min(MAX_FAVORITES, Math.max(2, Math.floor((e.props.bodyColumns - 70) / 6)))
+
     if (!b.details) {
       return stack(
         <Box flexDirection="row" alignItems="center" gap={2} width={e.props.bodyColumns}>
@@ -432,8 +482,10 @@ export const register: Register = (on, options) => {
             </Text>
           )}
           <Box flexGrow={1} />
-          <Button key="review" plain label="審查" onPress={review} />
-          <Button key="audit" plain label="稽核" onPress={audit} />
+          {favs.slice(0, fit).map(s => (
+            <Button key={`fav-${s.id}`} plain label={s.zh} onPress={() => runSkill(s.id)} />
+          ))}
+          {favs.length > fit && <Button key="more" plain label={`+${favs.length - fit}`} onPress={toggle} />}
           <Button key="board" plain label="看板" onPress={board} />
           <Button key="details" plain label="詳情" onPress={toggle} />
         </Box>
@@ -494,6 +546,38 @@ export const register: Register = (on, options) => {
       metrics = <Svg source={metricsSvg(cols, b.turnCosts)} alt={cols.map(c => `${c.label} ${c.value}`).join(', ')} />
     }
 
+    // Skills by category: pick a category, run a skill, or star it for the compact row.
+    const open = b.category || CATEGORIES[0] || ''
+    const inOpen = CATALOG.filter(s => s.category === open)
+    const perRow = Math.max(1, Math.floor(e.props.bodyColumns / 16))
+    const rows = Array.from({ length: Math.ceil(inOpen.length / perRow) }, (_, i) => inOpen.slice(i * perRow, (i + 1) * perRow))
+    const skills = (
+      <Box key="skills" flexDirection="column">
+        <Box flexDirection="row" alignItems="center" gap={1}>
+          <Text dimColor>技能</Text>
+          {CATEGORIES.map(c => (
+            <Button key={`cat-${c}`} label={c} {...(c === open ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })} onPress={() => pickCategory(c)} />
+          ))}
+        </Box>
+        {rows.map((row, i) => (
+          <Box key={`skills-${i}`} flexDirection="row" alignItems="center" gap={2}>
+            {row.map(s =>
+              s.runnable ? (
+                <Box key={`skill-${s.id}`} flexDirection="row" gap={0}>
+                  <Button key={`run-${s.id}`} plain label={s.zh} onPress={() => runSkill(s.id)} />
+                  <Button key={`star-${s.id}`} plain label={b.favorites.includes(s.id) ? '★' : '☆'} onPress={() => star(s.id)} />
+                </Box>
+              ) : (
+                <Text key={`skill-${s.id}`} dimColor>
+                  {s.zh}（由路由器選用）
+                </Text>
+              ),
+            )}
+          </Box>
+        ))}
+      </Box>
+    )
+
     return stack(
       <Box flexDirection="column" gap={1} width={e.props.bodyColumns}>
         <Box flexDirection="row" alignItems="center" gap={1}>
@@ -507,11 +591,11 @@ export const register: Register = (on, options) => {
           ))}
           <Box flexGrow={1} />
           <Button key="copy" plain label="複製" onPress={copy} />
-          <Button key="review" plain label="審查" onPress={review} />
-          <Button key="audit" plain label="稽核" onPress={audit} />
+          <Button key="update" plain label={updateState === 'ready' ? '套用更新' : updateState === 'busy' ? '更新中…' : '更新技能'} onPress={() => updateSkills().catch(() => update($, updating, () => ''))} />
           <Button key="board" plain label="看板" onPress={board} />
           <Button key="details" plain label="精簡" onPress={toggle} />
         </Box>
+        {skills}
         {metrics}
       </Box>
     )

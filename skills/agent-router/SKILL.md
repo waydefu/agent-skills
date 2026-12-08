@@ -2,6 +2,10 @@
 name: agent-router
 description: Use when starting engineering work; choose task-specific mode, workflow and skills without duplicates.
 license: MIT
+metadata:
+  zh: "選技能"
+  zh-hint: "開始工程工作時，依任務選出模式、流程與技能"
+  category: "規劃"
 ---
 
 # Unified routing

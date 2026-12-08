@@ -26,10 +26,13 @@ export type Band = {
   tests: Tests
   details: boolean
   hidden: boolean
+  // Skill ids shown on the compact row, and the category open in details.
+  favorites: string[]
+  category: string
 }
 
 declare module 'claude-code' {
   interface PluginState {
-    'agent-skills': { band: Band; mode: string }
+    'agent-skills': { band: Band; mode: string; update: string }
   }
 }

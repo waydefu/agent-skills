@@ -2,6 +2,10 @@
 name: repository-governance-bootstrap
 description: Initialize, audit, upgrade, reconcile or simplify governance for a solo public GitHub repository; architecture index, rules, CI, issues, labels and security.
 license: MIT
+metadata:
+  zh: "倉庫治理"
+  zh-hint: "建立、稽核或簡化個人公開倉庫的治理"
+  category: "倉庫治理"
 ---
 
 # Repository governance bootstrap

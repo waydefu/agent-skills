@@ -4,6 +4,10 @@ description: >
   Show ponytail's measured savings (code, cost, speed) from the benchmark.
   One-shot display. Use for /ponytail-gain, "what does ponytail save",
   "ponytail impact".
+metadata:
+  zh: "節省成效"
+  zh-hint: "顯示精簡模式實測省下的程式碼、花費與時間"
+  category: "Ponytail"
 ---
 
 # Ponytail Gain

@@ -2,6 +2,10 @@
 name: design-and-plan
 description: Resolve material design decisions and plan nontrivial engineering work.
 license: MIT
+metadata:
+  zh: "設計與規劃"
+  zh-hint: "先定下重要的設計決策，再規劃較大的工程工作"
+  category: "規劃"
 ---
 
 # design-and-plan
