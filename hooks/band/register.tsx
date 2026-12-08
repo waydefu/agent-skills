@@ -171,11 +171,14 @@ async function writeBoard($: EngineInterface, dir: string) {
 }
 
 // Builds the board fresh and opens it in the browser.
-async function openBoard($: EngineInterface) {
+// Returns the file and whether the opener reported success; an opener can succeed and still show nothing
+// (an HTML handler that cannot read local files), so the person is always told where the file is.
+async function openBoard($: EngineInterface): Promise<{ file: string; opened: boolean }> {
   const file = await writeBoard($, await ledgerDir($))
   const windows = (await $.env.get('OS')) === 'Windows_NT'
   const mac = !windows && (await $.process.run(['uname'])).stdout.trim() === 'Darwin'
-  await $.process.run(windows ? ['cmd', '/c', 'start', '', file] : [mac ? 'open' : 'xdg-open', file])
+  const run = await $.process.run(windows ? ['cmd', '/c', 'start', '', file] : [mac ? 'open' : 'xdg-open', file])
+  return { file, opened: run.exitCode === 0 }
 }
 
 // Sets the band up for a session (project, task row, cost baseline); returns the definitions that exist now.
@@ -384,7 +387,11 @@ export const register: Register = (on, options) => {
     }
     const review = () => run($, 'agent-skills:ponytail-review')
     const audit = () => run($, 'agent-skills:ponytail-audit')
-    const board = () => openBoard($).catch(() => $.ui.toast('任務列：無法開啟看板'))
+    const board = () =>
+      openBoard($).then(
+        ({ file, opened }) => $.ui.toast(opened ? `看板已交給系統開啟：${file}` : `無法開啟看板，檔案在 ${file}`),
+        () => $.ui.toast('任務列：無法開啟看板'),
+      )
     const copy = async () => {
       const done = await $.ui.copy({ text: markdown(snapshot(await load($), startedAt, await read($, mode))), surface: e.surface })
       $.ui.toast(done.isCopied ? '已複製任務（Markdown）' : `複製失敗：${done.reason}`)

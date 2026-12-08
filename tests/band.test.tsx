@@ -497,6 +497,27 @@ test('copy hands the task to the clipboard as Markdown', async ($, on) => {
   await ui.unmount()
 })
 
+test('the board button names the file, and says so when the opener fails', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+  on('fs.read', () => ({ deny: 'missing' }) as never)
+  on('fs.write', () => ({ value: undefined }))
+  let code = 0
+  on('process.run', ($, e) => ({ value: { exitCode: e.argv[0] === 'xdg-open' ? code : 0, stdout: 'Linux', stderr: '' } }) as never)
+  const toasts: string[] = []
+  on('ui.toast', ($, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await ui.press({ key: 'board' })
+  code = 1
+  await ui.press({ key: 'board' })
+  expect(toasts).toEqual(['看板已交給系統開啟：/home/u/.config/ponytail/band/board.html', '無法開啟看板，檔案在 /home/u/.config/ponytail/band/board.html'])
+  await ui.unmount()
+})
+
 test('a test run shows its count, and an edit after it marks the tests stale', async ($, on) => {
   mock.clock(on)
   mock.store(on)
