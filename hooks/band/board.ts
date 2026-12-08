@@ -195,6 +195,8 @@ const APP = `(function () {
   // claude-opus-5-5 reads as Opus 5.5; a trailing date in the id is dropped.
   function modelName(m) { var p = m.replace(/^claude-/, '').split('-'); return p[0] ? p[0][0].toUpperCase() + p[0].slice(1) + (p.length > 1 ? '\\u00a0' + p.slice(1).filter(function (x) { return x.length < 3 }).join('.') : '') : '' }
   function shortDate(key) { return +key.slice(5, 7) + '月' + +key.slice(8, 10) + '日' }
+  // Axis ticks and table rows are narrow on phones: month/day there.
+  function numDate(key) { return +key.slice(5, 7) + '/' + +key.slice(8, 10) }
   function dur(min) { return min < 60 ? min + 'm' : Math.floor(min / 60) + 'h ' + (min % 60) + 'm' }
   function time(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : dur(Math.round(s / 60)) }
   function tok(n) { return n < 1000 ? String(Math.round(n)) : n < 1e6 ? +(n / 1e3).toFixed(1) + 'k' : +(n / 1e6).toFixed(1) + 'M' }
@@ -306,7 +308,7 @@ const APP = `(function () {
     legend(shown)
     var x = function (i) { return n > 1 ? i * W / (n - 1) : W / 2 }
     svg('line', { x1: 0, x2: W, y1: base + 22, y2: base + 22, 'class': 'base' }, box)
-    for (var w = 0, step = Math.max(1, Math.ceil(n / 6)); w < n; w += step) svg('text', { x: x(w), y: H - 6, 'class': 'axis', 'text-anchor': w ? 'middle' : 'start' }, box).textContent = shortDate(keys[w])
+    for (var w = 0, step = Math.max(1, Math.ceil(n / 6)); w < n; w += step) svg('text', { x: x(w), y: H - 6, 'class': 'axis', 'text-anchor': w ? 'middle' : 'start' }, box).textContent = numDate(keys[w])
     var raw = projects.map(function (p) { return perDay(cur.filter(function (t) { return t.project === p }), keys, M.pick) })
     // Real day values: the curve passes through them, nothing is spread to neighbouring days.
     var layers = raw
@@ -368,7 +370,7 @@ const APP = `(function () {
     list.forEach(function (t) {
       var tr = h('tr'), name = h('td', 'name'), task = h('div', 'task', t.name || '未命名工作階段'), bar = h('div', 'bar'), tests = h('td')
       task.title = t.name; bar.style.setProperty('--c', colorOf(t.project)); bar.style.width = Math.max(4, t.agentMinutes / max * 100) + '%'
-      name.append(task, h('div', 'sub', (state.project ? '' : t.project + ' · ') + shortDate(t.started.slice(0, 10)) + ', ' + t.started.slice(11) + (t.model ? ' · ' + modelName(t.model) : '')), bar)
+      name.append(task, h('div', 'sub', (state.project ? '' : t.project + ' · ') + numDate(t.started.slice(0, 10)) + ' ' + t.started.slice(11) + (t.model ? ' · ' + modelName(t.model) : '')), bar)
       // An imported session has no test record: a dash, not "not run".
       tests.append(t.tests || t.level !== 'import' ? pill(t.tests) : h('span', 'sub', '–'))
       tr.append(name, h('td', 'r num', time(t.agentMinutes * 60000)), h('td', 'r num', money(t.cost)), h('td', 'r num', tok(t.tokens)), h('td', 'r num', String(t.turns)), tests)
@@ -418,7 +420,7 @@ const APP = `(function () {
     vals.forEach(function (v) { run = v > 0 ? run + 1 : 0; longest = Math.max(longest, run) })
     for (var j = vals[83] > 0 ? 83 : 82; j >= 0 && vals[j] > 0; j--) streak++
     byId('h-active').textContent = String(active)
-    var share = byId('h-active-sub'); share.textContent = ''; share.append(h('b', '', Math.round(active / 84 * 100) + '%'), document.createTextNode('，佔近 84 天'))
+    var share = byId('h-active-sub'); share.textContent = ''; share.append(h('b', '', Math.round(active / 84 * 100) + '%'), document.createTextNode('（近 84 天）'))
     byId('h-streak').textContent = plural(streak, ' 天')
     byId('h-streak-sub').textContent = '最長 ' + plural(longest, ' 天')
     var cur = inDays(list, days(span())), byDay = {}, best = null
