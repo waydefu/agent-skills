@@ -539,21 +539,35 @@ export const register: Register = (on, options) => {
         btn('board', '任務看板', board),
         btn('details', '展開', toggle),
       ]
+      // Status items sit two columns apart; only the buttons need the wider gap for the desktop's hover fill.
+      const statusRow = (key: string, xs: typeof status) => (
+        <Box key={key} flexDirection="row" alignItems="center" gap={2}>
+          {xs.map(x => x.node)}
+        </Box>
+      )
+      const buttonRow = (key: string, xs: typeof buttons) => (
+        <Box key={key} flexDirection="row" alignItems="center" gap={2 + pad}>
+          {xs.map(x => x.node)}
+        </Box>
+      )
       const total = [...status, ...buttons].reduce((n, x) => n + x.w, 0)
       if (total <= bodyCols)
         return stack(
-          <Box flexDirection="row" alignItems="center" gap={2 + pad} width={bodyCols}>
-            {status.map(x => x.node)}
+          <Box flexDirection="row" alignItems="center" gap={2} width={bodyCols}>
+            {statusRow('status', status)}
             <Box flexGrow={1} />
-            {buttons.map(x => x.node)}
+            {buttonRow('buttons', buttons)}
           </Box>,
         )
-      const lines = [...pack(status, x => x.w, bodyCols), ...pack(buttons, x => x.w, bodyCols)]
+      // Too wide for one row: status lines, then the buttons at the right end, as upstream Ponytail keeps them.
+      const statusLines = pack(status, x => x.w, bodyCols)
       return stack(
         <Box flexDirection="column" width={bodyCols}>
-          {lines.map((line, i) => (
-            <Box key={`compact-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
-              {line.map(x => x.node)}
+          {statusLines.map((line, i) => statusRow(`compact-${i}`, line))}
+          {pack(buttons, x => x.w, bodyCols).map((line, i) => (
+            <Box key={`compact-${statusLines.length + i}`} flexDirection="row" alignItems="center">
+              <Box flexGrow={1} />
+              {buttonRow(`buttons-${i}`, line)}
             </Box>
           ))}
         </Box>,
@@ -622,14 +636,17 @@ export const register: Register = (on, options) => {
     // One skill per cell with what it does, so a name never has to explain itself; a wide band
     // (a computer screen) puts several cells on a line instead of leaving the right side empty.
     const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
-    const cellW = Math.floor(width / perLine) - 2
+    // Each skill line starts with the 技能 label column (six columns), as each category line starts with 分類.
+    const cellW = Math.floor((width - 6) / perLine) - 2
     const cell = (sk: (typeof CATALOG)[number]) =>
       sk.runnable ? (
         <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad} width={cellW}>
           <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
             <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
           </Button>
-          <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)} />
+          <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)}>
+            <Text bold>{sk.zh}</Text>
+          </Button>
           <Text dimColor wrap="truncate-end">
             {sk.hint}
           </Text>
@@ -650,14 +667,20 @@ export const register: Register = (on, options) => {
       <Box key="skills" flexDirection="column">
         {catRows.map((line, i) => (
           <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
-            <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
+            <Text dimColor>{i === 0 ? '分類' : '    '}</Text>
+            {/* Categories in the accent color, skills in bold white: the two lists never read as one. */}
             {line.map(c => (
-              <Button key={`cat-${c}`} plain label={c === open ? `▸${c}` : c} {...(c === open ? {} : { dimColor: true })} onPress={() => pickCategory(c)} />
+              <Button key={`cat-${c}`} plain label={c === open ? `▸${c}` : c} onPress={() => pickCategory(c)}>
+                <Text color="suggestion" bold={c === open} dimColor={c !== open}>
+                  {c === open ? `▸${c}` : c}
+                </Text>
+              </Button>
             ))}
           </Box>
         ))}
         {skillLines.map((line, i) => (
           <Box key={`skills-${i}`} flexDirection="row" alignItems="center" gap={2}>
+            <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
             {line.map(cell)}
           </Box>
         ))}
@@ -685,8 +708,8 @@ export const register: Register = (on, options) => {
     const actionNode = (x: (typeof actions)[number]) => <Button key={x.key} plain label={x.label} onPress={x.onPress} />
     const oneLine = levels.reduce((n, m) => n + levelW(m), 0) + actions.reduce((n, x) => n + btnW(x.label), 0) <= width
 
-    // Upstream Ponytail's layout: the levels on the left and the actions at the right end of one row, the
-    // metrics under it. A band too narrow for that row splits it, 收合 first so it stays on screen.
+    // Upstream Ponytail's row: the levels on the left and the actions at the right end, 收合 last. A band too
+    // narrow for that row puts the actions on their own lines, still at the right.
     const top = oneLine
       ? [
           <Box key="top" flexDirection="row" alignItems="center" gap={1 + pad} width={width}>
@@ -696,8 +719,10 @@ export const register: Register = (on, options) => {
           </Box>,
         ]
       : [
-          ...pack([...actions].reverse(), x => btnW(x.label), width).map((line, i) => (
-            <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
+          // The actions at the right end, 收合 last as upstream's Compact; packing keeps each line on screen.
+          ...pack(actions, x => btnW(x.label), width).map((line, i) => (
+            <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad} width={width}>
+              <Box flexGrow={1} />
               {line.map(actionNode)}
             </Box>
           )),
@@ -710,9 +735,10 @@ export const register: Register = (on, options) => {
 
     return stack(
       <Box flexDirection="column" gap={1} width={width}>
-        {top}
         {skills}
         {metrics}
+        {/* Last, like the collapsed row: 收合 lands where 展開 was, at the bottom right, so the pointer stays put. */}
+        {top}
       </Box>
     )
   }).catch(($, e, next) => next(e))

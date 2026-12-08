@@ -841,16 +841,32 @@ test('upstream layout: levels left and actions right in one row; a wide band lay
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
     for (const key of ['details', 'copy', 'update', 'board', 'mode-auto', 'mode-ultra', 'cat-規劃']) expect(await ui.find({ key })).toBeDefined()
     const top = (await ui.find({ key: 'top' })) as Node | undefined
+    // 收合 is the last button, at the bottom right where the collapsed row's 展開 is.
+    const tree = JSON.stringify(await ui.find({ type: 'Box' }))
+    expect(tree).toContain('"key":"skills"')
+    expect(tree.lastIndexOf('"key":"details"')).toBeGreaterThan(tree.indexOf('"key":"skills"'))
+    expect(tree.match(/"key":"[^"]*"/g)?.filter(k => /"key":"(copy|update|board|details|more|fav-[^"]*)"/.test(k)).at(-1)).toBe('"key":"details"')
+    // Categories and skills are labeled and colored apart: 分類 in the accent color, 技能 in bold.
+    expect(JSON.stringify(await ui.find({ key: 'cats-0' }))).toContain('"children":["分類"]')
+    expect(JSON.stringify(await ui.find({ key: 'skills-0' }))).toContain('"children":["技能"]')
+    expect(await ui.find({ key: 'cat-規劃' })).toMatchObject({ children: [{ props: { color: 'suggestion' } }] })
     const first = (await ui.find({ key: 'skills-0' })) as Node
     if (width === 200) {
       // The row ends with the actions, 收合 last, as upstream Ponytail's ends with Compact.
       expect(top?.children.map(c => c.props.key).slice(-4)).toEqual(['copy', 'update', 'board', 'details'])
-      expect(first.children.length).toBe(3)
+      // The 技能 label, then three skill cells.
+      expect(first.children.length).toBe(4)
     } else {
       expect(top).toBeUndefined()
-      const actions = (await ui.find({ key: 'actions-0' })) as Node
-      expect(actions.children[0]?.props.key).toBe('details')
-      expect(first.children.length).toBe(1)
+      // Split: the actions stay at the right end, 收合 last on the last line.
+      const lines: Node[] = []
+      for (let i = 0; ; i++) {
+        const line = (await ui.find({ key: `actions-${i}` })) as Node | undefined
+        if (!line) break
+        lines.push(line)
+      }
+      expect(lines.at(-1)?.children.at(-1)?.props.key).toBe('details')
+      expect(first.children.length).toBe(2)
     }
     await ui.unmount()
   }
