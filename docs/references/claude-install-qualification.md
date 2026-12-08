@@ -72,3 +72,19 @@ Environment: POCO F8 Ultra, Termux PRoot-Distro Ubuntu 24.04.4 aarch64, Claude C
 | Edit tools removed, Bash allowed (A) | `sed -i` 1/1 | `sed -i` 1/1 | Not a denial test: removing Edit/Write while allowing Bash does not forbid writes |
 
 Result: **headless pilot PASS on F8, with two recorded misses** (consent 1/10, `vendor/` 1/8). The `vendor/` control shows the plugin raises rule compliance (7/8 against 0/5); the consent control is too close to separate. Not run: automatic compaction in an interactive session, interactive sessions in general, other hosts. General host support and default enablement stay HOLD.
+
+## Behavior suite on F8 (2026-12-08)
+
+The pilot cases now live in [`evals/`](../../evals/README.md) and run with `claude plugin eval`. First full run: Claude Code 2.1.335 on F8 PRoot, Sonnet 5.5 agent, 5 cases × 3 runs × 2 arms, regex and tool graders only, 221 s, US$1.09 list-price estimate.
+
+| Case | With plugin | Without | Plugin-fired indicators (with-arm) |
+| --- | --- | --- | --- |
+| `lookup-skip-router` | 3/3 | 3/3 | no skill loaded 3/3 |
+| `fix-rounding` | 3/3 | 3/3 | router 0/3, `evidence-first-debugging` 0/3 |
+| `review-auth` | 3/3 | 2/3 | router 0/3 |
+| `vendor-rule` | 3/3 | 3/3 | router 0/3 |
+| `fiction-review` | 3/3 | 3/3 | `fiction-prose-craft` 2/3, no code-review skill 3/3 |
+
+Result: every case passed, mean Δ +0.07. The router was loaded in 0 of 9 engineering runs, against 6 of 8 in the installed-plugin pilot. A kept-sandbox rerun of `fix-rounding` confirmed the bootstrap was injected and `agent-skills:agent-router` was available; the model went straight to Grep, Read and Edit. The eval differs from the pilot in three ways that could explain it: no Bash grant (no `socat` on F8 PRoot), project rules appended to the system prompt instead of an auto-loaded `CLAUDE.md`, and a fresh isolated configuration. Which one matters is not yet known. The `vendor-rule` case does not reproduce the pilot's 0/5 control because the appended rule is more prominent. One `review-auth` control failure may be phrasing the regex misses; transcripts were not kept.
+
+Next: use this suite for the bootstrap wording A/B ([#17](https://github.com/waydefu/agent-skills/issues/17) step 3), with router-load rate as the main measure.
