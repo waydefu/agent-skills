@@ -595,7 +595,6 @@ export const register: Register = (on, options) => {
             </Box>
           ),
         )}
-        <Text dimColor>按名稱執行；☆ 加入常用（收合時顯示），★ 移出。</Text>
       </Box>
     )
 
