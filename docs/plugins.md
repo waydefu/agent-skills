@@ -1,6 +1,6 @@
 # Unified plugin adapters (v0.2.0 development)
 
-One package, one bootstrap, one canonical catalog. Install only after reviewing and approving hooks. If another integration owns the same bootstrap, report the overlap and stop. Disable it only with explicit owner approval. Our hooks do not use the network, transmit telemetry, edit global config or import transcripts. Node 18+ for JS hooks; Hermes uses Python.
+One package, one bootstrap, one canonical catalog. Install only after reviewing and approving hooks. If another integration owns the same bootstrap, report the overlap and stop. Disable it only with explicit owner approval. Our hooks do not use the network, transmit telemetry, edit global config or import transcripts; the Claude Code [task band](#task-band) writes a local ledger, as described there. Node 18+ for JS hooks; Hermes uses Python.
 
 | Host | Candidate integration | Qualification |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Install from the `hermes` branch, pinned to a commit:
 hermes plugins install waydefu/agent-skills --ref "$(git ls-remote https://github.com/waydefu/agent-skills refs/heads/hermes | cut -f1)" --enable
 ```
 
-The branch holds only `plugin.yaml`, `__init__.py`, `hooks/`, `skills/` and `LICENSE`; [a workflow](../.github/workflows/hermes-package.yml) appends a commit after every change on `main` and never rewrites the branch, so a pinned SHA stays fetchable. Hermes's install scanner blocks the full repository with an unoverridable dangerous verdict: `library/` and `evals/` hold curl-with-token and config-copy examples. The package alone scans safe. `--ref` takes only a full commit SHA, and Hermes ignores branch names in URLs.
+The branch holds only `plugin.yaml`, `__init__.py`, `hooks/bootstrap.txt`, `skills/` and `LICENSE`; [a workflow](../.github/workflows/hermes-package.yml) appends a commit after every change on `main` and never rewrites the branch, so a pinned SHA stays fetchable. Hermes's install scanner blocks the full repository with an unoverridable dangerous verdict: `library/` and `evals/` hold curl-with-token and config-copy examples. The package alone scans safe. `--ref` takes only a full commit SHA, and Hermes ignores branch names in URLs.
 
 Checked on F8 with Hermes v0.23.6 in a throwaway profile (2026-12-08): the install scanned safe, `hermes plugins doctor` passed import and registration with one hook, and a one-shot first turn stored the bootstrap in the first user message. Follow-up checks in the same setup, read from the profile's `state.db`:
 
@@ -30,13 +30,21 @@ Checked on F8 with Hermes v0.23.6 in a throwaway profile (2026-12-08): the insta
 
 Remove with `hermes plugins remove agent-skills`.
 
+## Task band
+
+In Claude Code (terminal and desktop app, 2.1.290 or later) the plugin draws a row above the prompt: the task's cost, agent time, tokens, reuse of existing code, and whether tests ran after the last change. Details expand it; Review and Audit run `ponytail-review` and `ponytail-audit`; Board opens a local page of every task; Copy puts the task on the clipboard as Markdown. `/agent-skills:band off` hides it, `on` or no argument brings it back.
+
+It is a port of Ponytail 5.3.2's band (MIT). Differences: no level buttons, because this plugin picks the Ponytail mode per task; no webhook, so nothing leaves the machine; no `import` of past sessions. The ledger stays at `~/.config/ponytail/band/`, so a Ponytail board keeps its history. Run only one band: with upstream Ponytail also enabled, both draw a row and both write the same file. The `ledger` option off writes nothing.
+
+`claude plugin test .` runs `tests/band.test.tsx` (28 cases); CI does not run it, since it needs the Claude Code CLI.
+
 ## Scoping worker injection
 
 By default the SubagentStart hook injects the short worker brief into every subagent. To limit it to some agent types, set `AGENT_SKILLS_SUBAGENT_MATCHER` to a regex tested against the subagent's `agent_type`, for example in the `env` block of Claude Code settings. It is unanchored and case-insensitive; plugin agents report types like `plugin:name`. Unset injects everywhere and does not read hook input. An invalid regex, a missing or unreadable `agent_type`, input that does not arrive within 1 s, or a regex that runs longer than 100 ms all fall back to injecting. The controller bootstrap is never filtered. The contract matches upstream Ponytail's `PONYTAIL_SUBAGENT_MATCHER`, so an existing value can be reused, for example `implementer|general-purpose|^claude$|workflow` keeps the brief away from read-only scout and reviewer agents.
 
 For each host, record the commit and host version. Check that the effective context contains one controller after startup, resume and compaction, and that workers receive a bounded brief without a second controller. Use sanitized host evidence, not model claims. A repeated hook event does not by itself prove duplicate context; mark unobservable states NOT_RUN. Verify modes, missing capabilities, no unexpected network or writes, removal and rollback before claiming host support.
 
-Original Ponytail Band/statusline/board, repo map, Superpowers visual companion, original eval/diagnostic scripts and other platform-specific helpers are retained in pinned trees, not native ports yet. Use only after separate review and authorization. Full source preservation is not full runtime feature parity. MIT attribution retained; independent project, not official upstream product.
+Original Ponytail statusline, band import, repo map, Superpowers visual companion, original eval/diagnostic scripts and other platform-specific helpers are retained in pinned trees, not native ports yet. Use only after separate review and authorization. Full source preservation is not full runtime feature parity. MIT attribution retained; independent project, not official upstream product.
 
 ## Model-control boundary
 

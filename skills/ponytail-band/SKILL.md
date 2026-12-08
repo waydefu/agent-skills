@@ -6,4 +6,4 @@ license: MIT
 
 # Metrics
 
-Report only host-provided or explicitly supplied measured usage: input/cache/output, time, model, test state and cost where observed. Do not estimate subscription quota or savings. No automatic historical transcript scans, global settings changes, server startup, webhooks or task-name imports. Original Band/Board implementation is preserved in upstream/ponytail; its UI, statusline, ledger/import/webhooks are not yet ported. Separately qualify and approve before activating.
+Report only host-provided or explicitly supplied measured usage: input/cache/output, time, model, test state and cost where observed. Do not estimate subscription quota or savings. No automatic historical transcript scans, global settings changes, server startup, webhooks or task-name imports. In Claude Code the plugin's task band shows these values above the prompt and keeps a local ledger and board (docs/plugins.md, Task band); read them there rather than estimating. Statusline, past-session import and webhooks are not ported.
