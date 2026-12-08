@@ -1,10 +1,10 @@
 #!/bin/sh
-# Commits the Hermes package (only the files __init__.py reads) onto the hermes branch.
+# Commits the Hermes package (only the files __init__.py reads; not the Claude Code band) onto the hermes branch.
 # Hermes's install scanner rates the full repository dangerous: library/ and evals/ hold
 # curl-with-token and config-copy examples. Commits are appended, never force-pushed,
 # so every SHA a user pinned with `--ref` stays fetchable.
 set -eu
-paths="plugin.yaml __init__.py hooks skills LICENSE"
+paths="plugin.yaml __init__.py hooks/bootstrap.txt skills LICENSE"
 src=$(git rev-parse HEAD)
 GIT_INDEX_FILE=$(mktemp -u)
 export GIT_INDEX_FILE
