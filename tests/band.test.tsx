@@ -8,7 +8,6 @@ import {
   addTokens,
   addedLines,
   callsIn,
-  textCols,
   defsIn,
   duplicateOf,
   duration,
@@ -18,8 +17,6 @@ import {
   mainModel,
   markdown,
   lightSvg,
-  metricsSvg,
-  pack,
   parseDefs,
   percent,
   resume,
@@ -157,23 +154,6 @@ describe('metrics', () => {
     expect(other.trim().split('\n').length).toBe(3)
   })
 
-  test('the desktop row is one SVG with real dividers, escaped and cut to fit', () => {
-    const svg = metricsSvg(
-      [
-        { key: 'cost', label: 'cost', value: '$1.20', sub: '' },
-        { key: 'callers', label: 'callers', value: '2 open', sub: 'a&b.py:1, a very long path/that/does/not/fit.py:9', tone: 'warning' },
-      ],
-      [0.1, 0.4],
-      300,
-    )
-    expect(svg.startsWith('<svg')).toBe(true)
-    expect(svg.match(/<line /g)?.length).toBe(2)
-    expect(svg).toContain('a&amp;b.py')
-    expect(svg).toContain('…')
-    expect(svg).toContain('class="v warning"')
-    expect(svg.match(/<rect /g)?.length).toBe(2)
-  })
-
   test('finds top-level definitions per language', () => {
     expect(defsIn('a.py', 'def to_cents(x):\n    pass\nclass Cart:\n    def total(self): pass')).toEqual(['to_cents', 'Cart'])
     expect(defsIn('a.ts', 'export function formatMoney() {}\nfunction local() {}\nconst x = 1')).toEqual(['formatMoney', 'local'])
@@ -224,15 +204,16 @@ test('the band switches between compact and details on terminal and desktop', as
   mock.store(on)
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    expect(await ui.find({ key: 'board' })).toBeDefined()
+    expect(await ui.find({ key: 'details', text: /展開/ })).toBeDefined()
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
+    expect(await ui.find({ key: 'board' })).toBeUndefined()
     expect(await ui.find({ key: 'mode-ultra' })).toBeUndefined()
 
     await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'copy' })).toBeDefined()
-    expect(await ui.find({ key: 'board' })).toBeDefined()
-    if (surface === 'desktop') expect(await ui.find({ type: 'Svg' })).toBeDefined()
-    else expect(await ui.find({ type: 'Text', text: /花費/ })).toBeDefined()
+    expect(await ui.find({ key: 'details', text: /收合/ })).toBeDefined()
+    for (const key of ['copy', 'board', 'category']) expect(await ui.find({ key })).toBeDefined()
+    // No metrics row: the collapsed row and the board have the numbers.
+    expect(await ui.find({ type: 'Text', text: /花費/ })).toBeUndefined()
 
     await ui.press({ key: 'details' })
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
@@ -317,16 +298,16 @@ test('/task-band off hides the band, on and no argument bring it back', async ($
     return <Text>prompt only</Text>
   })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  expect(await ui.find({ key: 'board' })).toBeDefined()
+  expect(await ui.find({ key: 'details' })).toBeDefined()
   expect((await $.command.run({ command: 'task-band', args: 'off' } as never)).text).toBe('任務列已隱藏。')
-  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  expect(await ui.find({ key: 'details' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /prompt only/ })).toBeDefined()
   expect((await $.command.run({ command: 'task-band', args: '' } as never)).text).toBe('任務列已顯示。')
-  expect(await ui.find({ key: 'board' })).toBeDefined()
+  expect(await ui.find({ key: 'details' })).toBeDefined()
   await $.command.run({ command: 'task-band', args: '' } as never)
-  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  expect(await ui.find({ key: 'details' })).toBeUndefined()
   await $.command.run({ command: 'task-band', args: 'on' } as never)
-  expect(await ui.find({ key: 'board' })).toBeDefined()
+  expect(await ui.find({ key: 'details' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -454,7 +435,7 @@ test('another mod drawing above the prompt shows below the band, in compact and 
   })
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    expect(await ui.find({ key: 'board' })).toBeDefined()
+    expect(await ui.find({ key: 'details' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /other band/ })).toBeDefined()
 
     await ui.press({ key: 'details' })
@@ -466,21 +447,44 @@ test('another mod drawing above the prompt shows below the band, in compact and 
   }
 })
 
-test('review and audit run the same commands a person types', async ($, on) => {
+test('a skill button puts its command in the prompt box and sends nothing; a typed task stays behind it', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   const sent: string[] = []
   on('command.run', ($, e) => {
-    sent.push(`/${e.command} ${e.args}`.trim())
+    sent.push(e.command)
     return { text: '' }
   })
+  let draft = ''
+  let box = true
+  on('prompt.read', () => ({ value: { text: draft, cursor: draft.length } }) as never)
+  on('prompt.fill', ($, e) => {
+    if (box) draft = e.text
+    return { isFilled: box } as never
+  })
+  const toasts: string[] = []
+  on('ui.toast', ($, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  // Without a stored choice the compact row shows the two skills the band always had, with their old labels.
+  // Without a stored choice the compact row shows the two skills the band always had.
   expect(await ui.find({ key: 'fav-ponytail-review', text: /審查/ })).toBeDefined()
   expect(await ui.find({ key: 'fav-ponytail-audit', text: /稽核/ })).toBeDefined()
   await ui.press({ key: 'fav-ponytail-review' })
+  expect(draft).toBe('/agent-skills:ponytail-review ')
+  // A task typed first stays, behind the command; another skill replaces the command, not the task.
+  draft = 'the cart totals'
+  await ui.press({ key: 'fav-ponytail-review' })
+  expect(draft).toBe('/agent-skills:ponytail-review the cart totals')
   await ui.press({ key: 'fav-ponytail-audit' })
-  expect(sent).toEqual(['/agent-skills:ponytail-review', '/agent-skills:ponytail-audit'])
+  expect(draft).toBe('/agent-skills:ponytail-audit the cart totals')
+  // No box to fill (a dialog, a headless run): the person is told the command.
+  box = false
+  await ui.press({ key: 'fav-ponytail-audit' })
+  expect(toasts.at(-1)).toContain('/agent-skills:ponytail-audit')
+  expect(draft).toBe('/agent-skills:ponytail-audit the cart totals')
+  expect(sent).toEqual([])
   await ui.unmount()
 })
 
@@ -492,13 +496,20 @@ test('details browse skills by category; a star puts a skill on the compact row'
     sent.push(e.command)
     return { text: '' }
   })
+  const filled: string[] = []
+  on('prompt.fill', ($, e) => {
+    filled.push(e.text)
+    return { isFilled: true } as never
+  })
   on('ui.toast', () => ({ value: undefined }))
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'cat-除錯' })).toBeDefined()
-    await ui.press({ key: 'cat-除錯' })
-    expect(await ui.find({ key: 'cat-除錯', text: /▸除錯/ })).toBeDefined()
+    // One picker for the categories, so they never read as skills.
+    expect(await ui.find({ key: 'category' })).toMatchObject({ type: 'Select', props: { label: '分類' } })
+    expect(await ui.find({ key: 'cat-除錯' })).toBeUndefined()
+    await ui.select({ key: 'category', value: '除錯' })
+    expect(await ui.find({ key: 'category' })).toMatchObject({ props: { value: '除錯' } })
     expect(await ui.find({ key: 'run-evidence-first-debugging', text: /先取證再除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
     await ui.press({ key: 'run-variant-analysis' })
@@ -512,7 +523,8 @@ test('details browse skills by category; a star puts a skill on the compact row'
     expect(await ui.find({ key: 'fav-evidence-first-debugging' })).toBeUndefined()
     await ui.unmount()
   }
-  expect(sent).toEqual(['agent-skills:variant-analysis', 'agent-skills:variant-analysis'])
+  expect(filled).toEqual(['/agent-skills:variant-analysis ', '/agent-skills:variant-analysis '])
+  expect(sent).toEqual([])
 })
 
 test('the ponytail level skill is not a button: the level buttons set it', async ($, on) => {
@@ -520,14 +532,14 @@ test('the ponytail level skill is not a button: the level buttons set it', async
   mock.store(on)
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   await ui.press({ key: 'details' })
-  await ui.press({ key: 'cat-精簡模式' })
+  await ui.select({ key: 'category', value: '精簡模式' })
   expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /不能直接執行/ })).toBeDefined()
   expect(await ui.find({ key: 'run-ponytail-debt' })).toBeDefined()
   await ui.unmount()
 })
 
-test('stored favorites: unknown ids are skipped, a narrow band folds the rest into +N', async ($, on) => {
+test('stored favorites: unknown ids are skipped and at most six show, at any width', async ($, on) => {
   mock.clock(on)
   const stored: Record<string, unknown> = {
     favorites: ['gone-skill', 'ponytail-review', 'ponytail', 'review-work', 'no-guess-search', 'ponytail-debt', 'execute-plan', 'design-and-plan', 'safe-migration'],
@@ -539,31 +551,32 @@ test('stored favorites: unknown ids are skipped, a narrow band folds the rest in
   on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/repo/shop', surface: null } as never)
-  const count = async (cols: number) => {
+  // The row wraps by itself, so a narrow band shows the same six: nothing folds into +N.
+  for (const cols of [40, 130]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND, props: { ...BAND.props, bodyColumns: cols } })
-    const shown = ['ponytail-review', 'review-work', 'no-guess-search', 'ponytail-debt', 'execute-plan', 'design-and-plan']
-    let n = 0
-    for (const id of shown) if (await ui.find({ key: `fav-${id}` })) n++
-    const more = await ui.find({ key: 'more' })
-    expect(await ui.find({ key: 'fav-gone-skill' })).toBeUndefined()
-    expect(await ui.find({ key: 'fav-ponytail' })).toBeUndefined()
-    expect(await ui.find({ key: 'fav-safe-migration' })).toBeUndefined()
+    for (const id of ['ponytail-review', 'review-work', 'no-guess-search', 'ponytail-debt', 'execute-plan', 'design-and-plan'])
+      expect(await ui.find({ key: `fav-${id}` })).toBeDefined()
+    for (const key of ['fav-gone-skill', 'fav-ponytail', 'fav-safe-migration', 'more']) expect(await ui.find({ key })).toBeUndefined()
     await ui.unmount()
-    return { n, more: more !== undefined }
   }
-  // 60 columns: room for 審查變更 and +N next to 任務看板 and 展開; 130 columns: all six.
-  expect(await count(60)).toEqual({ n: 1, more: true })
-  expect(await count(130)).toEqual({ n: 6, more: false })
 })
 
-test('a portrait-narrow collapsed band splits into lines instead of squeezing buttons off screen', async ($, on) => {
+test('the collapsed band is one row that wraps by itself, its buttons ending at the right edge with 展開 last', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  for (const width of [40, 70, 200]) {
-    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
-    for (const key of ['mode', 'board', 'details']) expect(await ui.find({ key })).toBeDefined()
-    expect(await ui.find({ key: 'compact-1' })).toEqual(width === 200 ? undefined : expect.anything())
-    await ui.unmount()
+  type Node = { props: Record<string, unknown>; children: { props: { key?: string } }[] }
+  for (const surface of ['terminal', 'desktop'] as const) {
+    for (const width of [40, 200]) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND, props: { ...BAND.props, bodyColumns: width } })
+      const status = (await ui.find({ key: 'status' })) as Node
+      const buttons = (await ui.find({ key: 'buttons' })) as Node
+      // The same tree at every width: the surface wraps it, no line is cut here.
+      expect(status.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
+      expect(status.children[0]?.props.key).toBe('mode')
+      expect(buttons.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', flexGrow: 1 })
+      expect(buttons.children.map(c => c.props.key)).toEqual(['fav-ponytail-review', 'fav-ponytail-audit', 'details'])
+      await ui.unmount()
+    }
   }
 })
 
@@ -600,6 +613,7 @@ test('the board button names the file, and says so when the opener fails', async
     return { value: undefined }
   })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await ui.press({ key: 'details' })
   await ui.press({ key: 'board' })
   code = 1
   await ui.press({ key: 'board' })
@@ -607,7 +621,7 @@ test('the board button names the file, and says so when the opener fails', async
   await ui.unmount()
 })
 
-test('a test run shows its count, and an edit after it marks the tests stale', async ($, on) => {
+test('a passing test run keeps the row quiet, and an edit after it marks the tests stale', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: 'ℹ pass 14', stderr: '', interrupted: false }, text: 'ℹ pass 14' }) as never)
@@ -615,7 +629,8 @@ test('a test run shows its count, and an edit after it marks the tests stale', a
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
 
   await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
-  expect(await ui.find({ type: 'Text', text: /14 通過/ })).toBeDefined()
+  // Only what needs a look is drawn: a pass is not.
+  expect(await ui.find({ type: 'Text', text: /通過/ })).toBeUndefined()
 
   await $.tool.call({ tool: 'Edit', file_path: '/repo/cart.py', old_string: 'a = 1', new_string: 'a = 2', replace_all: false } as never)
   expect(await ui.find({ type: 'Text', text: /變更後未測試/ })).toBeDefined()
@@ -627,10 +642,10 @@ test('/task-band reads its argument in any case and refuses others without switc
   mock.store(on)
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   expect((await $.command.run({ command: 'task-band', args: 'bogus' } as never)).text).toContain('用法')
-  expect(await ui.find({ key: 'board' })).toBeDefined()
+  expect(await ui.find({ key: 'details' })).toBeDefined()
   expect((await $.command.run({ command: 'task-band', args: 'ON' } as never)).text).toBe('任務列已顯示。')
   expect((await $.command.run({ command: 'task-band', args: ' Off ' } as never)).text).toBe('任務列已隱藏。')
-  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  expect(await ui.find({ key: 'details' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -640,7 +655,7 @@ test('where the store refuses, /task-band still hides the band for this session 
   on('store.set', () => ({ deny: 'store refused' }) as never)
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   expect((await $.command.run({ command: 'task-band', args: 'off' } as never)).text).toContain('設定無法儲存')
-  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  expect(await ui.find({ key: 'details' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -654,7 +669,7 @@ test('a band hidden in an earlier session stays hidden after session.start', asy
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/repo/shop', surface: null } as never)
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  expect(await ui.find({ key: 'details' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -681,7 +696,7 @@ test('while upstream Ponytail is enabled the band neither draws, sets the level 
   expect(await modeText($)).toBeUndefined()
   expect(notes(session)).toEqual([])
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  expect(await ui.find({ key: 'board' })).toBeUndefined()
+  expect(await ui.find({ key: 'details' })).toBeUndefined()
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)
   expect(written).toEqual([])
   await ui.unmount()
@@ -734,27 +749,6 @@ test('update skills: no script says how to install; a check shows the change, a 
   await ui.unmount()
 })
 
-test('a narrow band wraps the categories instead of cutting the last ones off', async ($, on) => {
-  mock.clock(on)
-  mock.store(on)
-  for (const width of [40, 60, 400]) {
-    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
-    await ui.press({ key: 'details' })
-    for (const c of ['規劃', '精簡模式', 'Git 與 CI']) expect(await ui.find({ key: `cat-${c}` })).toBeDefined()
-    expect(await ui.find({ key: 'cats-1' })).toEqual(width === 400 ? undefined : expect.anything())
-    await ui.press({ key: 'details' })
-    await ui.unmount()
-  }
-})
-
-test('pack keeps every line within the limit and the order unchanged', () => {
-  expect(textCols('Git 與 CI')).toBe(9)
-  const lines = pack(['審查與驗證', 'Ponytail', 'Git 與 CI', '規劃'], (c: string) => textCols(c) + 5, 30)
-  expect(lines).toEqual([['審查與驗證', 'Ponytail'], ['Git 與 CI', '規劃']])
-  expect(pack(['x'.repeat(50)], (c: string) => c.length, 10)).toEqual([['x'.repeat(50)]])
-  expect(pack([], () => 1, 10)).toEqual([])
-})
-
 test('a portrait-narrow band keeps collapse, update and every level on screen', async ($, on) => {
   mock.clock(on)
   mock.store(on)
@@ -762,8 +756,6 @@ test('a portrait-narrow band keeps collapse, update and every level on screen', 
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     await ui.press({ key: 'details' })
     for (const key of ['details', 'board', 'update', 'copy', 'mode-auto', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
-    if (width === 36) expect(await ui.find({ key: 'actions-1' })).toBeDefined()
-    if (width === 160) expect(await ui.find({ key: 'actions-1' })).toBeUndefined()
     await ui.press({ key: 'details' })
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
     await ui.unmount()
@@ -805,16 +797,13 @@ test('status lights: the work light turns yellow while Claude works; stars are y
   }
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   await ui.press({ key: 'details' })
-  await ui.press({ key: 'cat-精簡模式' })
+  await ui.select({ key: 'category', value: '精簡模式' })
   const star = (await ui.find({ key: 'star-ponytail-review' })) as { children: { props: { color?: string }; children: string[] }[] }
   expect(star.children[0]).toMatchObject({ props: { color: 'warning' }, children: ['★'] })
   await ui.unmount()
-  // The desktop draws the board's glowing lights: one per state, and in front of each toned column.
+  // The desktop draws the board's glowing lights, one per state.
   expect(lightSvg('success')).toContain('#6abf69')
   expect(lightSvg('warning')).toContain('filter="url(#g)"')
-  const svg = metricsSvg([{ key: 'tests', label: '測試', value: '通過', sub: '', tone: 'success' }, { key: 'cost', label: '花費', value: '$1', sub: '' }], [])
-  expect(svg.match(/<circle/g)?.length).toBe(1)
-  expect(svg).toContain('.lt .success{')
 })
 
 test('a desktop spaces its native buttons wider, so a hover fill does not cover the next word', async ($, on) => {
@@ -824,50 +813,38 @@ test('a desktop spaces its native buttons wider, so a hover fill does not cover 
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     // The open state is kept across mounts: open it only if the last mount left it closed.
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
-    const row = (await ui.find({ key: 'actions-0' })) as { props: { gap?: number } }
+    const row = (await ui.find({ key: 'actions' })) as { props: { columnGap?: number } }
     await ui.unmount()
-    return row.props.gap
+    return row.props.columnGap
   }
-  expect(await gap('desktop')).toBe(4)
+  expect(await gap('desktop')).toBe(3)
   expect(await gap('terminal')).toBe(2)
 })
 
-test('upstream layout: levels left and actions right in one row; a wide band lays skills side by side', async ($, on) => {
+test('details: skill cells that wrap, then the levels and the actions with 收合 last at the right edge', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  type Node = { children: { props: { key?: string } }[] }
+  type Node = { props: Record<string, unknown>; children: { props: { key?: string; width?: number } }[] }
+  const keys = (n: Node) => n.children.map(c => c.props.key)
   for (const width of [40, 200]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
-    for (const key of ['details', 'copy', 'update', 'board', 'mode-auto', 'mode-ultra', 'cat-規劃']) expect(await ui.find({ key })).toBeDefined()
-    const top = (await ui.find({ key: 'top' })) as Node | undefined
-    // 收合 is the last button, at the bottom right where the collapsed row's 展開 is.
-    const tree = JSON.stringify(await ui.find({ type: 'Box' }))
-    expect(tree).toContain('"key":"skills"')
-    expect(tree.lastIndexOf('"key":"details"')).toBeGreaterThan(tree.indexOf('"key":"skills"'))
-    expect(tree.match(/"key":"[^"]*"/g)?.filter(k => /"key":"(copy|update|board|details|more|fav-[^"]*)"/.test(k)).at(-1)).toBe('"key":"details"')
-    // Categories and skills are labeled and colored apart: 分類 in the accent color, 技能 in bold.
-    expect(JSON.stringify(await ui.find({ key: 'cats-0' }))).toContain('"children":["分類"]')
-    expect(JSON.stringify(await ui.find({ key: 'skills-0' }))).toContain('"children":["技能"]')
-    expect(await ui.find({ key: 'cat-規劃' })).toMatchObject({ children: [{ props: { color: 'suggestion' } }] })
-    const first = (await ui.find({ key: 'skills-0' })) as Node
-    if (width === 200) {
-      // The row ends with the actions, 收合 last, as upstream Ponytail's ends with Compact.
-      expect(top?.children.map(c => c.props.key).slice(-4)).toEqual(['copy', 'update', 'board', 'details'])
-      // The 技能 label, then three skill cells.
-      expect(first.children.length).toBe(4)
-    } else {
-      expect(top).toBeUndefined()
-      // Split: the actions stay at the right end, 收合 last on the last line.
-      const lines: Node[] = []
-      for (let i = 0; ; i++) {
-        const line = (await ui.find({ key: `actions-${i}` })) as Node | undefined
-        if (!line) break
-        lines.push(line)
-      }
-      expect(lines.at(-1)?.children.at(-1)?.props.key).toBe('details')
-      expect(first.children.length).toBe(2)
-    }
+    // The same tree at every width: the surface wraps each row.
+    const list = (await ui.find({ key: 'skill-list' })) as Node
+    expect(list.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
+    // A wide band fits three skill cells on a line, a narrow one a single cell.
+    expect(list.children[0]?.props.width).toBe(width === 200 ? 64 : 38)
+    // Last, as in the collapsed row: 收合 lands where 展開 was.
+    const bottom = (await ui.find({ key: 'bottom' })) as Node
+    expect(bottom.props).toMatchObject({ flexWrap: 'wrap' })
+    expect(keys(bottom)).toEqual(['levels', 'actions'])
+    const actions = (await ui.find({ key: 'actions' })) as Node
+    expect(actions.props).toMatchObject({ flexWrap: 'wrap', justifyContent: 'flex-end', flexGrow: 1 })
+    expect(keys(actions)).toEqual(['copy', 'update', 'board', 'details'])
+    // After the 精簡程度 label.
+    expect(keys((await ui.find({ key: 'levels' })) as Node).slice(1)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra'])
+    // The level that stands has the collapsed pill's green dot.
+    expect(await ui.find({ key: 'mode-auto' })).toMatchObject({ children: [{ props: { color: 'success' } }, ' ', '自動'] })
     await ui.unmount()
   }
 })

@@ -4,45 +4,37 @@ import type { EngineInterface, Register } from 'claude-code'
 import { boardHtml, tasksFrom } from './board'
 import { CATALOG } from './catalog'
 import type { Band } from './types'
-import type { Col, Tone } from './metrics'
+import type { Tone } from './metrics'
 import {
   GREP_DEFS,
   NO_TOKENS,
   addTokens,
   addedLines,
   callsIn,
-  textCols,
   lightSvg,
   defsIn,
   duplicateOf,
   elapsed,
-  fmtTokens,
   hits,
   isCode,
   isSource,
   isTestCommand,
   mainModel,
   markdown,
-  metricsSvg,
   MODEL_PATTERN,
-  pack,
   parseDefs,
-  percent,
   resume,
   snapshot,
   testCounts,
   sessionTitle,
   taskKey,
-  testsLabel,
-  testsZh,
   TITLE_RECORD,
-  totalTokens,
   upsertCsv,
 } from './metrics'
 
 // Ported from Ponytail 5.3.2 hooks/band (MIT, ../../skills/LICENSE-Ponytail). Changes: the level is the router's
 // per-task choice unless the person sets one (band buttons or /task-mode), kept in the `mode` atom ('' = auto); no webhook, since the plugin sends nothing off the
-// machine; Review and Audit run this plugin's skills; /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
+// machine; the skill buttons put this plugin's commands in the prompt box; no metrics row (the board has the numbers); /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
 // so an existing Ponytail board keeps its history.
 const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
 // What each level means, next to its English name (the name /task-mode takes).
@@ -137,9 +129,6 @@ async function upstreamBand($: EngineInterface): Promise<boolean> {
   const plugins = await $.state.get({ plugin: 'engine', key: 'plugins' }).catch(() => undefined)
   return Array.isArray(plugins) && plugins.some(p => p.name === 'ponytail' && p.state === 'enabled')
 }
-
-// The same commands a person types, so the skills stay the only logic.
-const run = ($: EngineInterface, command: string, args = '') => $.command.run({ command, args })
 
 type Options = { readonly [field: string]: unknown }
 
@@ -398,10 +387,6 @@ export const register: Register = (on, options) => {
     const b = await load($)
     const now = await $.clock.now()
     const startedAt = (await $.session.usage().catch(() => undefined))?.startedAt ?? now
-    const reuse = percent(b.reused.length, b.created.length)
-    const avg = b.turns > 0 ? b.spent / b.turns : 0
-    const last = b.turnCosts[b.turnCosts.length - 1]
-
     const level = await read($, mode)
     const updateState = await read($, updating)
     const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
@@ -410,7 +395,14 @@ export const register: Register = (on, options) => {
       await update($, band, x => ({ ...x, details: !x.details }))
       await $.store.set('details', !b.details)
     }
-    const runSkill = (id: string) => run($, `agent-skills:${id}`)
+    // A skill button writes the command a person would type into the prompt box and leaves Enter to them: a stray
+    // click or touch next to the box sends nothing, and a task already typed there stays, behind the command.
+    const fillSkill = async (id: string) => {
+      const command = `/agent-skills:${id}`
+      const draft = (await $.prompt.read().catch(() => ({ text: '' }))).text.replace(/^\/agent-skills:\S*\s*/, '')
+      const filled = await $.prompt.fill({ text: `${command} ${draft}` }).catch(() => ({ isFilled: false }))
+      if (!filled.isFilled) $.ui.toast(`無法填入輸入框，請自行輸入 ${command}`)
+    }
     // Favorites and the open category last across sessions in the store, and in the band so the row redraws.
     const star = async (id: string) => {
       const x = await load($)
@@ -458,232 +450,85 @@ export const register: Register = (on, options) => {
       $.ui.toast(done.isCopied ? '已複製任務（Markdown）' : `複製失敗：${done.reason}`)
     }
 
-    const { Box, Text, Button, Svg } = $.ui.resolve(e)
+    const { Box, Text, Button, Select, Svg } = $.ui.resolve(e)
     const stack = (mine: NonNullable<typeof below>) => (below ? <Box flexDirection="column">{mine}{below}</Box> : mine)
 
-    const testsText =
-      b.tests.state === 'pass'
-        ? `${b.tests.passed ?? ''} 通過`.trim()
-        : b.tests.state === 'fail'
-          ? `${b.tests.failed ?? ''} 失敗`.trim()
-          : b.tests.state === 'stale'
-            ? '變更後未測試'
-            : ''
-    const testsColor: Tone = b.tests.state === 'pass' ? 'success' : b.tests.state === 'fail' ? 'error' : 'warning'
-    const dupe = b.dupes[0]
-    const hasDupes = dupe !== undefined
-    const hasOpen = b.openCallers.length > 0
+    // Only what needs a look: a likely duplicate, a caller left behind, a failed or outdated test run.
+    const alerts: { key: string; tone: Tone; text: string }[] = []
+    if (b.dupes.length > 0) alerts.push({ key: 'dupes', tone: 'warning', text: `${b.dupes.length} 項重複？` })
+    if (b.openCallers.length > 0) alerts.push({ key: 'open', tone: 'warning', text: `${b.openCallers.length} 個呼叫端未處理` })
+    if (b.tests.state === 'fail') alerts.push({ key: 'tests', tone: 'error', text: `${b.tests.failed ?? ''} 失敗`.trim() })
+    if (b.tests.state === 'stale') alerts.push({ key: 'tests', tone: 'warning', text: '變更後未測試' })
 
     const favs = b.favorites.flatMap(id => CATALOG.filter(s => s.id === id))
-    const bodyCols = e.props.bodyColumns
-    // A desktop draws each Button natively, its hover fill wider than the label: two more columns between
-    // neighbors keep that fill off the next word.
-    const pad = e.surface === 'desktop' ? 2 : 0
-    const btnW = (label: string) => textCols(label) + 6 + pad
-    // Favorites that fit one line next to 任務看板 and 展開; the rest fold into +N.
-    let room = bodyCols - btnW('任務看板') - btnW('展開')
-    if (favs.reduce((n, s) => n + btnW(s.zh), 0) > room) room -= btnW(`+${favs.length}`)
-    let fit = 0
-    for (const s of favs) {
-      if (btnW(s.zh) > room) break
-      room -= btnW(s.zh)
-      fit++
-    }
-
-    if (!b.details) {
-      // Each item with the columns it takes, gap included: a row that does not fit is split, never squeezed.
-      const item = <N,>(key: string, w: number, node: N) => ({ key, w, node })
-      const txt = (key: string, text: string, color?: string, dim?: boolean) =>
-        item(key, textCols(text) + 2, <Text key={key} color={color} dimColor={dim}>{text}</Text>)
-      // A status light: a colored dot, then the text in the normal color.
-      // The desktop draws the task board's glowing light; a terminal gets a colored ●.
-      const light = (key: string, color: Tone, text: string) =>
-        item(
-          key,
-          textCols(text) + 4,
-          e.surface === 'desktop' ? (
-            <Box key={key} flexDirection="row" alignItems="center" gap={1}>
-              <Svg source={lightSvg(color)} alt="" />
-              <Text>{text}</Text>
-            </Box>
-          ) : (
-            <Text key={key}>
-              <Text color={color}>●</Text> {text}
-            </Text>
-          ),
-        )
-      const status = [
-        item(
-          'mode',
-          textCols(`● 精簡：${MODE_ZH[shown]}`) + 2,
-          // The pill opens the levels: a level is one more click, never a turn.
-          <Button key="mode" plain onPress={toggle}>
-            <Text color={shown === 'off' ? 'inactive' : 'success'}>●</Text> 精簡：{MODE_ZH[shown]}
-          </Button>,
-        ),
-        txt('spent', `$${b.spent.toFixed(2)}`),
-        ...(last !== undefined ? [txt('last', `上回 $${last.toFixed(2)}`, undefined, true)] : []),
-        // Yellow while Claude works on a turn, gray when it waits for you.
-        light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs)),
-        // Reuse is green until a new function looks like an existing one.
-        ...(reuse !== undefined ? [light('reuse', hasDupes ? 'warning' : 'success', `重用 ${reuse}%`)] : []),
-        ...(hasDupes ? [light('dupes', 'warning', `${b.dupes.length} 項重複？`)] : []),
-        ...(hasOpen ? [light('open', 'warning', `${b.openCallers.length} 個呼叫端未處理`)] : []),
-        ...(testsText !== '' ? [light('tests', testsColor, testsText)] : []),
-      ]
-      const btn = (key: string, label: string, onPress: () => unknown) =>
-        item(key, btnW(label), <Button key={key} plain label={label} onPress={onPress} />)
-      const buttons = [
-        ...favs.slice(0, fit).map(s => btn(`fav-${s.id}`, s.zh, () => runSkill(s.id))),
-        ...(favs.length > fit ? [btn('more', `+${favs.length - fit}`, toggle)] : []),
-        btn('board', '任務看板', board),
-        btn('details', '展開', toggle),
-      ]
-      // Status items sit two columns apart; only the buttons need the wider gap for the desktop's hover fill.
-      const statusRow = (key: string, xs: typeof status) => (
-        <Box key={key} flexDirection="row" alignItems="center" gap={2}>
-          {xs.map(x => x.node)}
-        </Box>
-      )
-      const buttonRow = (key: string, xs: typeof buttons) => (
-        <Box key={key} flexDirection="row" alignItems="center" gap={2 + pad}>
-          {xs.map(x => x.node)}
-        </Box>
-      )
-      const total = [...status, ...buttons].reduce((n, x) => n + x.w, 0)
-      if (total <= bodyCols)
-        return stack(
-          <Box flexDirection="row" alignItems="center" gap={2} width={bodyCols}>
-            {statusRow('status', status)}
-            <Box flexGrow={1} />
-            {buttonRow('buttons', buttons)}
-          </Box>,
-        )
-      // Too wide for one row: status lines, then the buttons at the right end, as upstream Ponytail keeps them.
-      const statusLines = pack(status, x => x.w, bodyCols)
-      return stack(
-        <Box flexDirection="column" width={bodyCols}>
-          {statusLines.map((line, i) => statusRow(`compact-${i}`, line))}
-          {pack(buttons, x => x.w, bodyCols).map((line, i) => (
-            <Box key={`compact-${statusLines.length + i}`} flexDirection="row" alignItems="center">
-              <Box flexGrow={1} />
-              {buttonRow(`buttons-${i}`, line)}
-            </Box>
-          ))}
-        </Box>,
-      )
-    }
-
-    // Only columns that say something; callers and tests appear once there is something to report.
-    const cols: Col[] = [
-      { key: 'cost', label: '花費', value: `$${b.spent.toFixed(2)}`, sub: last === undefined ? '' : `上回 $${last.toFixed(2)} · 平均 $${avg.toFixed(2)}` },
-      { key: 'tokens', label: 'Token', value: fmtTokens(totalTokens(b.tokens)), sub: `輸出 ${fmtTokens(b.tokens.output)} · ${b.turns} 回合` },
-      { key: 'time', label: '執行時間', value: elapsed(b.busyMs), sub: b.turns > 0 ? `平均 ${elapsed(b.busyMs / b.turns)} / 回合` : '' },
-    ]
-    if (b.reused.length + b.created.length > 0) {
-      cols.push({
-        key: 'reuse',
-        label: '重用',
-        value: reuse === undefined ? `${b.created.length} 新增` : `${reuse}%`,
-        sub: dupe ? `${dupe.name} ≈ ${dupe.like}` : reuse === undefined ? `${b.reused.length} 重用` : `${b.reused.length} 重用 · ${b.created.length} 新增`,
-        tone: hasDupes ? 'warning' : 'success',
-      })
-    }
-    if (hasOpen) {
-      cols.push({ key: 'callers', label: '呼叫端', value: `${b.openCallers.length} 未處理`, sub: b.openCallers.slice(0, 2).join(', '), tone: 'warning' })
-    }
-    if (b.tests.state !== 'none') {
-      cols.push({
-        key: 'tests',
-        label: '測試',
-        value: testsZh(testsLabel(b.tests)),
-        sub: b.tests.state === 'pass' ? '最後變更之後' : b.tests.state === 'fail' ? '上次執行' : '之後程式碼有變更',
-        tone: b.tests.state === 'pass' ? 'success' : b.tests.state === 'fail' ? 'error' : 'warning',
-      })
-    }
-
-    let metrics = (
-      <Box flexDirection="column" gap={1}>
-        <Text dimColor wrap="truncate-end">
-          {'─'.repeat(e.props.bodyColumns)}
-        </Text>
-        <Box flexDirection="row" gap={2}>
-          {cols.map(c => (
-            <Box key={c.key} flexDirection="column" width={Math.max(10, Math.floor(e.props.bodyColumns / cols.length) - 2)}>
-              <Text dimColor>{c.label}</Text>
-              <Text bold color={c.tone}>
-                {c.value}
-              </Text>
-              <Text dimColor wrap="truncate-end">
-                {c.sub}
-              </Text>
-            </Box>
-          ))}
-        </Box>
-      </Box>
-    )
-    // Text glyphs make broken lines in the desktop's proportional font; an SVG draws real ones.
-    if (e.surface === 'desktop') {
-      metrics = <Svg source={metricsSvg(cols, b.turnCosts)} alt={cols.map(c => `${c.label} ${c.value}`).join(', ')} />
-    }
-
-    // Skills by category: pick a category, run a skill, or star it for the compact row.
-    const open = b.category || CATEGORIES[0] || ''
-    const inOpen = CATALOG.filter(s => s.category === open)
     const width = e.props.bodyColumns
-    // Lines that fit the band: the row does not wrap by itself, so a narrow window cut the last categories off.
-    const catRows = pack(CATEGORIES, c => textCols(c) + 5 + pad, width - 6)
-    // One skill per cell with what it does, so a name never has to explain itself; a wide band
-    // (a computer screen) puts several cells on a line instead of leaving the right side empty.
-    const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
-    // Each skill line starts with the 技能 label column (six columns), as each category line starts with 分類.
-    const cellW = Math.floor((width - 6) / perLine) - 2
-    const cell = (sk: (typeof CATALOG)[number]) =>
-      sk.runnable ? (
-        <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad} width={cellW}>
-          <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
-            <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
-          </Button>
-          <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => runSkill(sk.id)}>
-            <Text bold>{sk.zh}</Text>
-          </Button>
-          <Text dimColor wrap="truncate-end">
-            {sk.hint}
-          </Text>
+    // Every row wraps by itself (flexWrap): the surface measures its own font, so no column is counted here.
+    const row = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' } as const
+    // A desktop draws each Button natively, its hover fill wider than the label: one more column between
+    // neighbors keeps that fill off the next word.
+    const btnGap = e.surface === 'desktop' ? 3 : 2
+    const dotColor = shown === 'off' ? 'inactive' : 'success'
+    // A status light: a colored dot, then the text in the normal color.
+    // The desktop draws the task board's glowing light; a terminal gets a colored ●.
+    const light = (key: string, tone: Tone, text: string) =>
+      e.surface === 'desktop' ? (
+        <Box key={key} flexDirection="row" alignItems="center" gap={1}>
+          <Svg source={lightSvg(tone)} alt="" />
+          <Text>{text}</Text>
         </Box>
       ) : (
-        <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad} width={cellW}>
-          <Text dimColor>
-            {'  '}
-            {sk.zh}
-          </Text>
-          <Text dimColor wrap="truncate-end">
-            {sk.hint}（不能直接執行）
-          </Text>
-        </Box>
+        <Text key={key}>
+          <Text color={tone}>●</Text> {text}
+        </Text>
       )
-    const skillLines = Array.from({ length: Math.ceil(inOpen.length / perLine) }, (_, i) => inOpen.slice(i * perLine, (i + 1) * perLine))
-    const skills = (
-      <Box key="skills" flexDirection="column">
-        {catRows.map((line, i) => (
-          <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
-            <Text dimColor>{i === 0 ? '分類' : '    '}</Text>
-            {/* Categories in the accent color, skills in bold white: the two lists never read as one. */}
-            {line.map(c => (
-              <Button key={`cat-${c}`} plain label={c === open ? `▸${c}` : c} onPress={() => pickCategory(c)}>
-                <Text color="suggestion" bold={c === open} dimColor={c !== open}>
-                  {c === open ? `▸${c}` : c}
-                </Text>
-              </Button>
+
+    if (!b.details)
+      return stack(
+        <Box {...row} columnGap={2} width={width}>
+          <Box key="status" {...row} columnGap={2}>
+            {/* The pill opens the levels: a level is one more click, never a turn. */}
+            <Button key="mode" plain onPress={toggle}>
+              <Text color={dotColor}>●</Text> 精簡：{MODE_ZH[shown]}
+            </Button>
+            <Text key="spent">{`$${b.spent.toFixed(2)}`}</Text>
+            {/* Yellow while Claude works on a turn, gray when it waits for you. */}
+            {light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs))}
+            {alerts.map(a => light(a.key, a.tone, a.text))}
+          </Box>
+          {/* Grows to the right edge and ends there: beside the status when both fit, on its own line when not. */}
+          <Box key="buttons" {...row} justifyContent="flex-end" columnGap={btnGap} flexGrow={1}>
+            {favs.map(s => (
+              <Button key={`fav-${s.id}`} plain label={s.zh} onPress={() => fillSkill(s.id)} />
             ))}
+            <Button key="details" plain label="展開" onPress={toggle} />
           </Box>
-        ))}
-        {skillLines.map((line, i) => (
-          <Box key={`skills-${i}`} flexDirection="row" alignItems="center" gap={2}>
-            <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
-            {line.map(cell)}
+        </Box>,
+      )
+
+    // Skills by category: pick a category, put a skill's command in the prompt box, or star it for the compact row.
+    const open = b.category || CATEGORIES[0] || ''
+    // One skill per cell with what it does, so a name never has to explain itself; a wide band
+    // (a computer screen) fits several cells on a line.
+    const perLine = Math.max(1, Math.floor(width / SKILL_COLS))
+    const cellW = Math.floor(width / perLine) - 2
+    const cell = (sk: (typeof CATALOG)[number]) => (
+      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={btnGap} width={cellW}>
+        {sk.runnable ? (
+          // No gap between the two: a graphical surface spaces neighboring Buttons itself.
+          <Box flexDirection="row" alignItems="center">
+            <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
+              <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
+            </Button>
+            <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
+              <Text bold>{sk.zh}</Text>
+            </Button>
           </Box>
-        ))}
+        ) : (
+          <Text dimColor>{sk.zh}</Text>
+        )}
+        <Text dimColor wrap="truncate-end">
+          {sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`}
+        </Text>
       </Box>
     )
 
@@ -695,51 +540,39 @@ export const register: Register = (on, options) => {
       { key: 'board', label: '任務看板', onPress: board },
       { key: 'details', label: '收合', onPress: toggle },
     ]
-    const levels = ['', ...MODES]
-    const levelW = (m: string) => (m === '' ? 10 : textCols(MODE_ZH[m] ?? m) + 4 + pad)
-    const levelNode = (m: string) =>
-      m === '' ? (
-        <Text key="mode-label" dimColor>
-          精簡程度
-        </Text>
-      ) : (
-        <Button key={`mode-${m}`} plain label={m === shown ? `● ${MODE_ZH[m]}` : MODE_ZH[m]} {...(m === shown ? {} : { dimColor: true })} onPress={() => setMode(m)} />
-      )
-    const actionNode = (x: (typeof actions)[number]) => <Button key={x.key} plain label={x.label} onPress={x.onPress} />
-    const oneLine = levels.reduce((n, m) => n + levelW(m), 0) + actions.reduce((n, x) => n + btnW(x.label), 0) <= width
-
-    // Upstream Ponytail's row: the levels on the left and the actions at the right end, 收合 last. A band too
-    // narrow for that row puts the actions on their own lines, still at the right.
-    const top = oneLine
-      ? [
-          <Box key="top" flexDirection="row" alignItems="center" gap={1 + pad} width={width}>
-            {levels.map(levelNode)}
-            <Box flexGrow={1} />
-            {actions.map(actionNode)}
-          </Box>,
-        ]
-      : [
-          // The actions at the right end, 收合 last as upstream's Compact; packing keeps each line on screen.
-          ...pack(actions, x => btnW(x.label), width).map((line, i) => (
-            <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad} width={width}>
-              <Box flexGrow={1} />
-              {line.map(actionNode)}
-            </Box>
-          )),
-          ...pack(levels, levelW, width).map((line, i) => (
-            <Box key={`modes-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
-              {line.map(levelNode)}
-            </Box>
-          )),
-        ]
 
     return stack(
       <Box flexDirection="column" gap={1} width={width}>
-        {skills}
-        {metrics}
-        {/* Last, like the collapsed row: 收合 lands where 展開 was, at the bottom right, so the pointer stays put. */}
-        {top}
-      </Box>
+        <Box key="skills" flexDirection="column">
+          <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
+          <Box key="skill-list" {...row} columnGap={2}>
+            {CATALOG.filter(s => s.category === open).map(cell)}
+          </Box>
+        </Box>
+        {/* Last, like the collapsed row: the levels on the left, the actions ending at the right edge, on their own
+            line when both do not fit. 收合 lands where 展開 was, so the pointer stays put. */}
+        <Box key="bottom" {...row} columnGap={2}>
+          <Box key="levels" {...row} columnGap={btnGap}>
+            <Text key="mode-label" dimColor>
+              精簡程度
+            </Text>
+            {MODES.map(m =>
+              m === shown ? (
+                <Button key={`mode-${m}`} plain onPress={() => setMode(m)}>
+                  <Text color={dotColor}>●</Text> {MODE_ZH[m]}
+                </Button>
+              ) : (
+                <Button key={`mode-${m}`} plain dimColor label={MODE_ZH[m]} onPress={() => setMode(m)} />
+              ),
+            )}
+          </Box>
+          <Box key="actions" {...row} justifyContent="flex-end" columnGap={btnGap} flexGrow={1}>
+            {actions.map(x => (
+              <Button key={x.key} plain label={x.label} onPress={x.onPress} />
+            ))}
+          </Box>
+        </Box>
+      </Box>,
     )
   }).catch(($, e, next) => next(e))
 }

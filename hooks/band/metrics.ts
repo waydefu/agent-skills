@@ -106,17 +106,7 @@ export function testCounts(output: string): { passed?: number; failed?: number }
   }
 }
 
-export type Col = { key: string; label: string; value: string; sub: string; tone?: 'warning' | 'success' | 'error' }
-
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const fit = (s: string, max: number) => (s.length > max ? `${s.slice(0, Math.max(1, max - 1))}…` : s)
-
-const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
-// The image cannot read the app's theme, so it follows the system's.
-// shortcut: an app theme that differs from the system theme gets the wrong text color; pass the theme in if that bites.
-const STYLE = `.l,.s{fill:#87867f;font:12px ${FONT}}.v{fill:#1f1e1d;font:600 16px ${FONT}}.d{stroke:#1f1e1d;stroke-opacity:.12}.b{fill:#87867f}.warning{fill:#a86400}.success{fill:#2e7d32}.error{fill:#c62828}@media (prefers-color-scheme:dark){.v{fill:#ecebe6}.d{stroke:#fff;stroke-opacity:.14}.warning{fill:#e3a03d}.success{fill:#6abf69}.error{fill:#ef6a5a}}`
-
-// Status lights: the task board's glowing dot, in the same official palette as the values below (STYLE).
+// Status lights: the task board's glowing dot, in the official palette.
 export type Tone = 'success' | 'error' | 'warning' | 'inactive'
 const LIGHTS = `.success{fill:#2e7d32}.error{fill:#c62828}.warning{fill:#a86400}.inactive{fill:#87867f}@media (prefers-color-scheme:dark){.success{fill:#6abf69}.error{fill:#ef6a5a}.warning{fill:#e3a03d}.inactive{fill:#87867f}}`
 const GLOW = '<filter id="g" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
@@ -125,35 +115,6 @@ const dot = (tone: Tone, cx: number, cy: number) => `<circle class="${tone}" cx=
 // One light for a row of text on surfaces that draw SVG.
 export const lightSvg = (tone: Tone) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><defs>${GLOW}</defs><style>${LIGHTS}</style>${dot(tone, 8, 8)}</svg>`
-
-// The details row as one SVG for surfaces that draw it: real 1px dividers and exact columns.
-export function metricsSvg(cols: Col[], turnCosts: number[], width = 720): string {
-  const height = 64
-  const colW = width / Math.max(1, cols.length)
-  const max = Math.max(...turnCosts, 0)
-  let body = `<line class="d" x1="0" y1="0.5" x2="${width}" y2="0.5"/>`
-  cols.forEach((c, i) => {
-    const x = i * colW + (i === 0 ? 0 : 12)
-    const tone = c.tone ? ` ${c.tone}` : ''
-    if (i > 0) body += `<line class="d" x1="${i * colW}" y1="14" x2="${i * colW}" y2="${height - 2}"/>`
-    // A column with a state gets the board's light in front of its label.
-    if (c.tone) body += `<g class="lt">${dot(c.tone, x + 4, 20)}</g>`
-    body += `<text class="l" x="${c.tone ? x + 14 : x}" y="24">${esc(c.label)}</text>`
-    body += `<text class="v${tone}" x="${x}" y="44">${esc(fit(c.value, Math.floor((colW - 16) / 9)))}</text>`
-    if (c.sub) body += `<text class="s${c.tone === 'warning' ? tone : ''}" x="${x}" y="61">${esc(fit(c.sub, Math.floor((colW - 16) / 6.2)))}</text>`
-    if (c.key === 'cost' && turnCosts.length > 1 && max > 0) {
-      const bars = turnCosts.slice(-10)
-      const x0 = (i + 1) * colW - 16 - bars.length * 5
-      bars.forEach((v, j) => {
-        const h = Math.max(1, Math.round((v / max) * 16))
-        body += `<rect class="b" x="${x0 + j * 5}" y="${44 - h}" width="3" height="${h}" rx="1"/>`
-      })
-    }
-  })
-  // The lights' colors come after the text's, scoped to .lt so the values keep their own tones.
-  const lights = LIGHTS.replace(/\.(success|error|warning|inactive)\{/g, '.lt .$1{')
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs>${GLOW}</defs><style>${STYLE}${lights}</style>${body}</svg>`
-}
 
 export const NO_TOKENS: Tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 
@@ -318,18 +279,3 @@ export function upsertCsv(existing: string, s: Snapshot): string {
 // shortcut: no share below 3 functions, where one new helper would read as "0% reuse"; tune the 3 if it shows too late.
 export const percent = (reused: number, created: number) =>
   reused + created < 3 ? undefined : Math.round((reused / (reused + created)) * 100)
-
-// Terminal columns of a label: CJK and full-width characters take two.
-export const textCols = (text: string) => [...text].reduce((n, ch) => n + (/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/.test(ch) ? 2 : 1), 0)
-// Greedy lines of items whose widths add up to at most `limit`; an item wider than the limit gets a line of its own.
-export function pack<T>(items: readonly T[], width: (item: T) => number, limit: number): T[][] {
-  const lines: T[][] = []
-  let used = Infinity
-  for (const item of items) {
-    const w = width(item)
-    if (used + w > limit) lines.push([]), (used = 0)
-    lines[lines.length - 1]!.push(item)
-    used += w
-  }
-  return lines
-}
