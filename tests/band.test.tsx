@@ -848,14 +848,20 @@ test('details: skill cells that wrap, then the levels and the actions with 收�
     // The same tree at every width: the surface wraps each row.
     const list = (await ui.find({ key: 'skill-list' })) as Node
     expect(list.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
-    // A wide band fits three skill cells on a line, a narrow one a single cell.
-    expect(list.children[0]?.props.width).toBe(width === 200 ? 64 : 38)
-    // Last, as in the collapsed row: 收合 lands where 展開 was.
+    // A cell is as wide as its longest line needs, never wider than the band: the right column fits beside the list.
+    const cellWidths = [...new Set(list.children.map(c => c.props.width))]
+    expect(cellWidths).toHaveLength(1)
+    expect(cellWidths[0]).toBeLessThanOrEqual(width === 200 ? 64 : 38)
+    if (width === 40) expect(cellWidths[0]).toBe(38)
+    // Beside the list on a wide band, under it on a narrow one: the task's numbers, the levels, the tools, each
+    // line ending at the right edge; 收合 is last, where 展開 was.
     const bottom = (await ui.find({ key: 'bottom' })) as Node
-    expect(bottom.props).toMatchObject({ flexWrap: 'wrap' })
-    expect(keys(bottom)).toEqual(['levels-row', 'actions-end'])
+    expect(bottom.props).toMatchObject({ flexDirection: 'column', alignItems: 'flex-end', flexGrow: 1 })
+    expect(keys(bottom)).toEqual(['facts', 'levels-row', 'actions-end'])
+    // The cost and the work light: nothing else while nothing needs a look.
+    expect(((await ui.find({ key: 'facts' })) as Node).children).toHaveLength(2)
+    for (const key of ['facts', 'levels-row', 'actions-end']) expect((await ui.find({ key })) as Node).toMatchObject({ props: { flexWrap: 'wrap', justifyContent: 'flex-end' } })
     expect(keys((await ui.find({ key: 'levels' })) as Node)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra'])
-    expect((await ui.find({ key: 'actions-end' })) as Node).toMatchObject({ props: { justifyContent: 'flex-end', flexGrow: 1 } })
     expect(keys((await ui.find({ key: 'actions' })) as Node)).toEqual(['copy', 'update', 'board', 'details'])
     await ui.unmount()
   }

@@ -504,6 +504,9 @@ export const register: Register = (on, options) => {
         {buttons}
       </Box>
     )
+    // The cost, then the work light (yellow while Claude works on a turn, gray when it waits for you), then what
+    // needs a look.
+    const facts = [<Text key="spent">{`$${b.spent.toFixed(2)}`}</Text>, light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs)), ...alerts.map(a => light(a.key, a.tone, a.text))]
     if (!b.details)
       return stack(
         <Box {...row} columnGap={2} width={width}>
@@ -512,10 +515,7 @@ export const register: Register = (on, options) => {
             <Button key="mode" plain onPress={toggle}>
               <Text color={dotColor}>●</Text> 精簡：{shown}
             </Button>
-            <Text key="spent">{`$${b.spent.toFixed(2)}`}</Text>
-            {/* Yellow while Claude works on a turn, gray when it waits for you. */}
-            {light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs))}
-            {alerts.map(a => light(a.key, a.tone, a.text))}
+            {facts}
           </Box>
           {/* Grows to the right edge and ends there: beside the status when both fit, on its own line when not. */}
           <Box key="buttons-end" {...row} justifyContent="flex-end" flexGrow={1}>
@@ -529,8 +529,11 @@ export const register: Register = (on, options) => {
     // star and each button's own padding; a Latin name gets more room than it needs.
     const longest = Math.max(0, ...inOpen.map(s => [...s.zh].length))
     const nameW = desktop ? Math.ceil(longest * 1.7) + 8 : longest * 2 + 4
+    const hintOf = (sk: (typeof CATALOG)[number]) => (sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`)
+    // A cell is as wide as the longest line needs and no wider, so the levels and the tools fit beside the list.
+    const lineW = Math.min(cellW, nameW + 3 + Math.ceil(Math.max(0, ...inOpen.map(sk => [...hintOf(sk)].length)) * (desktop ? 1.7 : 2)))
     const cell = (sk: (typeof CATALOG)[number]) => (
-      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2} width={cellW}>
+      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2} width={lineW}>
         {sk.runnable ? (
           <Box flexDirection="row" alignItems="center" {...(desktop ? {} : { gap: 1 })} width={nameW}>
             <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
@@ -546,14 +549,18 @@ export const register: Register = (on, options) => {
           </Box>
         )}
         <Text dimColor wrap="truncate-end">
-          {sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`}
+          {hintOf(sk)}
         </Text>
       </Box>
     )
 
+    const right = { ...row, justifyContent: 'flex-end' } as const
     return stack(
-      <Box flexDirection="column" gap={1} width={width}>
-        <Box key="skills" flexDirection="column">
+      // Two columns on a wide band, so the right half is not left empty: the skills on the left; on the right the
+      // task's numbers, the levels and the tools, each line ending at the right edge. A narrow band wraps the right
+      // column under the list. 收合 is last at the bottom right, where 展開 was, so the pointer stays put.
+      <Box {...row} alignItems="flex-end" columnGap={2} rowGap={1} width={width}>
+        <Box key="skills" flexDirection="column" flexGrow={1}>
           <Box key="skills-head" {...row} columnGap={2}>
             <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
             <Text dimColor>按名稱把指令填入輸入框，☆ 加入常用</Text>
@@ -562,10 +569,11 @@ export const register: Register = (on, options) => {
             {inOpen.map(cell)}
           </Box>
         </Box>
-        {/* Last, like the collapsed row: the levels on the left, the actions ending at the right edge, on a line of
-            their own when both do not fit. 收合 lands where 展開 was, so the pointer stays put. */}
-        <Box key="bottom" {...row} columnGap={2}>
-          <Box key="levels-row" {...row} columnGap={1}>
+        <Box key="bottom" flexDirection="column" alignItems="flex-end" flexGrow={1}>
+          <Box key="facts" {...right} columnGap={2}>
+            {facts}
+          </Box>
+          <Box key="levels-row" {...right} columnGap={1}>
             <Text dimColor>精簡程度</Text>
             {/* The five levels, by the names /task-mode takes; the one in force is the filled button. */}
             {group(
@@ -573,7 +581,7 @@ export const register: Register = (on, options) => {
               MODES.map(m => <Button key={`mode-${m}`} label={m} {...(m === shown ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })} onPress={() => setMode(m)} />),
             )}
           </Box>
-          <Box key="actions-end" {...row} justifyContent="flex-end" flexGrow={1}>
+          <Box key="actions-end" {...right}>
             {group(
               'actions',
               actions.map(x => (x.key === 'details' ? fold(x.label) : button(x.key, x.label, x.onPress))),
