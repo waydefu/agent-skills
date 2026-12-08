@@ -508,7 +508,8 @@ export const register: Register = (on, options) => {
     const cell = (sk: (typeof CATALOG)[number]) => (
       <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2}>
         {sk.runnable ? (
-          <Box flexDirection="row" alignItems="center" gap={1} width={nameW}>
+          // The desktop spaces neighboring Buttons itself; a terminal needs the gap.
+          <Box flexDirection="row" alignItems="center" {...(e.surface === 'desktop' ? {} : { gap: 1 })} width={nameW}>
             <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
               <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
             </Button>

@@ -829,6 +829,8 @@ test('buttons are plain text; the level in force is the only filled button', asy
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[0] as Node).props?.width)
     expect([...widths]).toEqual([surface === 'desktop' ? 17 : 14])
+    // The desktop spaces the star and the name itself; a terminal gets one column.
+    expect((((await ui.find({ key: 'skill-agent-router' })) as Node).children[0] as Node).props?.gap).toBe(surface === 'desktop' ? undefined : 1)
     // The line above the list says what a press does.
     expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
     await ui.press({ key: 'details' })
