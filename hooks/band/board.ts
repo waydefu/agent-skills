@@ -2,8 +2,6 @@
 // The task board: one self-contained HTML page built from the band's CSV ledgers.
 // No server and no network: inline CSS, inline SVG and a few lines of script.
 
-import { LOGO_PATHS, LOGO_VIEWBOX } from './logo'
-
 export const duration = (minutes: number) =>
   minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 
@@ -99,13 +97,12 @@ const MONO_CSS = '"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace'
 const CSS = `:root{color-scheme:dark;--bg:#060606;--panel:#0c0c0c;--card:linear-gradient(180deg,#0f0f0f,#090909);--line:#1c1c1b;--line2:#262624;--text:#f3f2ee;--muted:#8d8b84;--faint:#5e5c55;--track:#141413;--segOn:#1f1f1d;--tip:#050505;--tipText:#f3f2ee;--ok:#5fe08a;--okbg:#122016;--bad:#ff6b5b;--badbg:#2a1210;--warn:#f1c96b;--warnbg:#2a2412;--nonebg:#161615;--empty:#151514;--tint:.2;--glow:1;--shadow:inset 0 1px 0 rgba(255,255,255,.035),0 20px 50px rgba(0,0,0,.35)}
 :root[data-theme=light]{${LIGHT}}
 @media (prefers-color-scheme:light){:root[data-theme=system]{${LIGHT}}}
-*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--text);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--text);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
 .num{font-family:${MONO_CSS};font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .sprite{position:absolute;width:0;height:0;overflow:hidden}
 .app{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 .side{border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
 .brand{display:flex;align-items:center;gap:10px;font:600 15px/1 ${MONO_CSS};padding:0 10px 24px}
-.logo{width:28px;height:32px;flex:none}.logo svg{width:100%;height:100%;display:block}
 .side-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:6px 10px}
 .nav-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--muted);font:inherit;padding:8px 10px;border-radius:10px;cursor:pointer;text-align:left}
 .nav-item .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -187,7 +184,6 @@ const APP = `(function () {
   var D = JSON.parse(document.getElementById('board-data').textContent)
   var tasks = D.tasks, now = D.now, DAY = 86400000, NS = 'http://www.w3.org/2000/svg'
   var state = { project: '', metric: 'time', q: '', period: 30, hidden: {} }
-  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
   var PALETTE = ${JSON.stringify(PALETTE)}
   // Each KPI its own colour pair, apart from the project colours: the line runs from one to the other.
   var KPI = [['sessions', '#4cc3ff', '#7c8cff'], ['time', '#2fd4c0', '#5fe08a'], ['cost', '#ffd166', '#ff8a3d'], ['tokens', '#ff6fb5', '#b26bff']]
@@ -198,18 +194,20 @@ const APP = `(function () {
   function dayKey(ms) { var d = new Date(ms); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) }
   // claude-opus-5-5 reads as Opus 5.5; a trailing date in the id is dropped.
   function modelName(m) { var p = m.replace(/^claude-/, '').split('-'); return p[0] ? p[0][0].toUpperCase() + p[0].slice(1) + (p.length > 1 ? '\\u00a0' + p.slice(1).filter(function (x) { return x.length < 3 }).join('.') : '') : '' }
-  function shortDate(key) { return MONTHS[+key.slice(5, 7) - 1] + ' ' + +key.slice(8, 10) }
+  function shortDate(key) { return +key.slice(5, 7) + '月' + +key.slice(8, 10) + '日' }
   function dur(min) { return min < 60 ? min + 'm' : Math.floor(min / 60) + 'h ' + (min % 60) + 'm' }
   function time(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : dur(Math.round(s / 60)) }
   function tok(n) { return n < 1000 ? String(Math.round(n)) : n < 1e6 ? +(n / 1e3).toFixed(1) + 'k' : +(n / 1e6).toFixed(1) + 'M' }
   function money(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
-  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's') }
+  function plural(n, word) { return n + word }
+  // The ledger keeps English test words; people read these.
+  function zhTests(t) { return t.replace('passed', '通過').replace('failed', '失敗').replace('stale', '過期').replace('not run', '未執行') }
   function add(a, b) { return a + b }
   var METRICS = {
-    sessions: { label: 'Sessions', pick: function () { return 1 }, fmt: String },
-    time: { label: 'Agent time', pick: function (t) { return t.agentMinutes * 60000 }, fmt: time },
-    cost: { label: 'Cost', pick: function (t) { return t.cost }, fmt: money },
-    tokens: { label: 'Tokens', pick: function (t) { return t.tokens }, fmt: tok }
+    sessions: { label: '工作階段', pick: function () { return 1 }, fmt: String },
+    time: { label: '執行時間', pick: function (t) { return t.agentMinutes * 60000 }, fmt: time },
+    cost: { label: '花費', pick: function (t) { return t.cost }, fmt: money },
+    tokens: { label: '權杖', pick: function (t) { return t.tokens }, fmt: tok }
   }
   function total(list, pick) { return list.map(pick).reduce(add, 0) }
   function latest(name) { return tasks.filter(function (t) { return t.project === name }).reduce(function (m, t) { return t.started > m ? t.started : m }, '') }
@@ -251,7 +249,7 @@ const APP = `(function () {
 
   function sidebar() {
     var nav = byId('projects'); nav.textContent = ''
-    ;[['', 'All projects', tasks.length]].concat(names.map(function (n) { return [n, n, tasks.filter(function (t) { return t.project === n }).length] })).forEach(function (p) {
+    ;[['', '所有專案', tasks.length]].concat(names.map(function (n) { return [n, n, tasks.filter(function (t) { return t.project === n }).length] })).forEach(function (p) {
       var b = h('button', 'nav-item' + (state.project === p[0] ? ' on' : '')); b.type = 'button'; b.title = p[1]
       if (p[0]) { var d = h('span', 'dot'); d.style.setProperty('--c', colorOf(p[0])); b.append(d) }
       b.append(h('span', 'name', p[1]), h('span', 'n', String(p[2])))
@@ -261,10 +259,10 @@ const APP = `(function () {
   }
 
   function header() {
-    var list = scope(), name = state.project || 'All projects', f = first(list)
+    var list = scope(), name = state.project || '所有專案', f = first(list)
     byId('crumb').textContent = name
     byId('title').textContent = name
-    byId('subtitle').textContent = plural(list.length, 'session') + (f ? ' since ' + shortDate(f.slice(0, 10)) + ', ' + f.slice(0, 4) : '')
+    byId('subtitle').textContent = plural(list.length, ' 個工作階段') + (f ? '，自 ' + f.slice(0, 4) + '年' + shortDate(f.slice(0, 10)) + '起' : '')
   }
 
   function sparkline(values, i, k) {
@@ -289,7 +287,7 @@ const APP = `(function () {
       var M = METRICS[k[0]], v = total(cur, M.pick), p = total(prev, M.pick)
       var card = h('div', 'card kpi'), value = h('div', 'kpi-value num', M.fmt(v)); card.style.setProperty('--k', k[2])
       if (p > 0) { var pct = Math.round((v - p) / p * 100); value.append(h('span', 'delta ' + (pct >= 0 ? 'up' : 'down'), (pct >= 0 ? '↑' : '↓') + Math.abs(pct) + '%')) }
-      var note = !state.period ? 'all time' : p > 0 ? 'vs previous ' + n + ' days' : 'last ' + n + ' days'
+      var note = !state.period ? '全部期間' : p > 0 ? '相較前 ' + n + ' 天' : '近 ' + n + ' 天'
       card.append(h('div', 'kpi-label', M.label), value, h('div', 'kpi-note', note), sparkline(perDay(list, keys, M.pick), i, k))
       wrap.append(card)
     })
@@ -303,7 +301,7 @@ const APP = `(function () {
     var shown = names.filter(function (p) { return (!state.project || p === state.project) && list.some(function (t) { return t.project === p }) })
     var projects = shown.filter(function (p) { return !state.hidden[p] })
     var cur = inDays(list, keys).filter(function (t) { return !state.hidden[t.project] })
-    byId('chart-sub').textContent = M.label + (state.period ? ', last ' + n + ' days' : ', all time')
+    byId('chart-sub').textContent = M.label + (state.period ? '，近 ' + n + ' 天' : '，全部期間')
     byId('chart-total').textContent = M.fmt(total(cur, M.pick))
     legend(shown)
     var x = function (i) { return n > 1 ? i * W / (n - 1) : W / 2 }
@@ -314,7 +312,7 @@ const APP = `(function () {
     var layers = raw
     var totals = keys.map(function (_, i) { return layers.reduce(function (a, r) { return a + r[i] }, 0) })
     var max = Math.max.apply(null, totals.concat([0]))
-    if (max <= 0) { svg('text', { x: W / 2, y: (top + base) / 2, 'text-anchor': 'middle', 'class': 'empty-chart' }, box).textContent = 'No sessions in this period'; return }
+    if (max <= 0) { svg('text', { x: W / 2, y: (top + base) / 2, 'text-anchor': 'middle', 'class': 'empty-chart' }, box).textContent = '此期間沒有工作階段'; return }
     var y = function (v) { return base - v / max * (base - top) }, acc = keys.map(function () { return 0 }), shapes = []
     layers.forEach(function (r, li) {
       var lower = acc, upper = acc.map(function (a, i) { return a + r[i] }), c = colorOf(projects[li]); acc = upper
@@ -354,7 +352,7 @@ const APP = `(function () {
 
   function pill(text) {
     var kind = /passed/.test(text) ? 'ok' : /failed/.test(text) ? 'bad' : /stale/.test(text) ? 'warn' : ''
-    var p = h('span', 'pill ' + kind); p.append(h('i'), document.createTextNode(text || 'not run')); return p
+    var p = h('span', 'pill ' + kind); p.append(h('i'), document.createTextNode(text ? zhTests(text) : '未執行')); return p
   }
 
   function table() {
@@ -363,12 +361,12 @@ const APP = `(function () {
       .sort(function (a, b) { return b.started.localeCompare(a.started) })
     byId('count').textContent = String(list.length)
     if (!list.length) {
-      var tr = h('tr'), td = h('td', 'empty', q ? 'No session matches.' : tasks.length ? 'No sessions in this period.' : 'No sessions yet. The band records a session after its first turn.')
+      var tr = h('tr'), td = h('td', 'empty', q ? '沒有符合的工作階段。' : tasks.length ? '此期間沒有工作階段。' : '尚無工作階段。任務列會在第一回合結束後記錄。')
       td.colSpan = 6; tr.append(td); body.append(tr); return
     }
     var max = Math.max.apply(null, list.map(function (t) { return t.agentMinutes })) || 1
     list.forEach(function (t) {
-      var tr = h('tr'), name = h('td', 'name'), task = h('div', 'task', t.name || 'Untitled session'), bar = h('div', 'bar'), tests = h('td')
+      var tr = h('tr'), name = h('td', 'name'), task = h('div', 'task', t.name || '未命名工作階段'), bar = h('div', 'bar'), tests = h('td')
       task.title = t.name; bar.style.setProperty('--c', colorOf(t.project)); bar.style.width = Math.max(4, t.agentMinutes / max * 100) + '%'
       name.append(task, h('div', 'sub', (state.project ? '' : t.project + ' · ') + shortDate(t.started.slice(0, 10)) + ', ' + t.started.slice(11) + (t.model ? ' · ' + modelName(t.model) : '')), bar)
       // An imported session has no test record: a dash, not "not run".
@@ -405,31 +403,31 @@ const APP = `(function () {
     cells.forEach(function (c) { if (c.a > .6) svg('path', { d: hex(c.cx, c.cy, r), fill: heatColor(c.a), filter: 'url(#hglow)', 'class': 'glow-cell' }, s) })
     cells.forEach(function (c) {
       var p = svg('path', c.v ? { d: hex(c.cx, c.cy, r - 2), fill: heatColor(c.a) } : { d: hex(c.cx, c.cy, r - 2), 'class': 'cell-empty' }, s)
-      svg('title', {}, p).textContent = shortDate(c.k) + ': ' + (c.v ? time(c.v) : 'no session')
+      svg('title', {}, p).textContent = shortDate(c.k) + ': ' + (c.v ? time(c.v) : '無工作階段')
     })
-    ;['Mon', 'Wed', 'Fri'].forEach(function (d, i) { svg('text', { x: 0, y: top + (1 + 2 * i) * r * 1.5 + 4, 'class': 'day' }, s).textContent = d })
+    ;['一', '三', '五'].forEach(function (d, i) { svg('text', { x: 0, y: top + (1 + 2 * i) * r * 1.5 + 4, 'class': 'day' }, s).textContent = d })
     // Legend: the ramp from less to more, under the right edge.
     var right = left + cols * w + w / 2, ly = top + 6 * r * 1.5 + r + 20
     var end = right - 40
-    svg('text', { x: end - 4 * 15 - 14, y: ly + 4, 'text-anchor': 'end', 'class': 'day' }, s).textContent = 'Less'
+    svg('text', { x: end - 4 * 15 - 14, y: ly + 4, 'text-anchor': 'end', 'class': 'day' }, s).textContent = '少'
     ;[.1, .3, .55, .8, 1].forEach(function (a, i) { svg('path', { d: hex(end - (4 - i) * 15, ly, 6.5), fill: heatColor(a) }, s) })
-    svg('text', { x: right, y: ly + 4, 'text-anchor': 'end', 'class': 'day' }, s).textContent = 'More'
+    svg('text', { x: right, y: ly + 4, 'text-anchor': 'end', 'class': 'day' }, s).textContent = '多'
     s.setAttribute('viewBox', '0 0 ' + Math.ceil(right + 2) + ' ' + Math.ceil(ly + 10))
     // Two heroes from the same twelve weeks: on how many days agents worked, and the run of days up to today.
     var active = vals.filter(function (v) { return v > 0 }).length, run = 0, longest = 0, streak = 0
     vals.forEach(function (v) { run = v > 0 ? run + 1 : 0; longest = Math.max(longest, run) })
     for (var j = vals[83] > 0 ? 83 : 82; j >= 0 && vals[j] > 0; j--) streak++
     byId('h-active').textContent = String(active)
-    var share = byId('h-active-sub'); share.textContent = ''; share.append(h('b', '', Math.round(active / 84 * 100) + '%'), document.createTextNode('of the last 84 days'))
-    byId('h-streak').textContent = plural(streak, 'day')
-    byId('h-streak-sub').textContent = 'longest ' + plural(longest, 'day')
+    var share = byId('h-active-sub'); share.textContent = ''; share.append(h('b', '', Math.round(active / 84 * 100) + '%'), document.createTextNode('，佔近 84 天'))
+    byId('h-streak').textContent = plural(streak, ' 天')
+    byId('h-streak-sub').textContent = '最長 ' + plural(longest, ' 天')
     var cur = inDays(list, days(span())), byDay = {}, best = null
     cur.forEach(function (t) { var k = t.started.slice(0, 10); byDay[k] = (byDay[k] || 0) + t.agentMinutes; if (!best || t.agentMinutes > best.agentMinutes) best = t })
     var busiest = Object.keys(byDay).sort(function (a, b) { return byDay[b] - byDay[a] })[0], facts = byId('facts'); facts.textContent = ''
-    ;[['Busiest day', busiest ? shortDate(busiest) + ' · ' + time(byDay[busiest] * 60000) : '–'],
-      ['Longest session', best ? time(best.agentMinutes * 60000) : '–'],
-      ['Average per session', cur.length ? time(total(cur, METRICS.time.pick) / cur.length) : '–'],
-      ['Average cost per session', cur.length ? money(total(cur, METRICS.cost.pick) / cur.length) : '–']].forEach(function (f) {
+    ;[['最忙的一天', busiest ? shortDate(busiest) + ' · ' + time(byDay[busiest] * 60000) : '–'],
+      ['最長的工作階段', best ? time(best.agentMinutes * 60000) : '–'],
+      ['每個工作階段平均時間', cur.length ? time(total(cur, METRICS.time.pick) / cur.length) : '–'],
+      ['每個工作階段平均花費', cur.length ? money(total(cur, METRICS.cost.pick) / cur.length) : '–']].forEach(function (f) {
       var r = h('div', 'fact'); r.append(h('span', '', f[0]), h('span', 'num', f[1])); facts.append(r)
     })
   }
@@ -438,7 +436,7 @@ const APP = `(function () {
   function card() {
     var list = scope(), n = span(), keys = days(n), cur = inDays(list, keys).filter(function (t) { return !state.hidden[t.project] })
     var projects = names.filter(function (p) { return cur.some(function (t) { return t.project === p }) })
-    byId('c-scope').textContent = (state.project || plural(projects.length, 'project')) + ' · ' + (state.period ? 'last ' + n + ' days' : 'all time')
+    byId('c-scope').textContent = (state.project || plural(projects.length, ' 個專案')) + ' · ' + (state.period ? '近 ' + n + ' 天' : '全部期間')
     byId('c-time').textContent = time(total(cur, METRICS.time.pick))
     byId('c-cost').textContent = money(total(cur, METRICS.cost.pick))
     byId('c-tokens').textContent = tok(total(cur, METRICS.tokens.pick))
@@ -460,13 +458,12 @@ const APP = `(function () {
   function render() { sidebar(); header(); kpis(); chart(); table(); heat(); card() }
 
   function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click() }
-  // The saved card carries its own copy of the logo, so it stands alone.
-  function cardText() { var c = byId('card').cloneNode(true); c.querySelector('defs').append(byId('pt-logo').cloneNode(true)); return new XMLSerializer().serializeToString(c) }
-  function saveSvg() { download(new Blob([cardText()], { type: 'image/svg+xml' }), 'ponytail-card.svg') }
+  function cardText() { return new XMLSerializer().serializeToString(byId('card')) }
+  function saveSvg() { download(new Blob([cardText()], { type: 'image/svg+xml' }), 'task-card.svg') }
   function savePng() {
     var img = new Image()
     img.onload = function () {
-      try { var c = document.createElement('canvas'); c.width = 1200; c.height = 630; c.getContext('2d').drawImage(img, 0, 0); c.toBlob(function (b) { b ? download(b, 'ponytail-card.png') : saveSvg() }) } catch (e) { saveSvg() }
+      try { var c = document.createElement('canvas'); c.width = 1200; c.height = 630; c.getContext('2d').drawImage(img, 0, 0); c.toBlob(function (b) { b ? download(b, 'task-card.png') : saveSvg() }) } catch (e) { saveSvg() }
     }
     img.onerror = saveSvg
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cardText())
@@ -484,29 +481,29 @@ const APP = `(function () {
   byId('share-close').addEventListener('click', function () { byId('share-dialog').close() })
   byId('save-png').addEventListener('click', savePng)
   byId('save-svg').addEventListener('click', saveSvg)
-  var THEMES = ['dark', 'light', 'system']
+  var THEMES = ['dark', 'light', 'system'], THEME_ZH = { dark: '深色', light: '淺色', system: '系統' }
   function applyTheme(choice) {
     document.documentElement.setAttribute('data-theme', choice)
     var b = byId('theme'), next = THEMES[(THEMES.indexOf(choice) + 1) % THEMES.length]
     b.setAttribute('data-choice', choice)
-    b.setAttribute('aria-label', 'Theme: ' + choice + ', switch to ' + next)
-    b.title = 'Theme: ' + choice
+    b.setAttribute('aria-label', '主題：' + THEME_ZH[choice] + '，切換為' + THEME_ZH[next])
+    b.title = '主題：' + THEME_ZH[choice]
   }
   var saved = 'dark'
-  try { saved = localStorage.getItem('ponytail-board-theme') || 'dark' } catch (e) {}
+  try { saved = localStorage.getItem('agent-skills-board-theme') || 'dark' } catch (e) {}
   applyTheme(THEMES.indexOf(saved) >= 0 ? saved : 'dark')
   byId('theme').addEventListener('click', function () {
     var next = THEMES[(THEMES.indexOf(byId('theme').getAttribute('data-choice')) + 1) % THEMES.length]
     applyTheme(next)
-    try { localStorage.setItem('ponytail-board-theme', next) } catch (e) {}
+    try { localStorage.setItem('agent-skills-board-theme', next) } catch (e) {}
   })
 
   render()
 })()`
 
 // The share card stays dark in both themes: an image for X or LinkedIn, not part of the page's look.
-// The page fills its numbers and stream; the logo symbol joins it when the card is saved.
-const SANS = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+// The page fills its numbers and stream.
+const SANS = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif"
 const MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace"
 const cardStat = (y: number, label: string, id: string) =>
   `<text x="760" y="${y}" font-size="20" fill="#8d8b84">${label}</text><text id="${id}" x="1128" y="${y}" text-anchor="end" font-family="${MONO}" font-size="30" fill="#f3f2ee"></text>`
@@ -514,48 +511,47 @@ const CARD = `<svg id="card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120
 <defs>${PALETTE.map((c, i) => `<linearGradient id="cf${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".95"/><stop offset="1" stop-color="${c}" stop-opacity=".55"/></linearGradient>`).join('')}<filter id="cglow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="12"/></filter><radialGradient id="chalo" cx=".62" cy=".8" r=".6"><stop offset="0" stop-color="#5fe08a" stop-opacity=".16"/><stop offset="1" stop-color="#5fe08a" stop-opacity="0"/></radialGradient></defs>
 <rect width="1200" height="630" fill="#070707"/><rect width="1200" height="630" fill="url(#chalo)"/>
 <g id="c-stream"></g><rect y="600" width="1200" height="30" fill="#070707"/>
-<use href="#pt-logo" x="72" y="62" width="48" height="55"/>
-<text x="134" y="98" font-family="${MONO}" font-size="28" font-weight="600" fill="#f3f2ee">ponytail</text>
+<text x="72" y="98" font-size="28" font-weight="600" fill="#f3f2ee">agent-skills 任務看板</text>
 <text id="c-scope" x="1128" y="98" text-anchor="end" font-size="20" fill="#8d8b84"></text>
-<text x="72" y="196" font-size="22" fill="#8d8b84">Agent time</text><text id="c-time" x="66" y="292" font-family="${MONO}" font-size="104" font-weight="600" letter-spacing="-5" fill="#f3f2ee"></text>
-${cardStat(172, 'Cost', 'c-cost')}${cardStat(228, 'Tokens', 'c-tokens')}${cardStat(284, 'Sessions', 'c-sessions')}
-<text x="72" y="621" font-family="${MONO}" font-size="15" fill="#5e5c55">measured in Claude Code</text><text x="1128" y="621" text-anchor="end" font-family="${MONO}" font-size="15" fill="#5fe08a">ponytail.dev</text></svg>`
+<text x="72" y="196" font-size="22" fill="#8d8b84">執行時間</text><text id="c-time" x="66" y="292" font-family="${MONO}" font-size="104" font-weight="600" letter-spacing="-5" fill="#f3f2ee"></text>
+${cardStat(172, '花費', 'c-cost')}${cardStat(228, '權杖', 'c-tokens')}${cardStat(284, '工作階段', 'c-sessions')}
+<text x="72" y="621" font-family="${MONO}" font-size="15" fill="#5e5c55">於 Claude Code 中量測</text></svg>`
 
 // JSON inside a script block: "<" is escaped so no name can close the block.
 const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 
 // Dark, light, system: CSS shows the icon of the current choice.
-const THEME_BUTTON = '<button type="button" class="theme" id="theme" data-choice="dark" aria-label="Theme: dark" title="Theme: dark"><svg class="i-system" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><svg class="i-light" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>'
+const THEME_BUTTON = '<button type="button" class="theme" id="theme" data-choice="dark" aria-label="主題：深色" title="主題：深色"><svg class="i-system" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><svg class="i-light" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>'
 
-// The tab icon: the same face, centred on a square canvas.
-const FAVICON = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-78 0 1241 1241"><g fill="#1d1c1a">${LOGO_PATHS}</g></svg>`)}`
+// The tab icon: a plain filled rounded square.
+const FAVICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1d1c1a"/></svg>')}`
 
 const SEARCH_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
 
 export function boardHtml(tasks: Task[], now: number): string {
   const seg = (attr: string, items: [string, string][], on: string) =>
     items.map(([value, label]) => `<button type="button" data-${attr}="${value}"${value === on ? ' class="on"' : ''}>${label}</button>`).join('')
-  return `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ponytail board</title><link rel="icon" href="${FAVICON}"><style>${CSS}</style></head>
-<body><svg class="sprite" aria-hidden="true" focusable="false"><symbol id="pt-logo" viewBox="${LOGO_VIEWBOX}"><g fill="#1d1c1a">${LOGO_PATHS}</g></symbol></svg>
+  return `<!doctype html><html lang="zh-Hant-TW" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>agent-skills 任務看板</title><link rel="icon" href="${FAVICON}"><style>${CSS}</style></head>
+<body>
 <div class="app">
-<aside class="side"><div class="brand"><span class="logo"><svg viewBox="${LOGO_VIEWBOX}" aria-hidden="true"><use href="#pt-logo"/></svg></span>ponytail</div><div class="side-label">Projects</div><nav id="projects"></nav><div class="side-foot"><div class="foot-text">Local board<br>${esc(day(now))}</div><span class="foot-sep"></span>${THEME_BUTTON}</div></aside>
+<aside class="side"><div class="brand">agent-skills 任務看板</div><div class="side-label">專案</div><nav id="projects"></nav><div class="side-foot"><div class="foot-text">本機看板<br>${esc(day(now))}</div><span class="foot-sep"></span>${THEME_BUTTON}</div></aside>
 <main>
-<div class="top"><div><div class="crumb">Board / <b id="crumb"></b></div><h1 id="title"></h1><p id="subtitle"></p></div>
-<div class="actions"><div class="seg" role="group" aria-label="Period">${seg('period', [['7', '7d'], ['30', '30d'], ['90', '90d'], ['0', 'All']], '30')}</div><button type="button" class="btn" id="share">Share card</button></div></div>
+<div class="top"><div><div class="crumb">看板 / <b id="crumb"></b></div><h1 id="title"></h1><p id="subtitle"></p></div>
+<div class="actions"><div class="seg" role="group" aria-label="期間">${seg('period', [['7', '7 天'], ['30', '30 天'], ['90', '90 天'], ['0', '全部']], '30')}</div><button type="button" class="btn" id="share">分享卡片</button></div></div>
 <section class="kpis" id="kpis"></section>
 <section class="card chart-card"><div class="chart-head"><div><div class="label" id="chart-sub"></div><div class="big num" id="chart-total"></div></div>
-<div class="seg" role="group" aria-label="Metric">${seg('metric', [['time', 'Agent time'], ['cost', 'Cost'], ['tokens', 'Tokens']], 'time')}</div></div>
-<div class="chart-wrap"><svg id="stream" role="img" aria-label="Per project and day"></svg><div class="tip" id="tip" hidden></div></div><div class="legend" id="legend"></div></section>
+<div class="seg" role="group" aria-label="指標">${seg('metric', [['time', '執行時間'], ['cost', '花費'], ['tokens', '權杖']], 'time')}</div></div>
+<div class="chart-wrap"><svg id="stream" role="img" aria-label="依專案與日期"></svg><div class="tip" id="tip" hidden></div></div><div class="legend" id="legend"></div></section>
 <div class="grid2">
-<section class="card list"><div class="list-head"><h3>Sessions<span class="n" id="count"></span></h3><label class="search">${SEARCH_ICON}<input id="q" type="search" placeholder="Search sessions" aria-label="Search sessions"></label></div>
-<div class="table-wrap"><table><thead><tr><th>Session</th><th class="r">Agent time</th><th class="r">Cost</th><th class="r">Tokens</th><th class="r">Turns</th><th>Tests</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-<section class="card heat"><h3>Activity</h3><div class="sub">Agent time per day, last 12 weeks</div><svg id="heat" role="img" aria-label="Agent time per day, last 12 weeks"></svg>
-<div class="heroes"><div><div class="hero-label"><i style="color:#5fe08a">✦</i>Active days</div><div class="hero-value num" id="h-active"></div><div class="hero-sub" id="h-active-sub"></div></div>
-<div><div class="hero-label"><i style="color:#ffd166">◆</i>Streak</div><div class="hero-value num" id="h-streak"></div><div class="hero-sub" id="h-streak-sub"></div></div></div><div id="facts"></div></section>
+<section class="card list"><div class="list-head"><h3>工作階段<span class="n" id="count"></span></h3><label class="search">${SEARCH_ICON}<input id="q" type="search" placeholder="搜尋工作階段" aria-label="搜尋工作階段"></label></div>
+<div class="table-wrap"><table><thead><tr><th>工作階段</th><th class="r">執行時間</th><th class="r">花費</th><th class="r">權杖</th><th class="r">回合</th><th>測試</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section class="card heat"><h3>活動</h3><div class="sub">每日執行時間，近 12 週</div><svg id="heat" role="img" aria-label="每日執行時間，近 12 週"></svg>
+<div class="heroes"><div><div class="hero-label"><i style="color:#5fe08a">✦</i>活躍天數</div><div class="hero-value num" id="h-active"></div><div class="hero-sub" id="h-active-sub"></div></div>
+<div><div class="hero-label"><i style="color:#ffd166">◆</i>連續天數</div><div class="hero-value num" id="h-streak"></div><div class="hero-sub" id="h-streak-sub"></div></div></div><div id="facts"></div></section>
 </div>
-<footer>Measured by ponytail's band in Claude Code. Cost is the API-priced cost Claude Code reports (/cost), not a bill. Nothing here is estimated.</footer>
+<footer>由 agent-skills 任務列於 Claude Code 中量測。花費是 Claude Code 回報（/cost）的 API 計價花費，並非帳單。這裡沒有任何估算值。</footer>
 </main></div>
-<dialog id="share-dialog"><div class="dlg-head"><b>Share card</b><div class="dlg-actions"><button type="button" class="btn" id="save-png">Save PNG</button><button type="button" class="btn" id="save-svg">Save SVG</button><button type="button" class="btn" id="share-close">Close</button></div></div><div class="dlg-body">${CARD}</div></dialog>
+<dialog id="share-dialog"><div class="dlg-head"><b>分享卡片</b><div class="dlg-actions"><button type="button" class="btn" id="save-png">儲存 PNG</button><button type="button" class="btn" id="save-svg">儲存 SVG</button><button type="button" class="btn" id="share-close">關閉</button></div></div><div class="dlg-body">${CARD}</div></dialog>
 <script type="application/json" id="board-data">${json({ now, tasks })}</script>
 <script>${APP}</script></body></html>`
 }

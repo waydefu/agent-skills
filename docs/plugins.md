@@ -32,7 +32,7 @@ Remove with `hermes plugins remove agent-skills`.
 
 ## Task band
 
-In Claude Code (terminal and desktop app, 2.1.290 or later) the plugin draws a row above the prompt: the task's cost, agent time, tokens, reuse of existing code, and whether tests ran after the last change. Details expand it; Review and Audit run `ponytail-review` and `ponytail-audit`; Board opens a local page of every task; Copy puts the task on the clipboard as Markdown. `/task-band off` hides it and `/task-band on` brings it back; with no argument it switches.
+In Claude Code (terminal and desktop app, 2.1.290 or later) the plugin draws a row above the prompt: the task's cost, agent time, tokens, reuse of existing code, and whether tests ran after the last change. Details expand it; Review and Audit run `ponytail-review` and `ponytail-audit`; Board opens a local page of every task; Copy puts the task on the clipboard as Markdown. `/task-band off` hides it and `/task-band on` brings it back; with no argument it switches. The band, its replies and the board page are in Traditional Chinese (Taiwan); the command and level names stay in English.
 
 The Ponytail level is the router's per-task choice by default. The level pill opens auto/off/lite/full/ultra buttons, and `/task-mode <level>` does the same where the band is hidden; `/task-mode` alone shows it. A change reaches the model as a short note sent with the next request, so a click costs no turn; a new thread or a compaction also carries the set level in its system prompt. The router takes it as `mode` until auto. The level stays with the conversation through resume and fork; `/clear` returns to auto. While upstream Ponytail is enabled, `/task-mode` changes nothing and says so.
 

@@ -160,8 +160,12 @@ export const stamp = (ms: number) => {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
+// The ledger keeps these English words (the board's pill reads them); people see testsZh.
 export const testsLabel = (t: Band['tests']) =>
   t.state === 'pass' ? `${t.passed ?? ''} passed`.trim() : t.state === 'fail' ? `${t.failed ?? ''} failed`.trim() : t.state === 'stale' ? 'stale' : 'not run'
+
+export const testsZh = (label: string) =>
+  label.replace('passed', '通過').replace('failed', '失敗').replace('not run', '未執行').replace('stale', '過期')
 
 // Claude Code writes the session's sidebar name into its transcript on every rename.
 export const TITLE_RECORD = '"type":"custom-title"'
@@ -261,22 +265,22 @@ const per = (total: number, n: number) => (n > 0 ? total / n : 0)
 export function markdown(s: Snapshot): string {
   const t = s.tokens
   const rows = [
-    ['Project', s.project],
-    ['Started', s.started],
-    ['Model', s.model || '–'],
-    ['Cost', `$${s.cost.toFixed(2)}${s.lastTurn === null ? '' : ` · last turn $${s.lastTurn.toFixed(2)}`} · ⌀ $${per(s.cost, s.turns).toFixed(2)} / turn`],
-    ['Turns', `${s.turns}`],
-    ['Agent time', `${elapsed(s.agentMs)} · ⌀ ${elapsed(per(s.agentMs, s.turns))} / turn`],
-    ['Tokens', `${fmtTokens(totalTokens(t))} (input ${fmtTokens(t.input)}, output ${fmtTokens(t.output)}, cache read ${fmtTokens(t.cacheRead)}, cache write ${fmtTokens(t.cacheWrite)})`],
-    ['Reuse', `${s.reuse === null ? '–' : `${s.reuse}%`} (${s.reused} used, ${s.created} new)`],
-    ['Callers open', `${s.callersOpen}`],
-    ['Tests', s.tests],
-    ['Ponytail level', s.level || 'auto'],
-    ['Session', `\`${s.session}\``],
+    ['專案', s.project],
+    ['開始', s.started],
+    ['模型', s.model || '–'],
+    ['花費', `$${s.cost.toFixed(2)}${s.lastTurn === null ? '' : ` · 上一回合 $${s.lastTurn.toFixed(2)}`} · 平均 $${per(s.cost, s.turns).toFixed(2)} / 回合`],
+    ['回合', `${s.turns}`],
+    ['執行時間', `${elapsed(s.agentMs)} · 平均 ${elapsed(per(s.agentMs, s.turns))} / 回合`],
+    ['權杖', `${fmtTokens(totalTokens(t))}（輸入 ${fmtTokens(t.input)}、輸出 ${fmtTokens(t.output)}、快取讀取 ${fmtTokens(t.cacheRead)}、快取寫入 ${fmtTokens(t.cacheWrite)}）`],
+    ['重用', `${s.reuse === null ? '–' : `${s.reuse}%`}（重用 ${s.reused}、新增 ${s.created}）`],
+    ['未處理呼叫端', `${s.callersOpen}`],
+    ['測試', testsZh(s.tests)],
+    ['等級', s.level || 'auto'],
+    ['工作階段', `\`${s.session}\``],
   ]
   // Backslashes first, so a name ending in one cannot unescape the pipe after it.
   const cell = (v: string) => v.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')
-  return [`## ${cell(s.name || 'Untitled session')}`, '', '| | |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${cell(v ?? '')} |`)].join('\n')
+  return [`## ${cell(s.name || '未命名工作階段')}`, '', '| | |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${cell(v ?? '')} |`)].join('\n')
 }
 
 export const CSV_HEADER = 'key,started,project,name,cost_usd,turns,agent_minutes,tokens_total,tokens_output,reuse_pct,reused,new,callers_open,tests,level,model'
