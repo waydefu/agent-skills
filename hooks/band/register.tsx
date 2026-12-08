@@ -708,8 +708,8 @@ export const register: Register = (on, options) => {
     const actionNode = (x: (typeof actions)[number]) => <Button key={x.key} plain label={x.label} onPress={x.onPress} />
     const oneLine = levels.reduce((n, m) => n + levelW(m), 0) + actions.reduce((n, x) => n + btnW(x.label), 0) <= width
 
-    // Upstream Ponytail's layout: the levels on the left and the actions at the right end of one row, the
-    // metrics under it. A band too narrow for that row puts the actions on their own lines, still at the right.
+    // Upstream Ponytail's row: the levels on the left and the actions at the right end, 收合 last. A band too
+    // narrow for that row puts the actions on their own lines, still at the right.
     const top = oneLine
       ? [
           <Box key="top" flexDirection="row" alignItems="center" gap={1 + pad} width={width}>
@@ -735,9 +735,10 @@ export const register: Register = (on, options) => {
 
     return stack(
       <Box flexDirection="column" gap={1} width={width}>
-        {top}
         {skills}
         {metrics}
+        {/* Last, like the collapsed row: 收合 lands where 展開 was, at the bottom right, so the pointer stays put. */}
+        {top}
       </Box>
     )
   }).catch(($, e, next) => next(e))

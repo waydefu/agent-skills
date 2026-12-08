@@ -841,6 +841,11 @@ test('upstream layout: levels left and actions right in one row; a wide band lay
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
     for (const key of ['details', 'copy', 'update', 'board', 'mode-auto', 'mode-ultra', 'cat-規劃']) expect(await ui.find({ key })).toBeDefined()
     const top = (await ui.find({ key: 'top' })) as Node | undefined
+    // 收合 is the last button, at the bottom right where the collapsed row's 展開 is.
+    const tree = JSON.stringify(await ui.find({ type: 'Box' }))
+    expect(tree).toContain('"key":"skills"')
+    expect(tree.lastIndexOf('"key":"details"')).toBeGreaterThan(tree.indexOf('"key":"skills"'))
+    expect(tree.match(/"key":"[^"]*"/g)?.filter(k => /"key":"(copy|update|board|details|more|fav-[^"]*)"/.test(k)).at(-1)).toBe('"key":"details"')
     // Categories and skills are labeled and colored apart: 分類 in the accent color, 技能 in bold.
     expect(JSON.stringify(await ui.find({ key: 'cats-0' }))).toContain('"children":["分類"]')
     expect(JSON.stringify(await ui.find({ key: 'skills-0' }))).toContain('"children":["技能"]')
