@@ -207,11 +207,11 @@ test('the band switches between compact and details on terminal and desktop', as
     expect(await ui.find({ key: 'details', text: /展開/ })).toBeDefined()
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
     expect(await ui.find({ key: 'board' })).toBeUndefined()
-    expect(await ui.find({ key: 'mode-ultra' })).toBeUndefined()
+    expect(await ui.find({ key: 'level' })).toBeUndefined()
 
     await ui.press({ key: 'details' })
     expect(await ui.find({ key: 'details', text: /收合/ })).toBeDefined()
-    for (const key of ['copy', 'board', 'category']) expect(await ui.find({ key })).toBeDefined()
+    for (const key of ['copy', 'board', 'category', 'level']) expect(await ui.find({ key })).toBeDefined()
     // No metrics row: the collapsed row and the board have the numbers.
     expect(await ui.find({ type: 'Text', text: /花費/ })).toBeUndefined()
 
@@ -230,7 +230,7 @@ const modeText = async ($: Composer) =>
 const notes = (session: { appended: () => readonly { message: unknown }[] }) =>
   session.appended().map(r => JSON.stringify(r.message))
 
-test('level buttons set the Ponytail level without a turn, and auto hands it back to the router', async ($, on) => {
+test('the level picker sets the Ponytail level without a turn, and auto hands it back to the router', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   const session = mock.session(on)
@@ -245,12 +245,12 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
     expect(await ui.find({ key: 'mode', text: /自動/ })).toBeDefined()
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode' })
-    await ui.press({ key: 'mode-lite' })
+    await ui.select({ key: 'level', value: 'lite' })
     expect(await modeText($)).toContain('mode "lite"')
-    expect(await ui.find({ key: 'mode-lite', text: /● 輕度/ })).toBeDefined()
-    await ui.press({ key: 'mode-auto' })
+    expect(await ui.find({ key: 'level' })).toMatchObject({ type: 'Select', props: { label: '精簡程度', value: 'lite' } })
+    await ui.select({ key: 'level', value: 'auto' })
     expect(await modeText($)).toBeUndefined()
-    await ui.press({ key: 'mode-auto' })
+    await ui.select({ key: 'level', value: 'auto' })
     await ui.press({ key: 'details' })
     await ui.unmount()
   }
@@ -755,7 +755,7 @@ test('a portrait-narrow band keeps collapse, update and every level on screen', 
   for (const width of [36, 50, 160]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     await ui.press({ key: 'details' })
-    for (const key of ['details', 'board', 'update', 'copy', 'mode-auto', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
+    for (const key of ['details', 'board', 'update', 'copy', 'level']) expect(await ui.find({ key })).toBeDefined()
     await ui.press({ key: 'details' })
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
     await ui.unmount()
@@ -821,7 +821,7 @@ test('a desktop spaces its native buttons wider, so a hover fill does not cover 
   expect(await gap('terminal')).toBe(2)
 })
 
-test('details: skill cells that wrap, then the levels and the actions with 收合 last at the right edge', async ($, on) => {
+test('details: skill cells that wrap, then the level picker and the actions with 收合 last at the right edge', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   type Node = { props: Record<string, unknown>; children: { props: { key?: string; width?: number } }[] }
@@ -837,14 +837,10 @@ test('details: skill cells that wrap, then the levels and the actions with 收�
     // Last, as in the collapsed row: 收合 lands where 展開 was.
     const bottom = (await ui.find({ key: 'bottom' })) as Node
     expect(bottom.props).toMatchObject({ flexWrap: 'wrap' })
-    expect(keys(bottom)).toEqual(['levels', 'actions'])
+    expect(keys(bottom)).toEqual(['level', 'actions'])
     const actions = (await ui.find({ key: 'actions' })) as Node
     expect(actions.props).toMatchObject({ flexWrap: 'wrap', justifyContent: 'flex-end', flexGrow: 1 })
     expect(keys(actions)).toEqual(['copy', 'update', 'board', 'details'])
-    // After the 精簡程度 label.
-    expect(keys((await ui.find({ key: 'levels' })) as Node).slice(1)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra'])
-    // The level that stands has the collapsed pill's green dot.
-    expect(await ui.find({ key: 'mode-auto' })).toMatchObject({ children: [{ props: { color: 'success' } }, ' ', '自動'] })
     await ui.unmount()
   }
 })
