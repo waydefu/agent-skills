@@ -16,7 +16,7 @@ A native workflow already on owns delegation. Do not run a competing framework w
 
 - Claude Code: [model configuration](https://code.claude.com/docs/en/model-config), [workflows](https://code.claude.com/docs/en/workflows), [fast mode](https://code.claude.com/docs/en/fast-mode). Ultracode is orchestration, independent of effort in v2.1.284+; legacy launch flag sets xhigh as well. Native workflow size guidance is a target, not a cap. Fast is speed/cost, not stronger reasoning. Subscription Fast uses usage credits per official docs; do not equate Ultra subscription with Ultracode or Fast availability. Observe active model, account caps, effective effort and workflow state through actual supported controls. Do not write settings automatically.
 - OpenAI: [Ultrafast](https://developers.openai.com/api/docs/guides/ultrafast-mode), [reasoning](https://developers.openai.com/api/docs/guides/reasoning). Ultrafast is service tier, separate from effort and agent orchestration, with separate limits; API support does not imply a particular Codex UI/account supports it. For Codex use supported composer/host controls; do not pretend a prompt toggles speed.
-- Antigravity, Hermes, OpenCode, Muse and local models: use supplied live model inventory and verified host capability mapping. No inferred availability based on model display names or upstream examples. Native model-control adapters, provider meters and actual dispatch are not implemented in this pass.
+- Antigravity, Hermes, OpenCode and local models: use supplied live model inventory and verified host capability mapping. No inferred availability based on model display names or upstream examples. Native model-control adapters, provider meters and actual dispatch are not implemented in this pass.
 
 ## Example
 

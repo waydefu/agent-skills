@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 
-export function hookPayload(host,event,context){if(!["claude","codex","muse"].includes(host)||!["SessionStart","SubagentStart"].includes(event)||typeof context!=="string"||!context||context.length>1200)throw new TypeError("invalid hook arguments");return host==="muse"?{additionalContext:context}:{hookSpecificOutput:{hookEventName:event,additionalContext:context}};}
+export function hookPayload(host,event,context){if(!["claude","codex"].includes(host)||!["SessionStart","SubagentStart"].includes(event)||typeof context!=="string"||!context||context.length>1200)throw new TypeError("invalid hook arguments");return {hookSpecificOutput:{hookEventName:event,additionalContext:context}};}
 export function inject(messages,context,version){
   if(!Array.isArray(messages))return false;
   const m=messages.find(m=>(version===1?m?.info?.role:m?.role)==="user");

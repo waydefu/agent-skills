@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import {hookPayload,inject} from '../hooks/core.mjs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const bootstrap=read('../hooks/bootstrap.txt').trim(),worker=read('../hooks/worker.txt').trim();
-function adapterCases(hookPayload,inject,bootstrap,worker){let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error("mismatch");n++;};for(const h of ["claude","codex","muse"]){const x=hookPayload(h,"SessionStart",bootstrap);eq(h==="muse"?x.additionalContext:x.hookSpecificOutput.additionalContext,bootstrap);}eq(hookPayload("claude","SubagentStart",worker).hookSpecificOutput.additionalContext,worker);for(const v of [1,2]){const m=v===1?[{info:{role:"user",id:"msg_base",sessionID:"ses_base"},parts:[{type:"text",text:"hi"}]}]:[{role:"user",content:[{type:"text",text:"hi"}]}];eq(inject(m,bootstrap,v),true);eq(inject(m,bootstrap,v),false);eq((v===1?m[0].parts:m[0].content).length,2);eq(inject([],bootstrap,v),false);}for(const args of [["bad","SessionStart",bootstrap],["claude","bad",bootstrap],["claude","SessionStart","x".repeat(1201)]]){let bad=false;try{hookPayload(...args)}catch(e){bad=e instanceof TypeError}eq(bad,true);}return n;}
+function adapterCases(hookPayload,inject,bootstrap,worker){let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error("mismatch");n++;};for(const h of ["claude","codex"]){const x=hookPayload(h,"SessionStart",bootstrap);eq(x.hookSpecificOutput.additionalContext,bootstrap);}eq(hookPayload("claude","SubagentStart",worker).hookSpecificOutput.additionalContext,worker);for(const v of [1,2]){const m=v===1?[{info:{role:"user",id:"msg_base",sessionID:"ses_base"},parts:[{type:"text",text:"hi"}]}]:[{role:"user",content:[{type:"text",text:"hi"}]}];eq(inject(m,bootstrap,v),true);eq(inject(m,bootstrap,v),false);eq((v===1?m[0].parts:m[0].content).length,2);eq(inject([],bootstrap,v),false);}for(const args of [["bad","SessionStart",bootstrap],["claude","bad",bootstrap],["claude","SessionStart","x".repeat(1201)]]){let bad=false;try{hookPayload(...args)}catch(e){bad=e instanceof TypeError}eq(bad,true);}return n;}
 console.log('PASS: '+adapterCases(hookPayload,inject,bootstrap,worker)+' adapter core assertions');
 const registry=JSON.parse(read('../router/registry.json'));
 for(const [id,v] of Object.entries(registry)){if(!read('../'+v.path).includes('name: '+id))throw Error('missing skill '+id);}
-for(const p of ['.codex-plugin/plugin.json','.antigravity-plugin/plugin.json','.muse-plugin/plugin.json']){const m=JSON.parse(read('../'+p));if(m.name!=='agent-skills'||m.version!=='0.2.0')throw Error(p);}
+for(const p of ['.codex-plugin/plugin.json','.antigravity-plugin/plugin.json']){const m=JSON.parse(read('../'+p));if(m.name!=='agent-skills'||m.version!=='0.2.0')throw Error(p);}
 // Claude derives the plugin version from the pinned commit; a fixed version would block `claude plugin update`.
 {const m=JSON.parse(read('../.claude-plugin/plugin.json'));const k=JSON.parse(read('../.claude-plugin/marketplace.json')).plugins.find(x=>x.name==='agent-skills');if(m.name!=='agent-skills'||'version' in m||!k||'version' in k)throw Error('claude manifest version');}
 console.log('PASS: local paths and manifest identities');
@@ -43,7 +43,7 @@ console.log('PASS: local paths and manifest identities');
  assert.match(bootstrap,/skills\/agent-router\/SKILL\.md/);
  assert.match(bootstrap,/docs\/dynamic-routing\.md/);
  assert.ok(bootstrap.length<=1200);
- for(const host of ['claude','codex','muse']){
+ for(const host of ['claude','codex']){
    for(const event of ['SessionStart','SubagentStart']){
      const result=run(host,event),context=event==='SessionStart'?bootstrap:worker;
      assert.equal(result.status,0,result.stderr);
