@@ -474,7 +474,10 @@ export const register: Register = (on, options) => {
 
     const favs = b.favorites.flatMap(id => CATALOG.filter(s => s.id === id))
     const bodyCols = e.props.bodyColumns
-    const btnW = (label: string) => textCols(label) + 6
+    // A desktop draws each Button natively, its hover fill wider than the label: two more columns between
+    // neighbors keep that fill off the next word.
+    const pad = e.surface === 'desktop' ? 2 : 0
+    const btnW = (label: string) => textCols(label) + 6 + pad
     // Favorites that fit one line next to 任務看板 and 展開; the rest fold into +N.
     let room = bodyCols - btnW('任務看板') - btnW('展開')
     if (favs.reduce((n, s) => n + btnW(s.zh), 0) > room) room -= btnW(`+${favs.length}`)
@@ -537,7 +540,7 @@ export const register: Register = (on, options) => {
       const total = [...status, ...buttons].reduce((n, x) => n + x.w, 0)
       if (total <= bodyCols)
         return stack(
-          <Box flexDirection="row" alignItems="center" gap={2} width={bodyCols}>
+          <Box flexDirection="row" alignItems="center" gap={2 + pad} width={bodyCols}>
             {status.map(x => x.node)}
             <Box flexGrow={1} />
             {buttons.map(x => x.node)}
@@ -547,7 +550,7 @@ export const register: Register = (on, options) => {
       return stack(
         <Box flexDirection="column" width={bodyCols}>
           {lines.map((line, i) => (
-            <Box key={`compact-${i}`} flexDirection="row" alignItems="center" gap={2}>
+            <Box key={`compact-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
               {line.map(x => x.node)}
             </Box>
           ))}
@@ -612,11 +615,11 @@ export const register: Register = (on, options) => {
     const open = b.category || CATEGORIES[0] || ''
     const inOpen = CATALOG.filter(s => s.category === open)
     // Lines that fit the band: the row does not wrap by itself, so a narrow window cut the last categories off.
-    const catRows = pack(CATEGORIES, c => textCols(c) + 5, e.props.bodyColumns - 6)
+    const catRows = pack(CATEGORIES, c => textCols(c) + 5 + pad, e.props.bodyColumns - 6)
     const skills = (
       <Box key="skills" flexDirection="column">
         {catRows.map((line, i) => (
-          <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1}>
+          <Box key={`cats-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
             <Text dimColor>{i === 0 ? '技能' : '    '}</Text>
             {line.map(c => (
               <Button key={`cat-${c}`} plain label={c === open ? `▸${c}` : c} {...(c === open ? {} : { dimColor: true })} onPress={() => pickCategory(c)} />
@@ -626,7 +629,7 @@ export const register: Register = (on, options) => {
         {/* One skill per line with what it does, so a name never has to explain itself. */}
         {inOpen.map(sk =>
           sk.runnable ? (
-            <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1}>
+            <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad}>
               <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
                 <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
               </Button>
@@ -636,7 +639,7 @@ export const register: Register = (on, options) => {
               </Text>
             </Box>
           ) : (
-            <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1}>
+            <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={1 + pad}>
               <Text dimColor>
                 {'  '}
                 {sk.zh}
@@ -661,15 +664,15 @@ export const register: Register = (on, options) => {
     return stack(
       <Box flexDirection="column" gap={1} width={e.props.bodyColumns}>
         {/* Collapse first, so it stays on screen however narrow the window; every row wraps to the band's width. */}
-        {pack(actions, x => textCols(x.label) + 6, e.props.bodyColumns).map((line, i) => (
-          <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2}>
+        {pack(actions, x => btnW(x.label), e.props.bodyColumns).map((line, i) => (
+          <Box key={`actions-${i}`} flexDirection="row" alignItems="center" gap={2 + pad}>
             {line.map(x => (
               <Button key={x.key} plain label={x.label} onPress={x.onPress} />
             ))}
           </Box>
         ))}
-        {pack(['', ...MODES], m => (m === '' ? 10 : textCols(MODE_ZH[m] ?? m) + 4), e.props.bodyColumns).map((line, i) => (
-          <Box key={`modes-${i}`} flexDirection="row" alignItems="center" gap={1}>
+        {pack(['', ...MODES], m => (m === '' ? 10 : textCols(MODE_ZH[m] ?? m) + 4 + pad), e.props.bodyColumns).map((line, i) => (
+          <Box key={`modes-${i}`} flexDirection="row" alignItems="center" gap={1 + pad}>
             {line.map(m =>
               m === '' ? (
                 <Text key="mode-label" dimColor>

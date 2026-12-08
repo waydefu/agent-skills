@@ -816,3 +816,18 @@ test('status lights: the work light turns yellow while Claude works; stars are y
   expect(svg.match(/<circle/g)?.length).toBe(1)
   expect(svg).toContain('.lt .success{')
 })
+
+test('a desktop spaces its native buttons wider, so a hover fill does not cover the next word', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  const gap = async (surface: 'desktop' | 'terminal') => {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+    // The open state is kept across mounts: open it only if the last mount left it closed.
+    if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
+    const row = (await ui.find({ key: 'actions-0' })) as { props: { gap?: number } }
+    await ui.unmount()
+    return row.props.gap
+  }
+  expect(await gap('desktop')).toBe(4)
+  expect(await gap('terminal')).toBe(2)
+})
