@@ -30,6 +30,7 @@ import {
   sessionTitle,
   taskKey,
   testsLabel,
+  testsZh,
   TITLE_RECORD,
   totalTokens,
   upsertCsv,
@@ -105,7 +106,7 @@ async function setLevel($: EngineInterface, level: string) {
   if (before !== level)
     await $.session
       .append({ message: { type: 'user', content: [{ type: 'text', text: levelText(level) }] } })
-      .catch(() => $.ui.status('band: could not tell the model the new level'))
+      .catch(() => $.ui.status('任務列：無法通知模型新的等級'))
 }
 
 const storedHidden = async ($: EngineInterface) => (await $.store.get('hidden')) === true
@@ -170,11 +171,14 @@ async function writeBoard($: EngineInterface, dir: string) {
 }
 
 // Builds the board fresh and opens it in the browser.
-async function openBoard($: EngineInterface) {
+// Returns the file and whether the opener reported success; an opener can succeed and still show nothing
+// (an HTML handler that cannot read local files), so the person is always told where the file is.
+async function openBoard($: EngineInterface): Promise<{ file: string; opened: boolean }> {
   const file = await writeBoard($, await ledgerDir($))
   const windows = (await $.env.get('OS')) === 'Windows_NT'
   const mac = !windows && (await $.process.run(['uname'])).stdout.trim() === 'Darwin'
-  await $.process.run(windows ? ['cmd', '/c', 'start', '', file] : [mac ? 'open' : 'xdg-open', file])
+  const run = await $.process.run(windows ? ['cmd', '/c', 'start', '', file] : [mac ? 'open' : 'xdg-open', file])
+  return { file, opened: run.exitCode === 0 }
 }
 
 // Sets the band up for a session (project, task row, cost baseline); returns the definitions that exist now.
@@ -200,8 +204,8 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     known = await start($)
     // A refused registration leaves the band drawing; only the command is missing.
-    await $.command.register({ name: 'task-mode', description: 'Set the Ponytail level for this session (auto, off, lite, full, ultra); no argument shows it', argumentHint: '[auto|off|lite|full|ultra]' }).catch(() => undefined)
-    await $.command.register({ name: 'task-band', description: 'Show or hide the task band above the prompt (on, off, or no argument to switch)' }).catch(() => undefined)
+    await $.command.register({ name: 'task-mode', description: '設定本次工作階段的等級（auto、off、lite、full、ultra）；不帶參數則顯示目前等級', argumentHint: '[auto|off|lite|full|ultra]' }).catch(() => undefined)
+    await $.command.register({ name: 'task-band', description: '顯示或隱藏輸入框上方的任務列（on、off；不帶參數則切換）' }).catch(() => undefined)
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -209,13 +213,13 @@ export const register: Register = (on, options) => {
     const arg = e.args.trim().toLowerCase()
     if (arg === '') {
       const level = await read($, mode)
-      return { text: `Ponytail level: ${level || 'auto (the router picks per task)'}.` }
+      return { text: `等級：${level || 'auto（由路由器依任務決定）'}。` }
     }
-    if (!MODES.includes(arg)) return { text: `Usage: /task-mode ${MODES.join('|')}` }
-    if (await upstreamBand($)) return { text: 'Upstream Ponytail is enabled and sets the level; /task-mode works once it is disabled.' }
+    if (!MODES.includes(arg)) return { text: `用法：/task-mode ${MODES.join('|')}` }
+    if (await upstreamBand($)) return { text: '上游 Ponytail 外掛已啟用並負責設定等級；停用後 /task-mode 才會生效。' }
     await setLevel($, arg === 'auto' ? '' : arg)
-    return { text: arg === 'auto' ? 'Ponytail level: auto; the router picks per task.' : `Ponytail level set to ${arg} for this session.` }
-  }).catch(() => ({ text: 'task-mode: could not change the level.' }))
+    return { text: arg === 'auto' ? '等級：auto；由路由器依任務決定。' : `本次工作階段的等級已設為 ${arg}。` }
+  }).catch(() => ({ text: 'task-mode：無法變更等級。' }))
 
   // A new thread or a compaction starts with the set level in its system prompt.
   on('prompt.compose', async ($, e, next) => {
@@ -227,13 +231,13 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'task-band' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
-    if (!['', 'on', 'off'].includes(arg)) return { text: 'Usage: /task-band [on|off]; no argument switches.' }
+    if (!['', 'on', 'off'].includes(arg)) return { text: '用法：/task-band [on|off]；不帶參數則切換。' }
     const hidden = arg === 'off' ? true : arg === 'on' ? false : !(await load($)).hidden
     await update($, band, b => ({ ...EMPTY, ...b, hidden }))
     // The row follows the choice in this session even where the store refuses to keep it.
     const kept = await $.store.set('hidden', hidden).then(() => true, () => false)
-    return { text: `Task band ${hidden ? 'hidden' : 'shown'}${kept ? '.' : ' for this session; the setting could not be saved.'}` }
-  }).catch(() => ({ text: 'task-band: could not change the band.' }))
+    return { text: `任務列已${hidden ? '隱藏' : '顯示'}${kept ? '。' : '（僅限本次工作階段，設定無法儲存）。'}` }
+  }).catch(() => ({ text: 'task-band：無法變更任務列。' }))
 
   // /clear and /resume go on under another session id with an empty band and no session.start, so the band showed
   // nothing of the new session until the first turn ended. Set it up again once a command has moved the session.
@@ -356,7 +360,7 @@ export const register: Register = (on, options) => {
         openCallers: open,
       }
     })
-    if (!(await upstreamBand($))) await record($, b, options).catch(() => $.ui.status('band: could not write the task ledger'))
+    if (!(await upstreamBand($))) await record($, b, options).catch(() => $.ui.status('任務列：無法寫入任務紀錄'))
 
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -375,7 +379,7 @@ export const register: Register = (on, options) => {
     const last = b.turnCosts[b.turnCosts.length - 1]
 
     const level = await read($, mode)
-    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('band: could not change the level'))
+    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
     const shown = level || 'auto'
     const toggle = async () => {
       await update($, band, x => ({ ...x, details: !x.details }))
@@ -383,10 +387,14 @@ export const register: Register = (on, options) => {
     }
     const review = () => run($, 'agent-skills:ponytail-review')
     const audit = () => run($, 'agent-skills:ponytail-audit')
-    const board = () => openBoard($).catch(() => $.ui.toast('band: could not open the board'))
+    const board = () =>
+      openBoard($).then(
+        ({ file, opened }) => $.ui.toast(opened ? `看板已交給系統開啟：${file}` : `無法開啟看板，檔案在 ${file}`),
+        () => $.ui.toast('任務列：無法開啟看板'),
+      )
     const copy = async () => {
       const done = await $.ui.copy({ text: markdown(snapshot(await load($), startedAt, await read($, mode))), surface: e.surface })
-      $.ui.toast(done.isCopied ? 'Task copied as Markdown' : `Copy failed: ${done.reason}`)
+      $.ui.toast(done.isCopied ? '已複製任務（Markdown）' : `複製失敗：${done.reason}`)
     }
 
     const { Box, Text, Button } = $.ui.resolve(e)
@@ -394,11 +402,11 @@ export const register: Register = (on, options) => {
 
     const testsText =
       b.tests.state === 'pass'
-        ? `✓ ${b.tests.passed ?? ''} tests`
+        ? `✓ ${b.tests.passed ?? ''} 通過`
         : b.tests.state === 'fail'
-          ? `✗ ${b.tests.failed ?? ''} failed`
+          ? `✗ ${b.tests.failed ?? ''} 失敗`
           : b.tests.state === 'stale'
-            ? 'no test since change'
+            ? '變更後未測試'
             : ''
     const testsColor = b.tests.state === 'pass' ? 'success' : b.tests.state === 'fail' ? 'error' : undefined
     const dupe = b.dupes[0]
@@ -413,49 +421,49 @@ export const register: Register = (on, options) => {
             <Text color={level === '' ? 'inactive' : 'suggestion'}>●</Text> {shown}
           </Button>
           <Text>${b.spent.toFixed(2)}</Text>
-          {last !== undefined && <Text dimColor>last ${last.toFixed(2)}</Text>}
+          {last !== undefined && <Text dimColor>上回 ${last.toFixed(2)}</Text>}
           <Text dimColor>{elapsed(b.busyMs)}</Text>
-          {reuse !== undefined && <Text>{reuse}% reuse</Text>}
-          {hasDupes && <Text color="warning">{b.dupes.length} duplicate?</Text>}
-          {hasOpen && <Text color="warning">⚠ {b.openCallers.length} callers open</Text>}
+          {reuse !== undefined && <Text>重用 {reuse}%</Text>}
+          {hasDupes && <Text color="warning">{b.dupes.length} 項重複？</Text>}
+          {hasOpen && <Text color="warning">⚠ {b.openCallers.length} 個呼叫端未處理</Text>}
           {testsText !== '' && (
             <Text color={testsColor} dimColor={b.tests.state === 'stale'}>
               {testsText}
             </Text>
           )}
           <Box flexGrow={1} />
-          <Button key="review" plain label="Review" onPress={review} />
-          <Button key="audit" plain label="Audit" onPress={audit} />
-          <Button key="board" plain label="Board" onPress={board} />
-          <Button key="details" plain label="Details" onPress={toggle} />
+          <Button key="review" plain label="審查" onPress={review} />
+          <Button key="audit" plain label="稽核" onPress={audit} />
+          <Button key="board" plain label="看板" onPress={board} />
+          <Button key="details" plain label="詳情" onPress={toggle} />
         </Box>
       )
     }
 
     // Only columns that say something; callers and tests appear once there is something to report.
     const cols: Col[] = [
-      { key: 'cost', label: 'cost', value: `$${b.spent.toFixed(2)}`, sub: last === undefined ? '' : `last $${last.toFixed(2)} · ⌀ $${avg.toFixed(2)}` },
-      { key: 'tokens', label: 'tokens', value: fmtTokens(totalTokens(b.tokens)), sub: `${fmtTokens(b.tokens.output)} out · ${b.turns} ${b.turns === 1 ? 'turn' : 'turns'}` },
-      { key: 'time', label: 'agent time', value: elapsed(b.busyMs), sub: b.turns > 0 ? `⌀ ${elapsed(b.busyMs / b.turns)} / turn` : '' },
+      { key: 'cost', label: '花費', value: `$${b.spent.toFixed(2)}`, sub: last === undefined ? '' : `上回 $${last.toFixed(2)} · 平均 $${avg.toFixed(2)}` },
+      { key: 'tokens', label: 'Token', value: fmtTokens(totalTokens(b.tokens)), sub: `輸出 ${fmtTokens(b.tokens.output)} · ${b.turns} 回合` },
+      { key: 'time', label: '執行時間', value: elapsed(b.busyMs), sub: b.turns > 0 ? `平均 ${elapsed(b.busyMs / b.turns)} / 回合` : '' },
     ]
     if (b.reused.length + b.created.length > 0) {
       cols.push({
         key: 'reuse',
-        label: 'reuse',
-        value: reuse === undefined ? `${b.created.length} new` : `${reuse}%`,
-        sub: dupe ? `${dupe.name} ≈ ${dupe.like}` : reuse === undefined ? `${b.reused.length} reused` : `${b.reused.length} used · ${b.created.length} new`,
+        label: '重用',
+        value: reuse === undefined ? `${b.created.length} 新增` : `${reuse}%`,
+        sub: dupe ? `${dupe.name} ≈ ${dupe.like}` : reuse === undefined ? `${b.reused.length} 重用` : `${b.reused.length} 重用 · ${b.created.length} 新增`,
         tone: hasDupes ? 'warning' : undefined,
       })
     }
     if (hasOpen) {
-      cols.push({ key: 'callers', label: 'callers', value: `${b.openCallers.length} open`, sub: b.openCallers.slice(0, 2).join(', '), tone: 'warning' })
+      cols.push({ key: 'callers', label: '呼叫端', value: `${b.openCallers.length} 未處理`, sub: b.openCallers.slice(0, 2).join(', '), tone: 'warning' })
     }
     if (b.tests.state !== 'none') {
       cols.push({
         key: 'tests',
-        label: 'tests',
-        value: testsLabel(b.tests),
-        sub: b.tests.state === 'pass' ? 'after last change' : b.tests.state === 'fail' ? 'last run' : 'code changed since',
+        label: '測試',
+        value: testsZh(testsLabel(b.tests)),
+        sub: b.tests.state === 'pass' ? '最後變更之後' : b.tests.state === 'fail' ? '上次執行' : '之後程式碼有變更',
         tone: b.tests.state === 'pass' ? 'success' : b.tests.state === 'fail' ? 'error' : undefined,
       })
     }
@@ -498,11 +506,11 @@ export const register: Register = (on, options) => {
             />
           ))}
           <Box flexGrow={1} />
-          <Button key="copy" plain label="Copy" onPress={copy} />
-          <Button key="review" plain label="Review" onPress={review} />
-          <Button key="audit" plain label="Audit" onPress={audit} />
-          <Button key="board" plain label="Board" onPress={board} />
-          <Button key="details" plain label="Compact" onPress={toggle} />
+          <Button key="copy" plain label="複製" onPress={copy} />
+          <Button key="review" plain label="審查" onPress={review} />
+          <Button key="audit" plain label="稽核" onPress={audit} />
+          <Button key="board" plain label="看板" onPress={board} />
+          <Button key="details" plain label="精簡" onPress={toggle} />
         </Box>
         {metrics}
       </Box>
