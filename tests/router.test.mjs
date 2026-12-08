@@ -113,6 +113,8 @@ const legacyReview=fromCli({kind:"review",fictionProse:true});
 assert.equal(legacyReview.reviewScope,undefined);
 assert.deepEqual(legacyReview.skills,["fiction-prose-craft","review-work","ponytail-review"]);
 assert.deepEqual(legacyReview.phases.map(x=>x.phase),["design","review"]);
+assert.ok(legacyReview.checks.includes("declare-review-scope"));
+for(const r of [prose,technical,mixedReview,fromCli({kind:"review"}),fromCli({kind:"fiction",fictionProse:true})])assert.ok(!r.checks.includes("declare-review-scope"));
 const deepProse=scopedReview("fiction",{deepReview:true});
 assert.ok(deepProse.checks.includes("deep-plot-pov-and-continuity-review"));
 assert.ok(!deepProse.checks.includes("deep-structural-and-security-review"));

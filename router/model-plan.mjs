@@ -3,7 +3,7 @@ export function modelPlan(task,route,config){
   const isObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
   const fail=msg=>{throw new TypeError(msg);};
   const strict=(o,keys,label)=>{if(!isObj(o)||Object.keys(o).some(k=>!keys.includes(k)))fail("invalid "+label);};
-  strict(config,["host","models","currentModel","mode","orchestrator","speed","effort","premiumAuthorized","fallbackAuthorized","budgetLimit","usedUnits","maxWorkers","maxConcurrent","retryReserve","lanes","rolePreferences"],"execution config");
+  strict(config,["host","models","currentModel","mode","orchestrator","speed","effort","premiumAuthorized","fallbackAuthorized","budgetLimit","usedUnits","maxWorkers","maxConcurrent","retryReserve","lanes","rolePreferences","resources"],"execution config");
   const h=config.host;
   strict(h,["delegation","perAgentModel","effortControl","speedControl","nativeState","observedSpeed"],"host");
   for(const k of ["delegation","perAgentModel","effortControl","speedControl"])if(typeof h[k]!=="boolean")fail("missing verified host "+k);
@@ -19,6 +19,7 @@ export function modelPlan(task,route,config){
   const limit=config.budgetLimit??null,used=config.usedUnits??0,maxWorkers=config.maxWorkers??2,maxConcurrent=config.maxConcurrent??2,retryReserve=config.retryReserve??0;
   const uint=x=>Number.isSafeInteger(x)&&x>=0;
   if((limit!==null&&!uint(limit))||![used,maxWorkers,maxConcurrent,retryReserve].every(uint)||maxWorkers>100||maxConcurrent>100||retryReserve>10)fail("invalid budget or worker bounds");
+  const resources="resources" in config?resourceCaps(config.resources,fail,strict,uint):null;
   if(!Array.isArray(config.models)||config.models.length>100||typeof config.currentModel!=="string"||!config.currentModel)fail("invalid model registry");
   const ids=new Set();
   for(const m of config.models){
@@ -33,7 +34,7 @@ export function modelPlan(task,route,config){
   for(const l of lanes){strict(l,["id","role"],"lane");if(typeof l.id!=="string"||!l.id||laneIds.has(l.id)||!["research","implementation"].includes(l.role))fail("invalid or duplicate lane");laneIds.add(l.id);}
   const blockers=new Set(route.blockers),notes=[],assignments=[];
   const mandatory=route.independentReview==="required";
-  const result=()=>({requestedMode:mode,plannedMode:assignments.length===0?"unresolved":new Set(assignments.map(x=>x.model)).size>1?"heterogeneous":assignments.length>1?"homogeneous":"single",orchestrator:owner,assignments,estimatedUnits:estimate,budgetLimit:limit,usedUnits:used,maxConcurrent:concurrency,blockers:[...blockers],notes,advisoryOnly:true,dispatchAuthorized:false});
+  const result=()=>({...(resources&&{resources}),requestedMode:mode,plannedMode:assignments.length===0?"unresolved":new Set(assignments.map(x=>x.model)).size>1?"heterogeneous":assignments.length>1?"homogeneous":"single",orchestrator:owner,assignments,estimatedUnits:estimate,budgetLimit:limit,usedUnits:used,maxConcurrent:concurrency,blockers:[...blockers],notes,advisoryOnly:true,dispatchAuthorized:false});
   let owner="framework",estimate=null,concurrency=0;
   const profileFor=role=>({effort:overrides[role]?.effort??effort,speed:overrides[role]?.speed??speed});
   const requestsPremium=profiles=>profiles.some(p=>["fast","ultrafast"].includes(p.speed)||(p.speed==="inherit"&&["fast","ultrafast"].includes(h.observedSpeed)));
@@ -71,7 +72,9 @@ export function modelPlan(task,route,config){
   if(requestsPremium(requestedProfiles)&&!config.premiumAuthorized){blockers.add("premium-speed-not-authorized");return result();}
   if(requestedProfiles.some(p=>p.speed!=="inherit")&&!h.speedControl){blockers.add("speed-control-unavailable");return result();}
   if(requestedProfiles.some(p=>p.effort!=="inherit")&&!h.effortControl){blockers.add("effort-control-unavailable");return result();}
-  if(tasks.length-1>maxWorkers||((tasks.length>1)&&maxConcurrent===0)){blockers.add("worker-budget-exceeded");return result();}
+  if(resources&&tasks.length>1&&resources.maxWorkers===0)blockers.add(resources.status==="fresh"?"resource-tier-allows-no-workers":"resource-facts-"+resources.status);
+  const workerCap=Math.min(maxWorkers,resources?.maxWorkers??maxWorkers),concurrentCap=Math.min(maxConcurrent,resources?.maxConcurrent??maxConcurrent);
+  if(tasks.length-1>workerCap||((tasks.length>1)&&concurrentCap===0)){blockers.add("worker-budget-exceeded");return result();}
   const topology=mode==="single"||mode==="homogeneous"||!h.perAgentModel?"same":"flexible";
   if(mode==="heterogeneous"&&!h.perAgentModel){if(!config.fallbackAuthorized){blockers.add("per-agent-model-control-unavailable");return result();}notes.push("Explicit fallback to one model; heterogeneous control unavailable.");}
   const alternatives=new Map();
@@ -125,6 +128,27 @@ export function modelPlan(task,route,config){
   if(estimate===null)notes.push("No complete comparable cost estimate; do not claim savings.");
   if(assignments.some(a=>a.speed==="inherit"))notes.push("Inherited speed is observed by host, not switched by planner; verify premium authorization before executing.");
   if(assignments.some(a=>a.effort==="inherit"))notes.push("Inherited effort is not a known numeric reasoning budget.");
-  concurrency=Math.min(maxConcurrent,Math.max(0,assignments.length-1));
+  concurrency=Math.min(concurrentCap,Math.max(0,assignments.length-1));
   return result();
+}
+
+// Caller-measured resource facts (#41). The planner never measures; the device owner supplies
+// the facts and its own tier table. Stale, missing or contradictory facts allow no workers.
+function resourceCaps(r,fail,strict,uint){
+  strict(r,["now","maxAgeSeconds","memAvailableMB","tiers"],"resources");
+  const now=Date.parse(r.now),maxAge=r.maxAgeSeconds??300;
+  if(typeof r.now!=="string"||Number.isNaN(now)||!uint(maxAge))fail("invalid resources clock");
+  if(!Array.isArray(r.tiers)||!r.tiers.length||r.tiers.length>20)fail("invalid resource tiers");
+  for(const t of r.tiers){strict(t,["minMemAvailableMB","maxWorkers","maxConcurrent"],"resource tier");if(![t.minMemAvailableMB,t.maxWorkers,t.maxConcurrent].every(uint)||t.maxWorkers>100||t.maxConcurrent>100)fail("invalid resource tier");}
+  if(new Set(r.tiers.map(t=>t.minMemAvailableMB)).size!==r.tiers.length)fail("duplicate resource tier");
+  const none=status=>({status,memAvailableMB:null,tier:null,maxWorkers:0,maxConcurrent:0});
+  const m=r.memAvailableMB;
+  if(m===undefined)return none("missing");
+  strict(m,["value","source","observedAt"],"memAvailableMB fact");
+  const at=Date.parse(m.observedAt);
+  if(!uint(m.value)||typeof m.source!=="string"||!m.source||typeof m.observedAt!=="string"||Number.isNaN(at))fail("invalid memAvailableMB fact");
+  if(at>now)return none("contradictory");
+  if(now-at>maxAge*1000)return none("stale");
+  const tier=[...r.tiers].sort((a,b)=>b.minMemAvailableMB-a.minMemAvailableMB).find(t=>m.value>=t.minMemAvailableMB);
+  return tier?{status:"fresh",memAvailableMB:m.value,tier:tier.minMemAvailableMB,maxWorkers:tier.maxWorkers,maxConcurrent:tier.maxConcurrent}:{...none("fresh"),memAvailableMB:m.value};
 }

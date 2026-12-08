@@ -59,6 +59,8 @@ export function route(input) {
   if(k==="fiction"||f.fictionProse||proseReview){add("fiction-prose-craft");checks.add("preserve-story-facts-and-voice");}
   if(proseReview)checks.add("review-prose-coherence-and-voice");
   if(scope==="mixed")checks.add("bind-prose-and-code-review-targets");
+  // Unscoped prose hint on a review cannot tell manuscript-only from mixed; keep both reviews, ask for the scope.
+  if(!scoped&&f.fictionProse===true&&["review","audit","feedback"].includes(k))checks.add("declare-review-scope");
   if(k==="repository-scout"){add("repository-scout");checks.add("pin-revision-and-trace-source");}
   if(k==="migration"){add("safe-migration");checks.add("coexistence-rollback-and-consumer-evidence");}
   if(f.variantRisk&&["bug","ci"].includes(k)){if(f.rootCauseConfirmed){add("variant-analysis");checks.add("classify-sibling-defects");}else checks.add("confirm-root-cause-before-variant-search");}
