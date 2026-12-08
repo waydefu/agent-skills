@@ -19,6 +19,7 @@ Origin: `f8-workstation` skills are the user's own working procedures for the PO
 | [resume-triage](resume-triage/SKILL.md) | 沒有上下文就接手工作時的快速分流：先讀哪些檔、確認什麼。 | Use when resuming work with no context. | f8-workstation | MIT |
 | [serena-projects](serena-projects/SKILL.md) | 設定 Serena 專案、記憶與索引。 | Use when setting up Serena projects, memories, indexes. | f8-workstation | repository MIT |
 | [native-crash-triage](native-crash-triage/SKILL.md) | 原生程式崩潰卻沒有 tombstone 時，從 log 反推原因。 | Use when a native crash has no tombstone. Triage from logs. | f8-workstation | MIT |
+| [upstream-control-builds](upstream-control-builds/SKILL.md) | 經 fork CI 建出可驗證的對照（control）二進位：綁定確切來源、髒工作樹與跨主機資格檢查點。 | Use when building a verified control binary via fork CI. | f8-workstation | MIT |
 | [desktop-state-forensics](desktop-state-forensics/SKILL.md) | 桌面狀態被還原、或 AI 編碼程式不吃記憶／規則時，查權威儲存、快取、專案綁定與實際生效的上下文。 | Use when desktop state reverts or an AI coding app ignores memory/rules. Audit authoritative stores, caches, project binding, and effective context before changing anything. | f8-workstation | MIT |
 | [linux-desktop-setup](linux-desktop-setup/SKILL.md) | 設定 Linux 桌面工具與 GUI 自動化。 | Use when configuring Linux desktop tools or GUI automation. | f8-workstation | MIT |
 | [blocked-page-recovery](blocked-page-recovery/SKILL.md) | 抓取失敗（403／429、付費牆、WAF、機器人牆）時的繞行與復原流程。 | Use when a fetch fails: 403/429, paywall, WAF, bot wall. | Hermes Agent | MIT |
