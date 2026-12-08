@@ -81,7 +81,7 @@ describe('metrics', () => {
   })
 
   const BASE: Band = {
-    level: 'full', model: 'claude-opus-5-5', cost: 31.9, spent: 3.1, turns: 6, turnCosts: [0.42], tokens: { input: 5000, output: 85_000, cacheRead: 1_100_000, cacheWrite: 10_000 },
+    model: 'claude-opus-5-5', cost: 31.9, spent: 3.1, turns: 6, turnCosts: [0.42], tokens: { input: 5000, output: 85_000, cacheRead: 1_100_000, cacheWrite: 10_000 },
     busyMs: 1_560_000, name: 'Fix the cart | totals, again', project: 'shop', session: '4c69e3db-57a0', transcript: '', reused: ['to_cents'], created: [], dupes: [],
     removed: [], openCallers: [], tests: { state: 'pass', passed: 14 }, details: false, hidden: false,
   }
@@ -241,10 +241,14 @@ type Composer = { prompt: { compose: (facts: never) => Promise<{ sections: reado
 const FACTS = { model: 'claude-test', promptModel: 'claude-test', surfaces: [], tools: [], outputStyle: null, traits: [] }
 const modeText = async ($: Composer) =>
   (await $.prompt.compose(FACTS as never)).sections.find(x => x.id === 'agent-skills:task-mode')?.text
+// The rows the band appended: how a level set mid-thread reaches the model.
+const notes = (session: { appended: () => readonly { message: unknown }[] }) =>
+  session.appended().map(r => JSON.stringify(r.message))
 
 test('level buttons set the Ponytail level without a turn, and auto hands it back to the router', async ($, on) => {
   mock.clock(on)
   mock.store(on)
+  const session = mock.session(on)
   on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
   const sent: string[] = []
   on('command.run', ($, e) => {
@@ -261,15 +265,23 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
     expect(await ui.find({ key: 'mode-lite', props: { variant: 'primary' } } as never)).toBeDefined()
     await ui.press({ key: 'mode-auto' })
     expect(await modeText($)).toBeUndefined()
+    await ui.press({ key: 'mode-auto' })
     await ui.press({ key: 'details' })
     await ui.unmount()
   }
   expect(sent).toEqual([])
+  // One row per change, none for a click that changes nothing.
+  const rows = notes(session)
+  expect(rows).toHaveLength(4)
+  expect(rows[0]).toContain('"type":"user"')
+  expect(rows[0]).toContain('mode \\"lite\\"')
+  expect(rows[1]).toContain('back to auto')
 })
 
 test('/task-mode sets, shows and clears the level, and refuses others', async ($, on) => {
   mock.clock(on)
   mock.store(on)
+  const session = mock.session(on)
   on('prompt.compose', () => ({ sections: [] }) as never)
   const run = async (args: string) => (await $.command.run({ command: 'task-mode', args } as never)).text
   expect(await run('')).toContain('auto')
@@ -281,6 +293,10 @@ test('/task-mode sets, shows and clears the level, and refuses others', async ($
   expect(await ui.find({ key: 'mode', text: /ultra/ })).toBeDefined()
   expect(await run('auto')).toContain('auto')
   expect(await modeText($)).toBeUndefined()
+  const rows = notes(session)
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toContain('mode \\"ultra\\"')
+  expect(rows[1]).toContain('back to auto')
   await ui.unmount()
 })
 
@@ -545,8 +561,10 @@ test('while upstream Ponytail is enabled the band neither draws, sets the level 
   })
   on('turn.complete', () => ({ text: '' }))
   on('prompt.compose', () => ({ sections: [] }) as never)
-  await $.command.run({ command: 'task-mode', args: 'lite' } as never)
+  const session = mock.session(on)
+  expect((await $.command.run({ command: 'task-mode', args: 'lite' } as never)).text).toContain('Upstream Ponytail is enabled')
   expect(await modeText($)).toBeUndefined()
+  expect(notes(session)).toEqual([])
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   expect(await ui.find({ key: 'board' })).toBeUndefined()
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)
@@ -555,7 +573,9 @@ test('while upstream Ponytail is enabled the band neither draws, sets the level 
 })
 
 test('the Markdown export escapes backslashes before pipes, so a name cannot break the table', () => {
-  const b: Band = { level: '', model: '', cost: 0, spent: 0, turns: 0, turnCosts: [], tokens: NO_TOKENS, busyMs: 0, name: 'a\\|b', project: 'p', session: 's', transcript: '',
+  const b: Band = { model: '', cost: 0, spent: 0, turns: 0, turnCosts: [], tokens: NO_TOKENS, busyMs: 0, name: 'a\\|b', project: 'p', session: 's', transcript: '',
     reused: [], created: [], dupes: [], removed: [], openCallers: [], tests: { state: 'none' }, details: false, hidden: false }
   expect(markdown(snapshot(b, 0)).split('\n')[0]).toBe('## a\\\\\\|b')
+  expect(markdown(snapshot(b, 0))).toContain('| Ponytail level | auto |')
+  expect(markdown(snapshot(b, 0, 'lite'))).toContain('| Ponytail level | lite |')
 })
