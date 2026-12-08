@@ -260,12 +260,12 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
   })
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    expect(await ui.find({ key: 'mode', text: /auto/ })).toBeDefined()
+    expect(await ui.find({ key: 'mode', text: /自動/ })).toBeDefined()
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode' })
     await ui.press({ key: 'mode-lite' })
     expect(await modeText($)).toContain('mode "lite"')
-    expect(await ui.find({ key: 'mode-lite', props: { variant: 'primary' } } as never)).toBeDefined()
+    expect(await ui.find({ key: 'mode-lite', text: /● 輕度/ })).toBeDefined()
     await ui.press({ key: 'mode-auto' })
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode-auto' })
@@ -293,7 +293,7 @@ test('/task-mode sets, shows and clears the level, and refuses others', async ($
   expect(await run('')).toBe('等級：ultra。')
   expect(await modeText($)).toContain('mode "ultra"')
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  expect(await ui.find({ key: 'mode', text: /ultra/ })).toBeDefined()
+  expect(await ui.find({ key: 'mode', text: /最嚴/ })).toBeDefined()
   expect(await run('auto')).toContain('auto')
   expect(await modeText($)).toBeUndefined()
   const rows = notes(session)
@@ -497,7 +497,7 @@ test('details browse skills by category; a star puts a skill on the compact row'
     await ui.press({ key: 'details' })
     expect(await ui.find({ key: 'cat-除錯' })).toBeDefined()
     await ui.press({ key: 'cat-除錯' })
-    expect(await ui.find({ key: 'cat-除錯', props: { variant: 'primary' } } as never)).toBeDefined()
+    expect(await ui.find({ key: 'cat-除錯', text: /▸除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-evidence-first-debugging', text: /先取證再除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
     await ui.press({ key: 'run-variant-analysis' })
@@ -740,4 +740,40 @@ test('pack keeps every line within the limit and the order unchanged', () => {
   expect(lines).toEqual([['審查與驗證', 'Ponytail'], ['Git 與 CI', '規劃']])
   expect(pack(['x'.repeat(50)], (c: string) => c.length, 10)).toEqual([['x'.repeat(50)]])
   expect(pack([], () => 1, 10)).toEqual([])
+})
+
+test('a portrait-narrow band keeps collapse, update and every level on screen', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  for (const width of [36, 50, 160]) {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
+    await ui.press({ key: 'details' })
+    for (const key of ['details', 'board', 'update', 'copy', 'mode-auto', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
+    if (width === 36) expect(await ui.find({ key: 'actions-1' })).toBeDefined()
+    if (width === 160) expect(await ui.find({ key: 'actions-1' })).toBeUndefined()
+    await ui.press({ key: 'details' })
+    expect(await ui.find({ key: 'copy' })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('an update cut off mid-run does not leave the button stuck on 更新中', async ($, on) => {
+  let now = 1_000_000
+  on('clock.now', () => ({ value: now }) as never)
+  mock.store(on)
+  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+  on('fs.read', () => ({ value: '#!/bin/sh' }) as never)
+  // A check that never returns: the band is unloaded before it ends.
+  on('process.run', () => new Promise(() => {}) as never)
+  on('ui.toast', () => ({ value: undefined }))
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await ui.press({ key: 'details' })
+  void ui.press({ key: 'update' })
+  await new Promise(r => setTimeout(r, 50))
+  expect(await ui.find({ key: 'update', text: /更新中/ })).toBeDefined()
+  now += 11 * 60 * 1000
+  await ui.press({ key: 'details' })
+  await ui.press({ key: 'details' })
+  expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
+  await ui.unmount()
 })
