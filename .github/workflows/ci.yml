@@ -31,6 +31,6 @@ jobs:
         run: ruby scripts/check-skills.rb
       - name: Check Hermes Python syntax without execution
         run: |
-          python3 -c "import ast,pathlib; ast.parse(pathlib.Path('.hermes-plugin/__init__.py').read_text())"
+          python3 -c "import ast,pathlib; ast.parse(pathlib.Path('__init__.py').read_text())"
       - name: Test Hermes adapter with a mock host
         run: python3 -B tests/hermes-adapter.test.py

@@ -2,9 +2,8 @@ from pathlib import Path
 import re
 
 def register(ctx):
-    root = Path(__file__).resolve().parent.parent
-    if not (root / "skills").is_dir():
-        root = Path(__file__).resolve().parent
+    # Installed from the hermes branch, which holds only these files (scripts/hermes-package.sh).
+    root = Path(__file__).resolve().parent
     bootstrap = (root / "hooks" / "bootstrap.txt").read_text(encoding="utf-8").strip()
     for skill in sorted((root / "skills").glob("*/SKILL.md")):
         raw = skill.read_text(encoding="utf-8")
