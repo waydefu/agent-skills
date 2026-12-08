@@ -6,6 +6,9 @@ metadata:
   version: "0.1.1"
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
+  zh: "證據除錯"
+  zh-hint: "先拿到可重現的證據，再動程式"
+  category: "除錯"
 ---
 
 # Evidence-First Debugging

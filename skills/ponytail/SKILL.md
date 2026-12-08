@@ -2,6 +2,11 @@
 name: ponytail
 description: Apply the router-selected implementation simplification level.
 license: MIT
+metadata:
+  zh: "精簡等級"
+  zh-hint: "套用路由器選的精簡等級；用等級按鈕切換"
+  category: "Ponytail"
+  invoke: "none"
 ---
 
 # Task-specific complexity control

@@ -7,6 +7,9 @@ metadata:
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
   related_skills: "verification-integrity, evidence-first-debugging"
+  zh: "關卡測試設計"
+  zh-hint: "設計不會假綠也不會假紅的關卡測試"
+  category: "審查與驗證"
 ---
 
 # Evidence-First Gate Test Design

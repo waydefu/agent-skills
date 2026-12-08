@@ -2,6 +2,10 @@
 name: markdown-governance
 description: Maintain Markdown authority, scoped agent rules, indexes, lifecycle, provenance and context budgets without duplicate instructions.
 license: MIT
+metadata:
+  zh: "文件治理"
+  zh-hint: "維護文件的權威、索引與生命週期，不重複規則"
+  category: "倉庫治理"
 ---
 
 # Markdown governance

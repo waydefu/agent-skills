@@ -472,10 +472,84 @@ test('review and audit run the same commands a person types', async ($, on) => {
     return { text: '' }
   })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  await ui.press({ key: 'review' })
-  await ui.press({ key: 'audit' })
+  // Without a stored choice the compact row shows the two skills the band always had, with their old labels.
+  expect(await ui.find({ key: 'fav-ponytail-review', text: /審查/ })).toBeDefined()
+  expect(await ui.find({ key: 'fav-ponytail-audit', text: /稽核/ })).toBeDefined()
+  await ui.press({ key: 'fav-ponytail-review' })
+  await ui.press({ key: 'fav-ponytail-audit' })
   expect(sent).toEqual(['/agent-skills:ponytail-review', '/agent-skills:ponytail-audit'])
   await ui.unmount()
+})
+
+test('details browse skills by category; a star puts a skill on the compact row', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  const sent: string[] = []
+  on('command.run', ($, e) => {
+    sent.push(e.command)
+    return { text: '' }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+    await ui.press({ key: 'details' })
+    expect(await ui.find({ key: 'cat-除錯' })).toBeDefined()
+    await ui.press({ key: 'cat-除錯' })
+    expect(await ui.find({ key: 'cat-除錯', props: { variant: 'primary' } } as never)).toBeDefined()
+    expect(await ui.find({ key: 'run-evidence-first-debugging', text: /證據除錯/ })).toBeDefined()
+    expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
+    await ui.press({ key: 'run-variant-analysis' })
+    await ui.press({ key: 'star-evidence-first-debugging' })
+    await ui.press({ key: 'details' })
+    expect(await ui.find({ key: 'fav-evidence-first-debugging' })).toBeDefined()
+    // Unstar again so the next surface starts from the default.
+    await ui.press({ key: 'details' })
+    await ui.press({ key: 'star-evidence-first-debugging' })
+    await ui.press({ key: 'details' })
+    expect(await ui.find({ key: 'fav-evidence-first-debugging' })).toBeUndefined()
+    await ui.unmount()
+  }
+  expect(sent).toEqual(['agent-skills:variant-analysis', 'agent-skills:variant-analysis'])
+})
+
+test('the ponytail level skill is not a button: the level buttons set it', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await ui.press({ key: 'details' })
+  await ui.press({ key: 'cat-Ponytail' })
+  expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /精簡等級（由路由器選用）/ })).toBeDefined()
+  expect(await ui.find({ key: 'run-ponytail-debt' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('stored favorites: unknown ids are skipped, a narrow band folds the rest into +N', async ($, on) => {
+  mock.clock(on)
+  const stored: Record<string, unknown> = {
+    favorites: ['gone-skill', 'ponytail-review', 'ponytail', 'review-work', 'no-guess-search', 'ponytail-debt', 'execute-plan', 'design-and-plan', 'safe-migration'],
+  }
+  on('store.get', ($, e) => ({ value: stored[(e as { key: string }).key] }) as never)
+  on('store.set', () => ({ value: undefined }) as never)
+  on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
+  on('session.id', () => ({ value: 's1' }))
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
+  const count = async (cols: number) => {
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND, props: { ...BAND.props, bodyColumns: cols } })
+    const shown = ['ponytail-review', 'review-work', 'no-guess-search', 'ponytail-debt', 'execute-plan', 'design-and-plan']
+    let n = 0
+    for (const id of shown) if (await ui.find({ key: `fav-${id}` })) n++
+    const more = await ui.find({ key: 'more' })
+    expect(await ui.find({ key: 'fav-gone-skill' })).toBeUndefined()
+    expect(await ui.find({ key: 'fav-ponytail' })).toBeUndefined()
+    expect(await ui.find({ key: 'fav-safe-migration' })).toBeUndefined()
+    await ui.unmount()
+    return { n, more: more !== undefined }
+  }
+  expect(await count(60)).toEqual({ n: 2, more: true })
+  expect(await count(120)).toEqual({ n: 6, more: false })
 })
 
 test('copy hands the task to the clipboard as Markdown', async ($, on) => {
@@ -604,4 +678,38 @@ test('the Markdown export escapes backslashes before pipes, so a name cannot bre
   expect(markdown(snapshot(b, 0)).split('\n')[0]).toBe('## a\\\\\\|b')
   expect(markdown(snapshot(b, 0))).toContain('| 等級 | auto |')
   expect(markdown(snapshot(b, 0, 'lite'))).toContain('| 等級 | lite |')
+})
+
+test('update skills: no script says how to install; a check shows the change, a second press installs, cancel is not pressing', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+  let hasScript = false
+  on('fs.read', ($, e) => (hasScript && e.path === '/home/u/.local/state/agent-skills/install-claude.sh' ? { value: '#!/bin/sh' } : ({ deny: 'missing' } as never)))
+  const ran: string[][] = []
+  on('process.run', ($, e) => {
+    ran.push([...e.argv])
+    const check = e.argv.includes('--check')
+    return { value: { exitCode: 0, stdout: check ? 'installed: aaaaaaaaaaaa\navailable: bbbbbbbbbbbb (main)\nchanged skills:\n  skills/review-work' : 'installed', stderr: '' } } as never
+  })
+  const toasts: string[] = []
+  on('ui.toast', ($, e) => {
+    toasts.push((e as { text: string }).text ?? JSON.stringify(e))
+    return { value: undefined }
+  })
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await ui.press({ key: 'details' })
+  await ui.press({ key: 'update' })
+  expect(toasts.at(-1)).toContain('找不到安裝腳本')
+  expect(ran.filter(a => a[0] === 'bash')).toEqual([])
+  hasScript = true
+  await ui.press({ key: 'update' })
+  expect(ran.filter(a => a[0] === 'bash').at(-1)).toEqual(['bash', '/home/u/.local/state/agent-skills/install-claude.sh', '--check'])
+  expect(toasts.at(-1)).toContain('skills/review-work')
+  expect(await ui.find({ key: 'update', text: /套用更新/ })).toBeDefined()
+  await ui.press({ key: 'update' })
+  expect(ran.filter(a => a[0] === 'bash').at(-1)).toEqual(['bash', '/home/u/.local/state/agent-skills/install-claude.sh'])
+  expect(toasts.at(-1)).toContain('開新的工作階段')
+  expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
+  await ui.unmount()
 })

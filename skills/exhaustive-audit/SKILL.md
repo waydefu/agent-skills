@@ -2,6 +2,10 @@
 name: exhaustive-audit
 description: Explicitly requested, read-only whole-repository audit with a coverage ledger bound to an exact revision, twelve review dimensions, untruncated findings and resumable checkpoints. Use only when the user asks for an exhaustive, final, coverage-tracked, multi-round or resumed audit; an ordinary repository audit uses ponytail-audit.
 license: MIT
+metadata:
+  zh: "全面稽核"
+  zh-hint: "明確要求時，對整個倉庫做唯讀的逐檔稽核"
+  category: "審查與驗證"
 ---
 
 # Exhaustive audit

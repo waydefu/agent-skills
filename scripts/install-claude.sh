@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# One-step install of this plugin into Claude Code, pinned to one commit.
+#
+#   scripts/install-claude.sh [--ref REF] [--switch] [--check]
+#
+#   --ref REF   commit, branch or tag to install (default: main). It is resolved to a full SHA and the plugin is
+#               installed from waydefu/agent-skills at that SHA, so the installed bytes are that commit.
+#   --switch    also retire what this plugin replaces: disable upstream ponytail@ponytail and move the
+#               ~/.claude/skills/agent-router entry aside. Both are backed up first; the rollback is printed.
+#   --check     only report: installed commit, the commit REF resolves to, and the skills that changed. Installs nothing.
+#
+# Steps: resolve REF -> fetch that commit into a staging checkout -> npm test, governance check, plugin validate
+# (any failure stops before anything is installed) -> install -> report conflicts -> optional switch -> rollback.
+# Network is used only here, when a person runs this script or presses the band's update button.
+set -euo pipefail
+
+REPO=${AGENT_SKILLS_REPO:-waydefu/agent-skills}
+MARKET=waydefu-agent-skills
+PLUGIN=agent-skills@$MARKET
+CLAUDE_HOME=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+STAGE_ROOT=${XDG_CACHE_HOME:-$HOME/.cache}/agent-skills-install
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/agent-skills
+ref=main switch=0 check=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --ref) ref=${2:?--ref needs a value}; shift 2 ;;
+    --switch) switch=1; shift ;;
+    --check) check=1; shift ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+say() { printf '%s\n' "$*"; }
+die() { printf 'install-claude: %s\n' "$*" >&2; exit 1; }
+command -v claude >/dev/null || die "claude CLI not found"
+command -v git >/dev/null || die "git not found"
+command -v node >/dev/null || die "node 18+ not found"
+url=${AGENT_SKILLS_URL:-https://github.com/$REPO.git}
+
+# Heavy steps go through the machine's queue where it has one (F8: f8-heavy).
+heavy() { if command -v f8-heavy >/dev/null; then f8-heavy "$@"; else "$@"; fi; }
+
+# 1. Resolve REF to a full SHA.
+if [[ $ref =~ ^[0-9a-f]{40}$ ]]; then sha=$ref
+else
+  sha=$(git ls-remote "$url" "$ref" "refs/heads/$ref" "refs/tags/$ref" | awk 'NR==1{print $1}')
+  [ -n "$sha" ] || die "cannot resolve $ref on $url"
+fi
+
+# The commit installed now: the plugin's version is its 12-character commit (the manifests carry no version).
+installed=$(claude plugin list --json 2>/dev/null | node -e '
+  let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s||"[]").find(x=>x.id===process.argv[1]);console.log(p?`${p.version} ${p.enabled}`:"")})' "$PLUGIN")
+inst_ver=${installed%% *}
+
+if [ "$check" = 1 ]; then
+  say "installed: ${inst_ver:-none}"
+  say "available: ${sha:0:12} ($ref)"
+  if [ -n "$inst_ver" ] && [ "$inst_ver" = "${sha:0:12}" ]; then say "up to date"; exit 0; fi
+  # Skill folders that changed: history without file contents is enough for a list of paths.
+  tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+  git -C "$tmp" init -q && git -C "$tmp" fetch -q --filter=blob:none "$url" "$sha"
+  if [ -n "$inst_ver" ] && base=$(git -C "$tmp" rev-parse -q --verify "$inst_ver^{commit}"); then
+    say "changed skills:"; git -C "$tmp" diff --name-only "$base" "$sha" -- skills library | cut -d/ -f1-2 | sort -u | sed 's/^/  /'
+  else say "changed skills: (the installed commit is not in the history of this ref; full install)"; fi
+  exit 0
+fi
+
+# 2. Staging checkout of exactly that commit; submodules are not fetched (they are upstream references only).
+stage=$STAGE_ROOT/$sha
+if [ ! -d "$stage/.git" ]; then
+  rm -rf "$stage.part"; mkdir -p "$STAGE_ROOT"
+  git -C "$STAGE_ROOT" init -q "$stage.part"
+  git -C "$stage.part" fetch -q --depth=1 "$url" "$sha"
+  git -C "$stage.part" checkout -q --detach FETCH_HEAD
+  mv "$stage.part" "$stage"
+fi
+[ "$(git -C "$stage" rev-parse HEAD)" = "$sha" ] || die "staging checkout is not $sha"
+
+# 3. Checks. Any failure stops here: nothing is installed.
+say "checking ${sha:0:12} ..."
+(cd "$stage" && heavy npm test >"$stage.test.log" 2>&1) || die "npm test failed (log: $stage.test.log); nothing installed"
+(cd "$stage" && node scripts/check-governance.mjs >/dev/null) || die "governance check failed; nothing installed"
+claude plugin validate "$stage" >/dev/null 2>&1 || die "claude plugin validate failed; nothing installed"
+
+# 4. Install. A marketplace pinned to another commit cannot be re-added, so a moved pin is removed and added again.
+pinned=$(node -e '
+  const f=process.argv[1];let s={};try{s=JSON.parse(require("fs").readFileSync(f,"utf8"))}catch{}
+  const m=(s.extraKnownMarketplaces||{})[process.argv[2]];console.log(m?.source?.ref??m?.source?.repo??"")' "$CLAUDE_HOME/settings.json" "$MARKET")
+if [ "$inst_ver" = "${sha:0:12}" ]; then
+  say "already installed at ${sha:0:12}"
+else
+  if [ -n "$pinned" ]; then
+    claude plugin uninstall "$PLUGIN" >/dev/null 2>&1 || true
+    claude plugin marketplace remove "$MARKET" >/dev/null
+  fi
+  claude plugin install agent-skills --marketplace "$REPO#$sha" --scope user || die "claude plugin install failed"
+fi
+mkdir -p "$STATE" && printf '%s\n' "$sha" >"$STATE/installed-commit"
+# The task band's update button runs this copy, since it cannot know where a checkout is.
+cp "$stage/scripts/install-claude.sh" "$STATE/install-claude.sh"
+
+# 5. What this plugin replaces, if still present.
+upstream_on=$(claude plugin list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).some(p=>p.id==="ponytail@ponytail"&&p.enabled)?1:0))')
+router="$CLAUDE_HOME/skills/agent-router"
+[ "$upstream_on" = 1 ] && say "conflict: upstream ponytail@ponytail is enabled; this plugin's task band stands down until it is disabled"
+[ -e "$router" ] && say "conflict: $router also loads the router; with the plugin it would load twice"
+
+# 6. Retire what it replaces, only on --switch, after a backup.
+backup=""
+if [ "$switch" = 1 ] && { [ "$upstream_on" = 1 ] || [ -e "$router" ]; }; then
+  backup=$STATE/backup-$(date +%Y%m%d-%H%M%S)
+  mkdir -p "$backup"
+  cp -p "$CLAUDE_HOME/settings.json" "$backup/settings.json"
+  if [ "$upstream_on" = 1 ]; then claude plugin disable ponytail@ponytail >/dev/null && say "disabled ponytail@ponytail"; fi
+  if [ -e "$router" ]; then mv "$router" "$backup/agent-router" && say "moved $router to $backup/agent-router"; fi
+fi
+
+# 7. Rollback.
+say ""
+say "installed $PLUGIN at ${sha:0:12}; start a new session to load it."
+say "rollback:"
+say "  claude plugin uninstall $PLUGIN && claude plugin marketplace remove $MARKET"
+if [ -n "$backup" ]; then
+  [ "$upstream_on" = 1 ] && say "  claude plugin enable ponytail@ponytail"
+  [ -e "$backup/agent-router" ] && say "  mv '$backup/agent-router' '$router'"
+  say "  (settings before the switch: $backup/settings.json)"
+fi

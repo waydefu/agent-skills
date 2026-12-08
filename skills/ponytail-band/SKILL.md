@@ -2,6 +2,11 @@
 name: ponytail-band
 description: Report observed session usage metrics where host exposes them and access is authorized.
 license: MIT
+metadata:
+  zh: "用量指標"
+  zh-hint: "回報會話用量；任務列已直接顯示"
+  category: "Ponytail"
+  invoke: "none"
 ---
 
 # Metrics

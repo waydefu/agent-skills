@@ -2,6 +2,10 @@
 name: execute-plan
 description: Execute approved plans with a bounded progress ledger and risk-based agent allocation.
 license: MIT
+metadata:
+  zh: "執行計畫"
+  zh-hint: "照已核准的計畫執行，記錄進度並依風險分派代理"
+  category: "規劃"
 ---
 
 # execute-plan
