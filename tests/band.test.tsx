@@ -297,6 +297,10 @@ test('/task-mode sets, shows and clears the level, and refuses others', async ($
   expect(rows).toHaveLength(2)
   expect(rows[0]).toContain('mode \\"ultra\\"')
   expect(rows[1]).toContain('back to auto')
+  // Overlapping changes: the model's last note matches the level that stands.
+  await Promise.all([run('lite'), run('auto')])
+  expect(await run('')).toContain('auto')
+  expect(notes(session).at(-1)).toContain('back to auto')
   await ui.unmount()
 })
 

@@ -99,9 +99,13 @@ const levelText = (level: string) =>
 // A thread resends the system prompt it first recorded, so a change mid-thread reaches the model as a row of its own,
 // sent with the next request at no turn; the prompt section covers a new thread and a compaction.
 async function setLevel($: EngineInterface, level: string) {
-  const before = await read($, mode)
-  await update($, mode, () => level, { lasts: 'transcript' })
-  if (before !== level) await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: levelText(level) }] } })
+  // The previous value comes from inside the update, so two overlapping changes each see the other's.
+  let before = level
+  await update($, mode, prev => ((before = prev), level), { lasts: 'transcript' })
+  if (before !== level)
+    await $.session
+      .append({ message: { type: 'user', content: [{ type: 'text', text: levelText(level) }] } })
+      .catch(() => $.ui.status('band: could not tell the model the new level'))
 }
 
 const storedHidden = async ($: EngineInterface) => (await $.store.get('hidden')) === true
@@ -371,7 +375,7 @@ export const register: Register = (on, options) => {
     const last = b.turnCosts[b.turnCosts.length - 1]
 
     const level = await read($, mode)
-    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m)
+    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('band: could not change the level'))
     const shown = level || 'auto'
     const toggle = async () => {
       await update($, band, x => ({ ...x, details: !x.details }))
