@@ -8,7 +8,7 @@ Required facts: kind, risk (low/medium/high), size (single/multi/large), budget 
 
 ## Fact definitions
 
-- **risk**: `high` if the task would do any of: publish or change shared remote state (push, merge, PR, issue/comment, release, deploy); delete or overwrite data, branches or history; change live/deployed tools or global agent configuration; operate a physical device; touch frozen evidence, gates or baselines; run or install third-party code; handle secrets or money. Otherwise `low` or `medium`; these route identically. `high` adds mandatory independent review and planning (full mode), so the question is blast radius, not technical difficulty.
+- **risk**: `high` if the task would do any of: publish or change shared remote state (push, merge, PR, issue/comment, release, deploy); delete or overwrite data, branches or history; change live/deployed tools or global agent configuration; operate a physical device; touch frozen evidence, gates or baselines; run or install third-party code; handle secrets or money. Otherwise `low` or `medium`; these route identically. for engineering kinds `high` makes independent review mandatory, and with `writes:true` it also adds planning (full mode) and turns off the RTK preview, so the question is blast radius, not technical difficulty.
 - **size**: `single` = one file or one focused change; `multi` = 2–9 files or several steps; `large` = 10+ files or several independent parts.
 - **writes**: `true` for any requested change, including one conditional on a check passing. When unclear, route `writes:false` first and re-route before the first edit (see Investigation before repair).
 - **follow-ups**: short follow-ups ("try again", "same for X") carry forward the last routed facts unless scope or risk changes.
