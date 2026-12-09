@@ -279,3 +279,29 @@ export function upsertCsv(existing: string, s: Snapshot): string {
 // shortcut: no share below 3 functions, where one new helper would read as "0% reuse"; tune the 3 if it shows too late.
 export const percent = (reused: number, created: number) =>
   reused + created < 3 ? undefined : Math.round((reused / (reused + created)) * 100)
+
+// Breaks text into lines of at most `cols` columns, a wide (CJK) character counting `wide` columns and any other one.
+// A desktop band sizes text by its own measure, which counts Chinese narrower than it draws, so a line it thinks fits
+// is left unwrapped and runs past its box; lines cut here to the drawn width never do. Closing punctuation stays on the
+// line before, so no line starts with ，or 。.
+// shortcut: wide means the CJK, full-width and Hangul blocks; a font that draws Latin wider than a column overflows.
+const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/
+const CLOSING = /[，。、；：！？）」』,.;:!?)]/
+export function wrapText(text: string, cols: number, wide: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  let used = 0
+  for (const ch of text) {
+    const w = WIDE.test(ch) ? wide : 1
+    if (used + w > cols && line !== '' && !CLOSING.test(ch)) {
+      lines.push(line.trimEnd())
+      line = ''
+      used = 0
+      if (ch === ' ') continue
+    }
+    line += ch
+    used += w
+  }
+  if (line !== '') lines.push(line.trimEnd())
+  return lines
+}

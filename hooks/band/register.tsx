@@ -30,6 +30,7 @@ import {
   taskKey,
   TITLE_RECORD,
   upsertCsv,
+  wrapText,
 } from './metrics'
 
 // Ported from Ponytail 5.3.2 hooks/band (MIT, ../../skills/LICENSE-Ponytail). Changes: the level is the router's
@@ -490,18 +491,23 @@ export const register: Register = (on, options) => {
     )
 
     // A panel is one row of equal cells across the band, left to right, each a button over what it does, so it fills
-    // the width in two or three lines; a narrow band wraps the cells. The hint stretches to the cell's width and wraps
-    // there: sized to its own measure, a short Chinese hint, which the desktop draws wider than it measures, was left
-    // on one line and ran into the next cell.
+    // the width in two or three lines; a narrow band wraps the cells. The hint comes cut into lines here: left to wrap
+    // by itself, a short Chinese hint, which the desktop draws wider than it measures, stayed on one line and ran into
+    // the next cell.
+    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8); one column
+    // to spare keeps a line the font draws a little wider inside its cell.
+    const wide = e.surface === 'desktop' ? 1.7 : 2
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
     const cells = (key: string, items: { key: string; hint: string; button: NonNullable<typeof below> }[]) => (
       <Box key={key} {...line} alignItems="flex-start" gap={2} width={width}>
         {items.map(x => (
-          <Box key={x.key} flexDirection="column" alignItems="stretch" width={cellW(items.length)}>
-            <Box flexDirection="row">{x.button}</Box>
-            <Text dimColor wrap="wrap">
-              {x.hint}
-            </Text>
+          <Box key={x.key} flexDirection="column" alignItems="flex-start" width={cellW(items.length)}>
+            {x.button}
+            {wrapText(x.hint, cellW(items.length) - 1, wide).map((l, i) => (
+              <Text key={`${x.key}-hint-${i}`} dimColor>
+                {l}
+              </Text>
+            ))}
           </Box>
         ))}
       </Box>

@@ -25,6 +25,7 @@ import {
   testCounts,
   totalTokens,
   upsertCsv,
+  wrapText,
   CSV_HEADER,
 } from '../hooks/band/metrics'
 
@@ -183,6 +184,20 @@ describe('metrics', () => {
     expect(testCounts('===== 14 passed, 1 failed in 0.31s =====')).toEqual({ passed: 14, failed: 1 })
     expect(testCounts('ℹ pass 141\nℹ fail 1')).toEqual({ passed: 141, failed: 1 })
     expect(testCounts('ok')).toEqual({ passed: undefined, failed: undefined })
+  })
+
+  test('hints are cut to the drawn width, so a desktop never leaves a short Chinese line running into the next cell', () => {
+    const hint = '不刻意精簡，照平常的方式寫。'
+    // At 1.7 columns a character, 18 columns hold 10 characters; the comma stays on the first line.
+    expect(wrapText(hint, 18, 1.7)).toEqual(['不刻意精簡，照平常的', '方式寫。'])
+    for (const [cols, wide] of [[18, 1.7], [14, 2], [40, 1.7]] as const) {
+      const lines = wrapText('讓 Claude 看每件工作自己決定要寫多精簡。不確定就選這個。', cols, wide)
+      expect(lines.join('').replace(/ /g, '')).toBe('讓Claude看每件工作自己決定要寫多精簡。不確定就選這個。')
+      for (const l of lines) expect(/^[，。、；]/.test(l)).toBe(false)
+    }
+    // A line that fits stays whole; nothing to cut gives no line.
+    expect(wrapText('lite', 18, 1.7)).toEqual(['lite'])
+    expect(wrapText('', 18, 1.7)).toEqual([])
   })
 
   test('shows the reuse share only once there is something to share, and a readable time', () => {
@@ -866,8 +881,7 @@ test('panels open above the line, so the line and the button just pressed stay p
     expect(keys(tools)).toEqual(['tool-catalog', 'tool-copy', 'tool-board', 'tool-update'])
     expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
     const cell = (tools.children[0] as unknown as Node).props
-    // The hint takes the cell's whole width and wraps inside it, so it never runs into the next cell.
-    expect(cell).toMatchObject({ flexDirection: 'column', alignItems: 'stretch', width: Math.max(14, Math.floor(width / 4) - 2) })
+    expect(cell).toMatchObject({ flexDirection: 'column', width: Math.max(14, Math.floor(width / 4) - 2) })
     await ui.press({ key: 'catalog' })
     expect(keys(await band())).toEqual(['skills', 'tools', 'band-line'])
     expect(keys((await ui.find({ key: 'skill-list' })) as Node)).toEqual(['skill-agent-router', 'skill-design-and-plan', 'skill-execute-plan'])
