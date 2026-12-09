@@ -6,6 +6,15 @@ The reference router is advisory and accepts explicit task facts; it does not in
 
 Required facts: kind, risk (low/medium/high), size (single/multi/large), budget (tight/normal/ample). Optional boolean facts are defined by route.mjs; set them from verified host capabilities, project requirements and task scope, not guesses. Unknown/invalid facts are rejected. Set reviewRequired/approvalPending when project authority requires them. The router cannot establish permissions; check authority separately. It returns selected skills, checks and blockers. Off disables Ponytail simplification only. User mode override is honored subject to safety and correctness; in Claude Code the person sets it with the task band or `/task-mode` (see plugins.md). Re-route when risk/scope changes. A compatible band must be verified before selection; no session import is implicit.
 
+## Fact definitions
+
+- **risk**: `high` if the task would do any of: publish or change shared remote state (push, merge, PR, issue/comment, release, deploy); delete or overwrite data, branches or history; change live/deployed tools or global agent configuration; operate a physical device; touch frozen evidence, gates or baselines; run or install third-party code; handle secrets or money. Otherwise `low` or `medium`; these route identically. `high` makes independent review mandatory for engineering kinds and for any write, adds planning (full mode) when `writes:true`, and keeps log output raw (no RTK preview) either way. So the question is blast radius, not technical difficulty.
+- **size**: `single` = one file or one focused change; `multi` = 2–9 files or several steps; `large` = 10+ files or several independent parts.
+- **writes**: `true` for any requested change, including one conditional on a check passing. When unclear, route `writes:false` first and re-route before the first edit (see Investigation before repair).
+- **follow-ups**: short follow-ups ("try again", "same for X") carry forward the last routed facts unless scope or risk changes.
+
+Labeled examples for comparing a baseline with a candidate: [`evals/router-facts/`](../evals/router-facts/README.md).
+
 ## Investigation before repair
 
 Set `writes:false` for “investigate, do not change.” A bug keeps evidence collection and diagnosis, without an implementation phase or a fix/regression requirement; follow only read-only steps from the debugger. Existing evidence and permitted non-mutating checks are usable, but stop before changing files or creating fixtures. Explicit read-only tasks reject tooling `local-edit` and `rename`; read operations remain available. Required project reviews, approval checks and verification of evidence claims still apply.
