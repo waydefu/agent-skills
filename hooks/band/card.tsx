@@ -40,7 +40,8 @@ const Card: ClientModule<CardProps, CardState> = (p, surface) => {
   return (
     <Box
       flexDirection="column"
-      flexGrow={1}
+      // As wide as the region laid out for it: left to grow, the frame ran past the region and lost its right edge.
+      {...(surface.columns > 0 ? { width: surface.columns } : { flexGrow: 1 })}
       borderStyle="round"
       {...(lit ? { borderColor: 'suggestion' } : { borderDimColor: true })}
       paddingX={1}
