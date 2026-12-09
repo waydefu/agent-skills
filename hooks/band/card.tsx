@@ -1,0 +1,61 @@
+import type { ClientModule } from 'claude-code'
+
+// One cell of a band panel on the desktop, drawn by a Client so a click anywhere on it presses it: a desktop Button
+// holds one line and a Box takes no press. The hooks module runs what the press names (its ui.message hook).
+export type CardProps = {
+  id: string
+  text: string
+  dot?: string
+  color?: string
+  bold?: boolean
+  dim?: boolean
+  lines: string[]
+  pressable: boolean
+}
+type CardState = { hover: boolean; down: boolean }
+
+const Card: ClientModule<CardProps, CardState> = (p, surface) => {
+  const { Box, Text } = surface.elements
+  if (surface.state === undefined) {
+    // The key is the id, so the id seen here holds for the instance's life.
+    const id = p.id
+    // Before the first layout the size reads 0: no edge to check against yet.
+    const inside = (x: number, y: number) => x >= 0 && y >= 0 && (surface.columns === 0 || x < surface.columns) && (surface.rows === 0 || y < surface.rows)
+    surface.onPointer(ev => {
+      const s = surface.state ?? { hover: false, down: false }
+      if (ev.type === 'enter' || ev.type === 'leave') surface.setState({ ...s, hover: ev.type === 'enter' })
+      else if (ev.type === 'down' && ev.button === 'left') surface.setState({ ...s, down: true })
+      else if (ev.type === 'up') {
+        // A press is a left button let go over the card it went down on; dragging off it cancels.
+        if (s.down && ev.button === 'left' && inside(ev.x, ev.y)) surface.post({ press: id })
+        surface.setState({ ...s, down: false })
+      }
+    })
+    surface.onKey(k => {
+      if (k.key === 'return' || k.key === ' ') surface.post({ press: id })
+    })
+    surface.setState({ hover: false, down: false })
+  }
+  const lit = p.pressable && (surface.state?.hover ?? false)
+  return (
+    <Box
+      flexDirection="column"
+      // As wide as the region laid out for it: left to grow, the frame ran past the region and lost its right edge.
+      {...(surface.columns > 0 ? { width: surface.columns } : { flexGrow: 1 })}
+      borderStyle="round"
+      {...(lit ? { borderColor: 'suggestion' } : { borderDimColor: true })}
+      paddingX={1}
+    >
+      <Text>
+        {p.dot ? <Text color={p.dot}>● </Text> : ''}
+        <Text {...(p.bold ? { bold: true } : {})} {...(p.color ? { color: p.color } : {})} {...(p.dim ? { dimColor: true } : {})}>
+          {p.text}
+        </Text>
+      </Text>
+      {p.lines.map(l => (
+        <Text dimColor>{l}</Text>
+      ))}
+    </Box>
+  )
+}
+export default Card

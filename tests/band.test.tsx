@@ -25,6 +25,7 @@ import {
   testCounts,
   totalTokens,
   upsertCsv,
+  wrapText,
   CSV_HEADER,
 } from '../hooks/band/metrics'
 
@@ -84,7 +85,7 @@ describe('metrics', () => {
   const BASE: Band = {
     model: 'claude-opus-5-5', cost: 31.9, spent: 3.1, turns: 6, turnCosts: [0.42], tokens: { input: 5000, output: 85_000, cacheRead: 1_100_000, cacheWrite: 10_000 },
     busyMs: 1_560_000, name: 'Fix the cart | totals, again', project: 'shop', session: '4c69e3db-57a0', transcript: '', reused: ['to_cents'], created: [], dupes: [],
-    removed: [], openCallers: [], tests: { state: 'pass', passed: 14 }, details: false, hidden: false,
+    removed: [], openCallers: [], tests: { state: 'pass', passed: 14 }, panel: '', hidden: false,
   }
 
   test('a band that starts again mid-session goes on from its row instead of from zero', () => {
@@ -185,6 +186,20 @@ describe('metrics', () => {
     expect(testCounts('ok')).toEqual({ passed: undefined, failed: undefined })
   })
 
+  test('hints are cut to the drawn width, so a desktop never leaves a short Chinese line running into the next cell', () => {
+    const hint = '不刻意精簡，照平常的方式寫。'
+    // At 1.7 columns a character, 18 columns hold 10 characters; the comma stays on the first line.
+    expect(wrapText(hint, 18, 1.7)).toEqual(['不刻意精簡，照平常的', '方式寫。'])
+    for (const [cols, wide] of [[18, 1.7], [14, 2], [40, 1.7]] as const) {
+      const lines = wrapText('讓 Claude 看每件工作自己決定要寫多精簡。不確定就選這個。', cols, wide)
+      expect(lines.join('').replace(/ /g, '')).toBe('讓Claude看每件工作自己決定要寫多精簡。不確定就選這個。')
+      for (const l of lines) expect(/^[，。、；]/.test(l)).toBe(false)
+    }
+    // A line that fits stays whole; nothing to cut gives no line.
+    expect(wrapText('lite', 18, 1.7)).toEqual(['lite'])
+    expect(wrapText('', 18, 1.7)).toEqual([])
+  })
+
   test('shows the reuse share only once there is something to share, and a readable time', () => {
     expect(percent(5, 1)).toBe(83)
     expect(percent(0, 1)).toBeUndefined()
@@ -194,29 +209,54 @@ describe('metrics', () => {
   })
 })
 
+// A press the way the surface takes it: a Button's press, or on the desktop, where a panel cell is a Client, a left
+// click (down, then up) on the card.
+type Mounted = { find: (q: { key: string }) => Promise<unknown>; press: (t: { key: string }) => Promise<unknown>; pointer: (e: { type: 'down' | 'up'; x: number; y: number; button: 'left'; in: string }) => Promise<void> }
+const tap = async (ui: Mounted, key: string) => {
+  if (((await ui.find({ key })) as { type?: string } | undefined)?.type !== 'Client') return ui.press({ key })
+  await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: key })
+  await ui.pointer({ type: 'up', x: 1, y: 1, button: 'left', in: key })
+}
+
+// What a panel cell shows, on either surface: a terminal Button's text, or the props a desktop card (Client) draws.
+const shows = async (ui: Mounted, key: string) => JSON.stringify((await ui.find({ key })) ?? null)
+
 const BAND = {
   component: 'AbovePrompt',
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns: 100, scroll: { offset: 0, bodyRows: 12 }, view: {} },
 } as const
 
-test('the band switches between compact and details on terminal and desktop', async ($, on) => {
+test('the line opens one panel at a time: the levels from the pill, the tools from ⋯, the skill list from the tools', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    expect(await ui.find({ key: 'details' })).toMatchObject({ props: { label: '展開' } })
+    expect(await ui.find({ key: 'details' })).toMatchObject({ props: { label: '⋯' } })
+    for (const key of ['copy', 'board', 'catalog', 'category', 'mode-ultra']) expect(await ui.find({ key })).toBeUndefined()
+
+    await tap(ui, 'details')
+    for (const key of ['copy', 'board', 'update', 'catalog']) expect(await ui.find({ key })).toBeDefined()
+    for (const key of ['category', 'mode-ultra']) expect(await ui.find({ key })).toBeUndefined()
+    await tap(ui, 'catalog')
+    // The skill list takes the tools' place, so the band keeps to its rows.
+    expect(await ui.find({ key: 'category' })).toBeDefined()
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
-    expect(await ui.find({ key: 'board' })).toBeUndefined()
+    // The pill swaps the tools for the levels.
+    await tap(ui, 'mode')
+    expect(await ui.find({ key: 'mode-ultra' })).toBeDefined()
+    for (const key of ['copy', 'category']) expect(await ui.find({ key })).toBeUndefined()
+    await tap(ui, 'mode')
     expect(await ui.find({ key: 'mode-ultra' })).toBeUndefined()
-
-    await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'details' })).toMatchObject({ props: { label: '收合' } })
-    for (const key of ['copy', 'board', 'category', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
-    // No metrics row: the collapsed row and the board have the numbers.
-    expect(await ui.find({ type: 'Text', text: /花費/ })).toBeUndefined()
-
-    await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'copy' })).toBeUndefined()
+    // ⋯ closes the tools with the skill list too.
+    await tap(ui, 'details')
+    await tap(ui, 'catalog')
+    await tap(ui, 'details')
+    for (const key of ['copy', 'category']) expect(await ui.find({ key })).toBeUndefined()
+    // No metrics row: the line and the board have the numbers.
+    expect(await ui.find({ type: 'Text', text: /上一回合/ })).toBeUndefined()
+    // Each number says what it is.
+    expect(await ui.find({ type: 'Text', text: /本次花費 \$0\.00/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Claude 已工作 0s/ })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -244,16 +284,29 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     expect(await ui.find({ key: 'mode', text: /精簡：auto/ })).toBeDefined()
     expect(await modeText($)).toBeUndefined()
-    await ui.press({ key: 'mode' })
-    await ui.press({ key: 'mode-lite' })
+    await tap(ui, 'mode')
+    // Each level says what it does.
+    expect(await shows(ui, surface === 'desktop' ? 'mode-ultra' : 'level-ultra')).toMatch(/先問這件事/)
+    // Each level has its own color, on its dot here and on the pill.
+    const dots = new Set<unknown>()
+    for (const m of ['auto', 'off', 'lite', 'full', 'ultra'])
+      dots.add(/"(?:color|dot)":"([^"]+)"/.exec(await shows(ui, `mode-${m}`))?.[1])
+    expect(dots.size).toBe(5)
+    expect(dots.has('error')).toBe(false)
+    await tap(ui, 'mode-lite')
     expect(await modeText($)).toContain('mode "lite"')
-    // The levels read as /task-mode takes them; the one in force is the filled button.
-    expect(await ui.find({ key: 'mode-lite' })).toMatchObject({ props: { variant: 'primary', label: 'lite' } })
-    expect(await ui.find({ key: 'mode-auto' })).toMatchObject({ props: { plain: true, dimColor: true, label: 'auto' } })
-    await ui.press({ key: 'mode-auto' })
+    // Picking closes the menu; the pill shows the level.
+    expect(await ui.find({ key: 'mode-lite' })).toBeUndefined()
+    expect(await ui.find({ key: 'mode', text: /精簡：lite/ })).toBeDefined()
+    await tap(ui, 'mode')
+    // The levels read as /task-mode takes them; the one in force is bold with a check.
+    expect(await shows(ui, 'mode-lite')).toMatch(/lite ✓/)
+    if (surface === 'terminal') expect(await ui.find({ key: 'mode-lite' })).toMatchObject({ props: { plain: true, label: 'lite' } })
+    expect(await shows(ui, 'mode-auto')).not.toMatch(/✓/)
+    await tap(ui, 'mode-auto')
     expect(await modeText($)).toBeUndefined()
-    await ui.press({ key: 'mode-auto' })
-    await ui.press({ key: 'details' })
+    await tap(ui, 'mode')
+    await tap(ui, 'mode-auto')
     await ui.unmount()
   }
   expect(sent).toEqual([])
@@ -336,12 +389,12 @@ for (const command of ['clear', 'resume']) {
       return { text: '' }
     })
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-    await ui.press({ key: 'details' })
+    await tap(ui, 'details')
     await $.command.run({ command: 'help', args: '' } as never)
-    await ui.press({ key: 'copy' })
+    await tap(ui, 'copy')
     expect(copied.at(-1)).not.toContain('cart')
     await $.command.run({ command, args: '' } as never)
-    await ui.press({ key: 'copy' })
+    await tap(ui, 'copy')
     expect(copied.at(-1)).toContain('| 專案 | cart |')
     expect(copied.at(-1)).toContain('`s2`')
     await ui.unmount()
@@ -440,14 +493,21 @@ test('another mod drawing above the prompt shows below the band, in compact and 
     expect(await ui.find({ key: 'details' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /other band/ })).toBeDefined()
 
-    await ui.press({ key: 'details' })
+    await tap(ui, 'details')
     expect(await ui.find({ key: 'copy' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /other band/ })).toBeDefined()
     // back to compact for the next surface
-    await ui.press({ key: 'details' })
+    await tap(ui, 'details')
     await ui.unmount()
   }
 })
+
+// Opens the skill list at one category.
+const openSkills = async (ui: { press: (q: object) => Promise<unknown>; select: (q: object) => Promise<unknown> }, category: string) => {
+  await ui.press({ key: 'details' })
+  await ui.press({ key: 'catalog' })
+  await ui.select({ key: 'category', value: category })
+}
 
 test('a skill button puts its command in the prompt box and sends nothing; a typed task stays behind it', async ($, on) => {
   mock.clock(on)
@@ -470,27 +530,31 @@ test('a skill button puts its command in the prompt box and sends nothing; a typ
     return { value: undefined }
   })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  // Without a stored choice the compact row shows the two skills the band always had.
-  expect(await ui.find({ key: 'fav-ponytail-review', text: /審查/ })).toBeDefined()
-  expect(await ui.find({ key: 'fav-ponytail-audit', text: /稽核/ })).toBeDefined()
-  await ui.press({ key: 'fav-ponytail-review' })
+  await openSkills(ui, '精簡模式')
+  await tap(ui, 'run-ponytail-review')
   expect(draft).toBe('/agent-skills:ponytail-review ')
+  // A filled command closes the list.
+  expect(await ui.find({ key: 'category' })).toBeUndefined()
   // A task typed first stays, behind the command; another skill replaces the command, not the task.
   draft = 'the cart totals'
-  await ui.press({ key: 'fav-ponytail-review' })
+  await openSkills(ui, '精簡模式')
+  await tap(ui, 'run-ponytail-review')
   expect(draft).toBe('/agent-skills:ponytail-review the cart totals')
-  await ui.press({ key: 'fav-ponytail-audit' })
+  await openSkills(ui, '精簡模式')
+  await tap(ui, 'run-ponytail-audit')
   expect(draft).toBe('/agent-skills:ponytail-audit the cart totals')
-  // No box to fill (a dialog, a headless run): the person is told the command.
+  // No box to fill (a dialog, a headless run): the person is told the command, and the list stays open.
   box = false
-  await ui.press({ key: 'fav-ponytail-audit' })
+  await openSkills(ui, '精簡模式')
+  await tap(ui, 'run-ponytail-audit')
   expect(toasts.at(-1)).toContain('/agent-skills:ponytail-audit')
   expect(draft).toBe('/agent-skills:ponytail-audit the cart totals')
+  expect(await ui.find({ key: 'category' })).toBeDefined()
   expect(sent).toEqual([])
   await ui.unmount()
 })
 
-test('details browse skills by category; a star puts a skill on the compact row', async ($, on) => {
+test('the skill list shows one category at a time, with no stars and no skills on the line', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   const sent: string[] = []
@@ -506,23 +570,17 @@ test('details browse skills by category; a star puts a skill on the compact row'
   on('ui.toast', () => ({ value: undefined }))
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-    await ui.press({ key: 'details' })
+    await tap(ui, 'details')
+    await tap(ui, 'catalog')
     // One picker for the categories, so they never read as skills.
     expect(await ui.find({ key: 'category' })).toMatchObject({ type: 'Select', props: { label: '分類' } })
-    expect(await ui.find({ key: 'cat-除錯' })).toBeUndefined()
     await ui.select({ key: 'category', value: '除錯' })
     expect(await ui.find({ key: 'category' })).toMatchObject({ props: { value: '除錯' } })
-    expect(await ui.find({ key: 'run-evidence-first-debugging', text: /先取證再除錯/ })).toBeDefined()
+    expect(await shows(ui, 'run-evidence-first-debugging')).toMatch(/先取證再除錯/)
     expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
-    await ui.press({ key: 'run-variant-analysis' })
-    await ui.press({ key: 'star-evidence-first-debugging' })
-    await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'fav-evidence-first-debugging' })).toBeDefined()
-    // Unstar again so the next surface starts from the default.
-    await ui.press({ key: 'details' })
-    await ui.press({ key: 'star-evidence-first-debugging' })
-    await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'fav-evidence-first-debugging' })).toBeUndefined()
+    expect(await ui.find({ key: 'star-evidence-first-debugging' })).toBeUndefined()
+    await tap(ui, 'run-variant-analysis')
+    expect(JSON.stringify(await ui.find({ key: 'band-line' }))).not.toContain('fav-')
     await ui.unmount()
   }
   expect(filled).toEqual(['/agent-skills:variant-analysis ', '/agent-skills:variant-analysis '])
@@ -533,19 +591,16 @@ test('the ponytail level skill is not a button: the level buttons set it', async
   mock.clock(on)
   mock.store(on)
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  await ui.press({ key: 'details' })
-  await ui.select({ key: 'category', value: '精簡模式' })
+  await openSkills(ui, '精簡模式')
   expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /不能直接執行/ })).toBeDefined()
+  expect(await ui.find({ key: 'skill-ponytail', text: /不能直接執行/ })).toBeDefined()
   expect(await ui.find({ key: 'run-ponytail-debt' })).toBeDefined()
   await ui.unmount()
 })
 
-test('stored favorites: unknown ids are skipped and at most six show, at any width', async ($, on) => {
+test('the line: what is read on the left, the level and ⋯ at the right end; favorites an older band stored draw nothing', async ($, on) => {
   mock.clock(on)
-  const stored: Record<string, unknown> = {
-    favorites: ['gone-skill', 'ponytail-review', 'ponytail', 'review-work', 'no-guess-search', 'ponytail-debt', 'execute-plan', 'design-and-plan', 'safe-migration'],
-  }
+  const stored: Record<string, unknown> = { favorites: ['ponytail-review', 'review-work'], details: true }
   on('store.get', ($, e) => ({ value: stored[(e as { key: string }).key] }) as never)
   on('store.set', () => ({ value: undefined }) as never)
   on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
@@ -553,31 +608,21 @@ test('stored favorites: unknown ids are skipped and at most six show, at any wid
   on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/repo/shop', surface: null } as never)
-  // The row wraps by itself, so a narrow band shows the same six: nothing folds into +N.
-  for (const cols of [40, 130]) {
-    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND, props: { ...BAND.props, bodyColumns: cols } })
-    for (const id of ['ponytail-review', 'review-work', 'no-guess-search', 'ponytail-debt', 'execute-plan', 'design-and-plan'])
-      expect(await ui.find({ key: `fav-${id}` })).toBeDefined()
-    for (const key of ['fav-gone-skill', 'fav-ponytail', 'fav-safe-migration', 'more']) expect(await ui.find({ key })).toBeUndefined()
-    await ui.unmount()
-  }
-})
-
-test("the collapsed band is upstream's one line: the status, a spacer, the buttons with 展開 last", async ($, on) => {
-  mock.clock(on)
-  mock.store(on)
-  type Node = { type?: string; props: Record<string, unknown>; children: { type?: string; props?: { key?: string; flexGrow?: number } }[] }
+  type Node = { type?: string; props: Record<string, unknown>; children: { type?: string; props?: { key?: string } }[] }
   for (const surface of ['terminal', 'desktop'] as const) {
     for (const width of [40, 200]) {
       const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND, props: { ...BAND.props, bodyColumns: width } })
       const line = (await ui.find({ key: 'band-line' })) as Node
       // Always free to wrap: the desktop's text can be wider than bodyColumns counts, so nothing falls off its edge.
-      expect(line.props.flexDirection).toBe('row')
-      expect(line.props.flexWrap).toBe('wrap')
-      const keys = line.children.map(c => c.props?.key)
-      expect(keys[0]).toBe('mode')
-      expect(keys.slice(keys.indexOf('spacer'))).toEqual(['spacer', 'fav-ponytail-review', 'fav-ponytail-audit', 'details'])
-      expect(line.children[keys.indexOf('spacer')]?.props.flexGrow).toBe(1)
+      expect(line.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
+      // The cost and the work light (a Text carries no key), then the controls last.
+      expect(line.children.map(c => c.props?.key ?? c.type)).toEqual(['Text', surface === 'desktop' ? 'busy' : 'Text', 'controls'])
+      // The controls grow to the right edge and end there, also when they wrap to a line of their own.
+      const controls = (await ui.find({ key: 'controls' })) as Node
+      expect(controls.props).toMatchObject({ flexGrow: 1, justifyContent: 'flex-end', flexWrap: 'wrap' })
+      expect(controls.children.map(c => c.props?.key)).toEqual(['mode', 'details'])
+      // A stored details: true from an older band opens nothing.
+      expect(await ui.find({ key: 'copy' })).toBeUndefined()
       await ui.unmount()
     }
   }
@@ -593,9 +638,9 @@ test('copy hands the task to the clipboard as Markdown', async ($, on) => {
   })
   on('ui.toast', () => ({ value: undefined }))
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  await ui.press({ key: 'details' })
+  await tap(ui, 'details')
   expect(await ui.find({ key: 'task' })).toBeUndefined()
-  await ui.press({ key: 'copy' })
+  await tap(ui, 'copy')
   expect(copied.length).toBe(1)
   expect(copied[0]).toContain('## 未命名工作階段')
   expect(copied[0]).toContain('| 回合 | 0 |')
@@ -616,10 +661,10 @@ test('the board button names the file, and says so when the opener fails', async
     return { value: undefined }
   })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  await ui.press({ key: 'details' })
-  await ui.press({ key: 'board' })
+  await tap(ui, 'details')
+  await tap(ui, 'board')
   code = 1
-  await ui.press({ key: 'board' })
+  await tap(ui, 'board')
   expect(toasts).toEqual(['看板已交給系統開啟：/home/u/.config/ponytail/band/board.html', '無法開啟看板，檔案在 /home/u/.config/ponytail/band/board.html'])
   await ui.unmount()
 })
@@ -636,7 +681,7 @@ test('a passing test run keeps the row quiet, and an edit after it marks the tes
   expect(await ui.find({ type: 'Text', text: /通過/ })).toBeUndefined()
 
   await $.tool.call({ tool: 'Edit', file_path: '/repo/cart.py', old_string: 'a = 1', new_string: 'a = 2', replace_all: false } as never)
-  expect(await ui.find({ type: 'Text', text: /變更後未測試/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /改過程式，還沒重跑測試/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -707,7 +752,7 @@ test('while upstream Ponytail is enabled the band neither draws, sets the level 
 
 test('the Markdown export escapes backslashes before pipes, so a name cannot break the table', () => {
   const b: Band = { model: '', cost: 0, spent: 0, turns: 0, turnCosts: [], tokens: NO_TOKENS, busyMs: 0, name: 'a\\|b', project: 'p', session: 's', transcript: '',
-    reused: [], created: [], dupes: [], removed: [], openCallers: [], tests: { state: 'none' }, details: false, hidden: false }
+    reused: [], created: [], dupes: [], removed: [], openCallers: [], tests: { state: 'none' }, panel: '', hidden: false }
   expect(markdown(snapshot(b, 0)).split('\n')[0]).toBe('## a\\\\\\|b')
   expect(markdown(snapshot(b, 0))).toContain('| 等級 | auto |')
   expect(markdown(snapshot(b, 0, 'lite'))).toContain('| 等級 | lite |')
@@ -731,16 +776,16 @@ test('update skills: no script says how to install; a check shows the change, a 
     return { value: undefined }
   })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  await ui.press({ key: 'details' })
-  await ui.press({ key: 'update' })
+  await tap(ui, 'details')
+  await tap(ui, 'update')
   expect(toasts.at(-1)).toContain('找不到安裝腳本')
   expect(ran.filter(a => a[0] === 'bash')).toEqual([])
   hasScript = true
-  await ui.press({ key: 'update' })
+  await tap(ui, 'update')
   expect(ran.filter(a => a[0] === 'bash').at(-1)).toEqual(['bash', '/home/u/.local/state/agent-skills/install-claude.sh', '--check'])
   expect(toasts.at(-1)).toContain('skills/review-work')
   expect(await ui.find({ key: 'update', text: /套用更新/ })).toBeDefined()
-  await ui.press({ key: 'update' })
+  await tap(ui, 'update')
   // The install runs detached, so it outlives the band when the host unloads the plugin being replaced.
   const detached = ran.at(-1) ?? []
   expect(detached.slice(0, 2)).toEqual(['sh', '-c'])
@@ -752,14 +797,16 @@ test('update skills: no script says how to install; a check shows the change, a 
   await ui.unmount()
 })
 
-test('a portrait-narrow band keeps collapse, update and every level on screen', async ($, on) => {
+test('a portrait-narrow band keeps every tool and every level on screen', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   for (const width of [36, 50, 160]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
-    await ui.press({ key: 'details' })
-    for (const key of ['details', 'board', 'update', 'copy', 'mode-auto', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
-    await ui.press({ key: 'details' })
+    await tap(ui, 'details')
+    for (const key of ['details', 'board', 'update', 'copy', 'catalog']) expect(await ui.find({ key })).toBeDefined()
+    await tap(ui, 'mode')
+    for (const key of ['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
+    await tap(ui, 'mode')
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
     await ui.unmount()
   }
@@ -775,22 +822,22 @@ test('an update cut off mid-run does not leave the button stuck on 更新中', a
   on('process.run', () => new Promise(() => {}) as never)
   on('ui.toast', () => ({ value: undefined }))
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  await ui.press({ key: 'details' })
-  void ui.press({ key: 'update' })
+  await tap(ui, 'details')
+  void tap(ui, 'update')
   await new Promise(r => setTimeout(r, 50))
   expect(await ui.find({ key: 'update', text: /更新中/ })).toBeDefined()
   now += 11 * 60 * 1000
-  await ui.press({ key: 'details' })
-  await ui.press({ key: 'details' })
+  await tap(ui, 'details')
+  await tap(ui, 'details')
   expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
   await ui.unmount()
 })
 
-test('status lights: the work light turns yellow while Claude works; stars are yellow', async ($, on) => {
+test('status lights: the work light turns yellow while Claude works', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   const dot = async (ui: { find: (q: object) => Promise<unknown> }) => {
-    const n = (await ui.find({ type: 'Text', text: /● 0s/ })) as { children: { props: { color?: string } }[] }
+    const n = (await ui.find({ type: 'Text', text: /● Claude 已工作 0s/ })) as { children: { props: { color?: string } }[] }
     return n.children[0]!.props.color
   }
   for (const [working, color] of [[false, 'inactive'], [true, 'warning']] as const) {
@@ -798,62 +845,110 @@ test('status lights: the work light turns yellow while Claude works; stars are y
     expect(await dot(ui)).toBe(color)
     await ui.unmount()
   }
-  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  await ui.press({ key: 'details' })
-  await ui.select({ key: 'category', value: '精簡模式' })
-  const star = (await ui.find({ key: 'star-ponytail-review' })) as { children: { props: { color?: string }; children: string[] }[] }
-  expect(star.children[0]).toMatchObject({ props: { color: 'warning' }, children: ['★'] })
-  await ui.unmount()
   // The desktop draws the board's glowing lights, one per state.
   expect(lightSvg('success')).toContain('#6abf69')
   expect(lightSvg('warning')).toContain('filter="url(#g)"')
 })
 
-test('buttons are plain text; the level in force is the only filled button', async ($, on) => {
+test('every button is plain: what is in force is bold with a check, not a fill that covers the hint below', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   type Node = { type: string; props?: Record<string, unknown>; children: (Node | string)[] }
   for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     const primaries = async () => (JSON.stringify(await ui.find({ type: 'Box' })).match(/"variant":"primary"/g) ?? []).length
-    for (const key of ['mode', 'details', 'fav-ponytail-review']) expect(await ui.find({ key })).toMatchObject({ props: { plain: true } })
+    expect(await ui.find({ key: 'mode', text: /▾/ })).toMatchObject({ props: { plain: true } })
+    await tap(ui, 'mode')
+    expect(await ui.find({ key: 'mode', text: /▴/ })).toBeDefined()
+    expect(await shows(ui, 'mode-auto')).toMatch(/auto ✓/)
     expect(await primaries()).toBe(0)
-    await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'mode-auto' })).toMatchObject({ props: { variant: 'primary' } })
-    for (const key of ['run-design-and-plan', 'mode-ultra', 'copy', 'board', 'details']) expect(await ui.find({ key })).toMatchObject({ props: { plain: true } })
-    expect(await primaries()).toBe(1)
-    // No frame, no fill, no drawing under the buttons.
+    await tap(ui, 'details')
+    expect(await ui.find({ key: 'details' })).toMatchObject({ props: { plain: true } })
+    const desktop = surface === 'desktop'
+    // A desktop cell is a card drawn by ./card.tsx; a terminal cell has its name as a plain button.
+    for (const key of ['copy', 'board', 'catalog'])
+      expect(await ui.find({ key })).toMatchObject(desktop ? { type: 'Client', props: { module: 'hooks/band/card.tsx' } } : { props: { plain: true } })
+    // The update is rare: dim until it has something to apply.
+    expect(await ui.find({ key: 'update' })).toMatchObject(desktop ? { props: { props: { dim: true } } } : { props: { plain: true, dimColor: true } })
+    await tap(ui, 'catalog')
+    expect(await primaries()).toBe(0)
+    if (desktop) {
+      // The whole card is the target, so it has no button inside; the cards of a panel share one height.
+      const rows = new Set<unknown>()
+      for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) rows.add(((await ui.find({ key: `run-${id}` })) as Node).props?.props)
+      expect(new Set([...rows].map(p => (p as { lines: string[] }).lines.length)).size).toBe(1)
+    } else {
+      // Each cell is a card: a faint round frame that lights under the pointer, its title the one button, the hint text.
+      const card = (await ui.find({ key: 'skill-design-and-plan' })) as Node
+      // (The test tree leaves hover styles out, so the lit frame is not asserted here.)
+      expect(card.props).toMatchObject({ borderStyle: 'round', borderDimColor: true, paddingX: 1, flexGrow: 1 })
+      expect(((await ui.find({ key: 'skill-list' })) as Node).props).toMatchObject({ alignItems: 'stretch' })
+      expect(JSON.stringify(card).match(/"type":"Button"/g)).toHaveLength(1)
+    }
+    // No fill at rest, and nothing placed over the band.
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
-    for (const word of ['borderStyle', 'backgroundColor', '"position"']) expect(tree).not.toContain(word)
-    // Star and name take the longest name's width, so the hints start in one column.
+    expect(tree).not.toContain('"position"')
+    expect(tree).not.toContain('backgroundColor')
+    // The skills sit in the same cells as the levels and the tools: equal widths, a name over what it does.
     const widths = new Set<unknown>()
-    for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[0] as Node).props?.width)
-    expect([...widths]).toEqual([surface === 'desktop' ? 17 : 14])
-    // The line above the list says what a press does.
-    expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
-    await ui.press({ key: 'details' })
+    for (const id of ['agent-router', 'design-and-plan', 'execute-plan'])
+      widths.add(((await ui.find({ key: desktop ? `run-${id}` : `skill-${id}` })) as Node).props?.width)
+    expect([...widths]).toEqual([Math.max(14, Math.floor(100 / 3) - 2)])
+    expect(await ui.find({ type: 'Text', text: /點一格把指令填入輸入框/ })).toBeDefined()
+    await tap(ui, 'details')
     await ui.unmount()
   }
 })
 
-test("details: upstream's first line (levels, a spacer, the tools with 收合 last), then the facts and the skills", async ($, on) => {
+test('panels open above the line, so the line and the button just pressed stay put', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  type Node = { props: Record<string, unknown>; children: { props: { key?: string; flexGrow?: number } }[] }
+  type Node = { props: Record<string, unknown>; children: { props: { key?: string } }[] }
   const keys = (n: Node) => n.children.map(c => c.props.key)
   for (const width of [40, 200]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
-    if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
-    const top = (await ui.find({ key: 'top' })) as Node
-    expect(keys(top)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra', 'spacer', 'actions'])
-    expect(top.props.flexWrap).toBe('wrap')
-    expect(keys((await ui.find({ key: 'actions' })) as Node)).toEqual(['copy', 'update', 'board', 'details'])
-    // The cost and the work light: nothing else while nothing needs a look.
-    expect(((await ui.find({ key: 'facts' })) as Node).children).toHaveLength(2)
-    // One skill a line, its hint cut short when the band is narrow.
-    const list = (await ui.find({ key: 'skill-list' })) as Node
-    expect(list.props).toMatchObject({ flexDirection: 'column' })
-    expect(keys(list)).toEqual(['skill-agent-router', 'skill-design-and-plan', 'skill-execute-plan'])
+    // The band's own column, inside the slot's.
+    const band = async () => ((await ui.find({ type: 'Box' })) as { children: Node[] }).children[0] as Node
+    await tap(ui, 'details')
+    expect(keys(await band())).toEqual(['tools', 'band-line'])
+    const tools = (await ui.find({ key: 'tools' })) as Node
+    // Equal cells across the band, a button over what it does.
+    expect(keys(tools)).toEqual(['catalog', 'copy', 'board', 'update'])
+    expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
+    const cell = (tools.children[0] as unknown as Node).props
+    expect(cell).toMatchObject({ width: Math.max(14, Math.floor(width / 4) - 2), flexGrow: 1 })
+    await tap(ui, 'catalog')
+    expect(keys(await band())).toEqual(['skills', 'band-line'])
+    expect(keys((await ui.find({ key: 'skill-list' })) as Node)).toEqual(['run-agent-router', 'run-design-and-plan', 'run-execute-plan'])
+    await tap(ui, 'mode')
+    expect(keys(await band())).toEqual(['levels', 'band-line'])
+    expect(keys((await ui.find({ key: 'levels' })) as Node)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra'])
+    await tap(ui, 'mode')
     await ui.unmount()
   }
+})
+
+test('a desktop card is pressed by a left click on it; dragging off it or another button presses nothing', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  mock.session(on)
+  on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND })
+  await tap(ui, 'mode')
+  const at = (type: 'down' | 'up', x: number, button: 'left' | 'right' = 'left') => ui.pointer({ type, x, y: 1, button, in: 'mode-ultra' })
+  // Down on the card, up off it: a press taken back.
+  await at('down', 1)
+  await at('up', -1)
+  expect(await modeText($)).toBeUndefined()
+  // A right click is not a press.
+  await at('down', 1, 'right')
+  await at('up', 1, 'right')
+  expect(await modeText($)).toBeUndefined()
+  expect(await ui.find({ key: 'mode-ultra' })).toBeDefined()
+  // Anywhere on the card counts, not only its name.
+  await ui.pointer({ type: 'down', x: 3, y: 4, button: 'left', in: 'mode-ultra' })
+  await ui.pointer({ type: 'up', x: 3, y: 4, button: 'left', in: 'mode-ultra' })
+  expect(await modeText($)).toContain('mode "ultra"')
+  expect(await ui.find({ key: 'mode-ultra' })).toBeUndefined()
+  await ui.unmount()
 })

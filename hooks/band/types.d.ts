@@ -24,10 +24,10 @@ export type Band = {
   removed: string[]
   openCallers: string[]
   tests: Tests
-  details: boolean
+  // The panel open above the band's line: the level menu, the tools, or the tools with the skill list.
+  panel: '' | 'levels' | 'tools' | 'skills'
   hidden: boolean
-  // Skill ids shown on the compact row, and the category open in details.
-  favorites: string[]
+  // The skill list's open category.
   category: string
 }
 
