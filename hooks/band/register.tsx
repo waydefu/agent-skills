@@ -446,10 +446,11 @@ export const register: Register = (on, options) => {
 
     // Only what needs a look: a likely duplicate, a caller left behind, a failed or outdated test run.
     const alerts: { key: string; tone: Tone; text: string }[] = []
-    if (b.dupes.length > 0) alerts.push({ key: 'dupes', tone: 'warning', text: `${b.dupes.length} 項重複？` })
-    if (b.openCallers.length > 0) alerts.push({ key: 'open', tone: 'warning', text: `${b.openCallers.length} 個呼叫端未處理` })
-    if (b.tests.state === 'fail') alerts.push({ key: 'tests', tone: 'error', text: `${b.tests.failed ?? ''} 失敗`.trim() })
-    if (b.tests.state === 'stale') alerts.push({ key: 'tests', tone: 'warning', text: '變更後未測試' })
+    // Each says what it is in words, so it reads without knowing the band.
+    if (b.dupes.length > 0) alerts.push({ key: 'dupes', tone: 'warning', text: `新函式可能跟現有的重複：${b.dupes.length} 個` })
+    if (b.openCallers.length > 0) alerts.push({ key: 'open', tone: 'warning', text: `刪掉或改名的函式還有 ${b.openCallers.length} 處在用` })
+    if (b.tests.state === 'fail') alerts.push({ key: 'tests', tone: 'error', text: b.tests.failed ? `測試失敗 ${b.tests.failed} 個` : '測試失敗' })
+    if (b.tests.state === 'stale') alerts.push({ key: 'tests', tone: 'warning', text: '改過程式，還沒重跑測試' })
 
     const width = e.props.bodyColumns
     // Every line may wrap: the desktop's Chinese text is wider than bodyColumns counts.
@@ -457,17 +458,18 @@ export const register: Register = (on, options) => {
     // What is only read sits on the left; everything pressed sits on the right, where the pointer already is (send,
     // stop, the model menu). A right-hand group grows to the edge and ends there, on its own line when it does not fit.
     const right = { ...line, flexGrow: 1, justifyContent: 'flex-end' } as const
-    // A status light: a colored dot, then the text in the normal color.
+    // A status light: a colored dot, then a dim name for what the number is, if any, and the text in the normal color.
     // The desktop draws the task board's glowing light; a terminal gets a colored ●.
-    const light = (key: string, tone: Tone, text: string) =>
+    const named = (name: string, text: string) => (name ? [<Text dimColor>{`${name} `}</Text>, text] : [text])
+    const light = (key: string, tone: Tone, text: string, name = '') =>
       e.surface === 'desktop' ? (
         <Box key={key} flexDirection="row" alignItems="center" gap={1}>
           <Svg source={lightSvg(tone)} alt="" />
-          <Text>{text}</Text>
+          <Text>{named(name, text)}</Text>
         </Box>
       ) : (
         <Text key={key}>
-          <Text color={tone}>●</Text> {text}
+          <Text color={tone}>●</Text> {named(name, text)}
         </Text>
       )
     const button = (key: string, label: string, onPress: () => unknown, dim = false) => (
@@ -478,8 +480,8 @@ export const register: Register = (on, options) => {
     // needs a look; on the right the level, which opens its menu, and ⋯, which opens the tools.
     const bandLine = (
       <Box key="band-line" {...line} gap={2} width={width}>
-        <Text key="spent">{`$${b.spent.toFixed(2)}`}</Text>
-        {light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs))}
+        <Text key="spent">{named('本次花費', `$${b.spent.toFixed(2)}`)}</Text>
+        {light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs), 'Claude 已工作')}
         {alerts.map(a => light(a.key, a.tone, a.text))}
         <Box key="controls" {...right} gap={2}>
           <Button key="mode" label={`精簡：${shown}`} plain onPress={() => openPanel('levels')}>

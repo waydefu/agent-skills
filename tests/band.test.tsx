@@ -239,7 +239,10 @@ test('the line opens one panel at a time: the levels from the pill, the tools fr
     await ui.press({ key: 'details' })
     for (const key of ['copy', 'category']) expect(await ui.find({ key })).toBeUndefined()
     // No metrics row: the line and the board have the numbers.
-    expect(await ui.find({ type: 'Text', text: /花費/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /上一回合/ })).toBeUndefined()
+    // Each number says what it is.
+    expect(await ui.find({ type: 'Text', text: /本次花費 \$0\.00/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Claude 已工作 0s/ })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -663,7 +666,7 @@ test('a passing test run keeps the row quiet, and an edit after it marks the tes
   expect(await ui.find({ type: 'Text', text: /通過/ })).toBeUndefined()
 
   await $.tool.call({ tool: 'Edit', file_path: '/repo/cart.py', old_string: 'a = 1', new_string: 'a = 2', replace_all: false } as never)
-  expect(await ui.find({ type: 'Text', text: /變更後未測試/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /改過程式，還沒重跑測試/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -819,7 +822,7 @@ test('status lights: the work light turns yellow while Claude works', async ($, 
   mock.clock(on)
   mock.store(on)
   const dot = async (ui: { find: (q: object) => Promise<unknown> }) => {
-    const n = (await ui.find({ type: 'Text', text: /● 0s/ })) as { children: { props: { color?: string } }[] }
+    const n = (await ui.find({ type: 'Text', text: /● Claude 已工作 0s/ })) as { children: { props: { color?: string } }[] }
     return n.children[0]!.props.color
   }
   for (const [working, color] of [[false, 'inactive'], [true, 'warning']] as const) {
