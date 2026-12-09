@@ -500,25 +500,39 @@ export const register: Register = (on, options) => {
     // to spare keep a line the font draws a little wider, or one ending in kept punctuation, inside its cell.
     const wide = e.surface === 'desktop' ? 1.7 : 2
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
-    // At most five cells a line; more wrap onto the next. A whole cell is one button, the title over what it does, so
-    // a press anywhere on it counts; the cell lights under the pointer. A cell with nothing to press is text alone.
+    // At most five cells a line; more wrap onto the next. The title is a button and so is every line of the hint
+    // below it, all doing the same, so a press anywhere on the cell counts; the cell lights under the pointer. (One
+    // button holding both drew on one line, cut short: a desktop button does not break lines.) A cell with nothing to
+    // press is text alone.
     type Cell = { key: string; button?: string; label: string; title: NonNullable<typeof below>; hint: string; onPress?: () => unknown; dim?: boolean }
     const cells = (key: string, items: Cell[]) => {
       const w = cellW(Math.min(5, Math.max(1, items.length)))
-      const body = (x: Cell) => [x.title, ...wrapText(x.hint, w - 2, wide).map(l => <Text dimColor>{`\n${l}`}</Text>)]
+      const lines = (x: Cell) => wrapText(x.hint, w - 2, wide)
       return (
         <Box key={key} {...line} alignItems="flex-start" gap={2} width={width}>
-          {items.map(x => (
-            <Box key={x.key} flexDirection="column" alignItems="flex-start" width={w} hover={{ backgroundColor: 'subtle' }}>
-              {x.onPress ? (
-                <Button key={x.button ?? x.key} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>
-                  {body(x)}
-                </Button>
-              ) : (
-                <Text>{body(x)}</Text>
-              )}
-            </Box>
-          ))}
+          {items.map(x => {
+            const id = x.button ?? x.key
+            return (
+              <Box key={x.key} flexDirection="column" alignItems="flex-start" width={w} hover={{ backgroundColor: 'subtle' }}>
+                {x.onPress ? (
+                  <Button key={id} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>
+                    {x.title}
+                  </Button>
+                ) : (
+                  x.title
+                )}
+                {lines(x).map((l, i) =>
+                  x.onPress ? (
+                    <Button key={`${id}-${i}`} plain dimColor label={l} onPress={x.onPress} />
+                  ) : (
+                    <Text key={`${id}-${i}`} dimColor>
+                      {l}
+                    </Text>
+                  ),
+                )}
+              </Box>
+            )
+          })}
         </Box>
       )
     }
@@ -553,17 +567,17 @@ export const register: Register = (on, options) => {
         key: 'tool-catalog',
         button: 'catalog',
         label: '技能目錄',
-        title: <Text bold>{b.panel === 'skills' ? '技能目錄 ✓' : '技能目錄'}</Text>,
+        title: <Text bold color="suggestion">{b.panel === 'skills' ? '技能目錄 ✓' : '技能目錄'}</Text>,
         hint: '看有哪些技能可以用。點一格會把指令放進輸入框，不會自己送出。',
         onPress: () => openPanel(b.panel === 'skills' ? 'tools' : 'skills'),
       },
-      { key: 'tool-copy', button: 'copy', label: '複製任務摘要', title: <Text bold>複製任務摘要</Text>, hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', onPress: copy },
-      { key: 'tool-board', button: 'board', label: '任務看板', title: <Text bold>任務看板</Text>, hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', onPress: board },
+      { key: 'tool-copy', button: 'copy', label: '複製任務摘要', title: <Text bold color="suggestion">複製任務摘要</Text>, hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', onPress: copy },
+      { key: 'tool-board', button: 'board', label: '任務看板', title: <Text bold color="suggestion">任務看板</Text>, hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', onPress: board },
       {
         key: 'tool-update',
         button: 'update',
         label: updateLabel,
-        title: <Text bold>{updateLabel}</Text>,
+        title: <Text bold color="suggestion">{updateLabel}</Text>,
         hint: updateState === 'ready' ? '有新版本了，再按一次就安裝；裝好後開新的對話才會用到。' : '先檢查有沒有新版本、會改到哪些技能；要再按一次才真的安裝。',
         onPress: () => updateSkills().catch(() => update($, updating, () => '')),
         dim: updateState !== 'ready',
@@ -578,7 +592,7 @@ export const register: Register = (on, options) => {
         key: `skill-${sk.id}`,
         button: `run-${sk.id}`,
         label: sk.zh,
-        title: sk.runnable ? <Text bold>{sk.zh}</Text> : <Text dimColor>{sk.zh}</Text>,
+        title: sk.runnable ? <Text bold color="suggestion">{sk.zh}</Text> : <Text dimColor>{sk.zh}</Text>,
         hint: sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`,
         ...(sk.runnable ? { onPress: () => fillSkill(sk.id) } : {}),
       })),

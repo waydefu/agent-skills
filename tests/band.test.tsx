@@ -564,7 +564,8 @@ test('the skill list shows one category at a time, with no stars and no skills o
     expect(await ui.find({ key: 'run-evidence-first-debugging', text: /先取證再除錯/ })).toBeDefined()
     expect(await ui.find({ key: 'run-design-and-plan' })).toBeUndefined()
     expect(await ui.find({ key: 'star-evidence-first-debugging' })).toBeUndefined()
-    await ui.press({ key: 'run-variant-analysis' })
+    // A press on the hint below a name does what the name does.
+    await ui.press({ key: 'run-variant-analysis-0' })
     expect(JSON.stringify(await ui.find({ key: 'band-line' }))).not.toContain('fav-')
     await ui.unmount()
   }
@@ -858,8 +859,8 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
     for (const word of ['borderStyle', '"position"']) expect(tree).not.toContain(word)
     expect(tree.replace(/"hover":\{"backgroundColor":"subtle"\}/g, '')).not.toContain('backgroundColor')
-    // A whole cell is one button: the name and what it does are pressed as one.
-    expect(await ui.find({ key: 'run-design-and-plan', text: /先定下重要的設計決策/ })).toBeDefined()
+    // Every line of a hint is a button too, doing what the name does, so a press anywhere on the cell counts.
+    expect(await ui.find({ key: 'run-design-and-plan-0', text: /先定下重要的設計決策/ })).toMatchObject({ props: { plain: true, dimColor: true } })
     // The skills sit in the same cells as the levels and the tools: equal widths, a name over what it does.
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add(((await ui.find({ key: `skill-${id}` })) as Node).props?.width)
