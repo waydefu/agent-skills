@@ -37,13 +37,15 @@ import {
 // machine; the skill buttons put this plugin's commands in the prompt box; no metrics row (the board has the numbers); /task-band hides it; it stands down while upstream Ponytail is on. The ledger path is unchanged,
 // so an existing Ponytail board keeps its history.
 const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
-// The compact row's skills until the person picks others: the two buttons the band always had.
-const DEFAULT_FAVORITES = ['ponytail-review', 'ponytail-audit']
-const MAX_FAVORITES = 6
+// What each level does, beside its button in the level menu.
+const MODE_HINTS: Record<string, string> = {
+  auto: '每個任務自動決定',
+  off: '不精簡，照一般方式寫',
+  lite: '照要求做，另提更小的做法',
+  full: '只寫最少但完整的改動',
+  ultra: '先質疑需求，再寫最少的程式',
+}
 const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
-// Ids from the store that name a skill this version has, at most MAX_FAVORITES.
-const validFavorites = (ids: unknown): string[] =>
-  Array.isArray(ids) ? ids.filter(id => CATALOG.some(s => s.id === id && s.runnable)).slice(0, MAX_FAVORITES) : DEFAULT_FAVORITES
 const EMPTY: Band = {
   model: '',
   cost: 0,
@@ -62,9 +64,8 @@ const EMPTY: Band = {
   removed: [],
   openCallers: [],
   tests: { state: 'none' },
-  details: false,
+  panel: '',
   hidden: false,
-  favorites: DEFAULT_FAVORITES,
   category: '',
 }
 // The counters of one task: what a new session or /clear starts over.
@@ -190,9 +191,7 @@ async function openBoard($: EngineInterface): Promise<{ file: string; opened: bo
 // Sets the band up for a session (project, task row, cost baseline); returns the definitions that exist now.
 async function start($: EngineInterface): Promise<Map<string, string>> {
   const grep = await $.process.run(['git', 'grep', '--untracked', '-nE', GREP_DEFS]).catch(() => undefined)
-  const details = (await $.store.get('details')) === true
   const hidden = await storedHidden($)
-  const favorites = validFavorites(await $.store.get('favorites').catch(() => undefined))
   const stored = await $.store.get('category').catch(() => undefined)
   const category = typeof stored === 'string' && CATEGORIES.includes(stored) ? stored : ''
   const repo = await $.session.repo().catch(() => null)
@@ -202,7 +201,7 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   const usage = await $.session.usage().catch(() => undefined)
   const csv = usage ? await $.fs.read(ledgerFile(await ledgerDir($), project)).catch(() => '') : ''
   const key = usage ? taskKey(session, usage.startedAt) : ''
-  await update($, band, b => resume({ ...EMPTY, ...b, details, hidden, favorites, category, project, session, cost: usage?.cost?.usd ?? b.cost }, csv, key))
+  await update($, band, b => resume({ ...EMPTY, ...b, hidden, category, project, session, cost: usage?.cost?.usd ?? b.cost }, csv, key))
   return grep?.exitCode === 0 ? parseDefs(grep.stdout) : new Map()
 }
 
@@ -387,10 +386,9 @@ export const register: Register = (on, options) => {
     const updateState = await read($, updating)
     const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
     const shown = level || 'auto'
-    const toggle = async () => {
-      await update($, band, x => ({ ...x, details: !x.details }))
-      await $.store.set('details', !b.details)
-    }
+    // One panel at a time opens above the line, so the line, and the button just pressed, stay where they were.
+    const openPanel = (panel: Band['panel']) => update($, band, x => ({ ...EMPTY, ...x, panel: x.panel === panel ? '' : panel }))
+    const closePanel = () => update($, band, x => ({ ...EMPTY, ...x, panel: '' }))
     // A skill button writes the command a person would type into the prompt box and leaves Enter to them: a stray
     // click or touch next to the box sends nothing, and a task already typed there stays, behind the command.
     const fillSkill = async (id: string) => {
@@ -398,14 +396,7 @@ export const register: Register = (on, options) => {
       const draft = (await $.prompt.read().catch(() => ({ text: '' }))).text.replace(/^\/agent-skills:\S*\s*/, '')
       const filled = await $.prompt.fill({ text: `${command} ${draft}` }).catch(() => ({ isFilled: false }))
       if (!filled.isFilled) $.ui.toast(`無法填入輸入框，請自行輸入 ${command}`)
-    }
-    // Favorites and the open category last across sessions in the store, and in the band so the row redraws.
-    const star = async (id: string) => {
-      const x = await load($)
-      const favorites = x.favorites.includes(id) ? x.favorites.filter(f => f !== id) : x.favorites.length >= MAX_FAVORITES ? x.favorites : [...x.favorites, id]
-      if (favorites === x.favorites) return $.ui.toast(`常用最多 ${MAX_FAVORITES} 個，請先移除一個`)
-      await update($, band, y => ({ ...EMPTY, ...y, favorites }))
-      await $.store.set('favorites', favorites).catch(() => $.ui.toast('任務列：常用清單無法儲存，只在本次工作階段有效'))
+      else await closePanel()
     }
     // First press checks and shows what would change; a second press installs. Network only on a press.
     const updateSkills = async () => {
@@ -432,6 +423,7 @@ export const register: Register = (on, options) => {
       await update($, updating, () => (r?.exitCode === 0 && !fresh ? 'ready' : ''))
       $.ui.toast(r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`)
     }
+    // The open category lasts across sessions in the store, and in the band so the list redraws.
     const pickCategory = async (category: string) => {
       await update($, band, y => ({ ...EMPTY, ...y, category }))
       await $.store.set('category', category).catch(() => undefined)
@@ -456,13 +448,12 @@ export const register: Register = (on, options) => {
     if (b.tests.state === 'fail') alerts.push({ key: 'tests', tone: 'error', text: `${b.tests.failed ?? ''} 失敗`.trim() })
     if (b.tests.state === 'stale') alerts.push({ key: 'tests', tone: 'warning', text: '變更後未測試' })
 
-    const favs = b.favorites.flatMap(id => CATALOG.filter(s => s.id === id))
     const width = e.props.bodyColumns
-    // Upstream Ponytail's skeleton: each line is what it shows on the left, a spacer, the buttons on the right.
-    // Every line may wrap: the desktop's Chinese text is wider than bodyColumns counts, so a band that would fit by
-    // the count still overflowed, squeezing the work light's time onto two lines and pushing 展開 off the edge.
+    // Every line may wrap: the desktop's Chinese text is wider than bodyColumns counts.
     const line = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' } as const
-    const spacer = <Box key="spacer" flexGrow={1} />
+    // What is only read sits on the left; everything pressed sits on the right, where the pointer already is (send,
+    // stop, the model menu). A right-hand group grows to the edge and ends there, on its own line when it does not fit.
+    const right = { ...line, flexGrow: 1, justifyContent: 'flex-end' } as const
     const dotColor = shown === 'off' ? 'inactive' : 'success'
     // A status light: a colored dot, then the text in the normal color.
     // The desktop draws the task board's glowing light; a terminal gets a colored ●.
@@ -477,85 +468,102 @@ export const register: Register = (on, options) => {
           <Text color={tone}>●</Text> {text}
         </Text>
       )
-    // Upstream's look: buttons are plain text, and the level in force is the one filled button.
-    const button = (key: string, label: string, onPress: () => unknown) => <Button key={key} plain label={label} onPress={onPress} />
-    // The cost, then the work light (yellow while Claude works on a turn, gray when it waits for you), then what
-    // needs a look.
-    const facts = [<Text key="spent">{`$${b.spent.toFixed(2)}`}</Text>, light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs)), ...alerts.map(a => light(a.key, a.tone, a.text))]
+    const button = (key: string, label: string, onPress: () => unknown, dim = false) => (
+      <Button key={key} plain label={label} {...(dim ? { dimColor: true } : {})} onPress={onPress} />
+    )
 
-    if (!b.details)
-      return stack(
-        <Box key="band-line" {...line} gap={2} width={width}>
-          {/* The pill opens the levels: a level is one more click, never a turn. */}
-          <Button key="mode" plain onPress={toggle}>
-            <Text color={dotColor}>●</Text> 精簡：{shown}
+    // The line: the cost, the work light (yellow while Claude works on a turn, gray when it waits for you) and what
+    // needs a look; on the right the level, which opens its menu, and ⋯, which opens the tools.
+    const bandLine = (
+      <Box key="band-line" {...line} gap={2} width={width}>
+        <Text key="spent">{`$${b.spent.toFixed(2)}`}</Text>
+        {light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs))}
+        {alerts.map(a => light(a.key, a.tone, a.text))}
+        <Box key="controls" {...right} gap={2}>
+          <Button key="mode" label={`精簡：${shown}`} {...(b.panel === 'levels' ? { variant: 'primary' as const } : { plain: true as const })} onPress={() => openPanel('levels')}>
+            <Text color={b.panel === 'levels' ? undefined : dotColor}>●</Text> 精簡：{shown} ▾
           </Button>
-          {facts}
-          {spacer}
-          {favs.map(s => button(`fav-${s.id}`, s.zh, () => fillSkill(s.id)))}
-          {button('details', '展開', toggle)}
-        </Box>,
-      )
-
-    const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
-    // Skills by category: pick a category, put a skill's command in the prompt box, or star it for the compact row.
-    const open = b.category || CATEGORIES[0] || ''
-    const inOpen = CATALOG.filter(s => s.category === open)
-    // The star and the name take one width, the longest name's, so what each skill does starts in one column.
-    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8), plus the
-    // star and each button's own padding; a Latin name gets more room than it needs.
-    const longest = Math.max(0, ...inOpen.map(s => [...s.zh].length))
-    const nameW = e.surface === 'desktop' ? Math.ceil(longest * 1.7) + 8 : longest * 2 + 4
-    const cell = (sk: (typeof CATALOG)[number]) => (
-      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2}>
-        {sk.runnable ? (
-          <Box flexDirection="row" alignItems="center" gap={1} width={nameW}>
-            <Button key={`star-${sk.id}`} plain onPress={() => star(sk.id)}>
-              <Text color="warning">{b.favorites.includes(sk.id) ? '★' : '☆'}</Text>
-            </Button>
-            <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
-              <Text bold>{sk.zh}</Text>
-            </Button>
-          </Box>
-        ) : (
-          <Box width={nameW}>
-            <Text dimColor>{sk.zh}</Text>
-          </Box>
-        )}
-        <Text dimColor wrap="truncate-end">
-          {sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`}
-        </Text>
+          <Button key="details" label="⋯" {...(b.panel === 'tools' || b.panel === 'skills' ? { variant: 'primary' as const } : { plain: true as const })} onPress={() => (b.panel === 'tools' || b.panel === 'skills' ? closePanel() : openPanel('tools'))} />
+        </Box>
       </Box>
     )
 
+    // The level menu: what each level does on the left, its button on the right; picking one closes the menu.
+    const levels = (
+      <Box key="levels" flexDirection="column" alignItems="flex-end" width={width}>
+        {MODES.map(m => (
+          <Box key={`level-${m}`} flexDirection="row" alignItems="center" gap={2}>
+            <Text dimColor>{MODE_HINTS[m]}</Text>
+            <Button
+              key={`mode-${m}`}
+              label={m}
+              {...(m === shown ? { variant: 'primary' as const } : { plain: true as const })}
+              onPress={async () => {
+                await setMode(m)
+                await closePanel()
+              }}
+            />
+          </Box>
+        ))}
+      </Box>
+    )
+
+    const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
+    // The tools, used a few times a week: the skill list, copy, the board, and the rarely needed update, dim, last.
+    const tools = (
+      <Box key="tools" {...right} gap={2} width={width}>
+        <Button key="catalog" label="技能目錄" {...(b.panel === 'skills' ? { variant: 'primary' as const } : { plain: true as const })} onPress={() => openPanel(b.panel === 'skills' ? 'tools' : 'skills')} />
+        {button('copy', '複製任務摘要', copy)}
+        {button('board', '任務看板', board)}
+        {button('update', updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', () => updateSkills().catch(() => update($, updating, () => '')), updateState !== 'ready')}
+      </Box>
+    )
+
+    // The skill list, one category at a time: what a skill does on the left, its name on the right, which puts its
+    // command in the prompt box.
+    const open = b.category || CATEGORIES[0] || ''
+    const inOpen = CATALOG.filter(s => s.category === open)
+    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8), plus the
+    // button's own padding; a Latin name gets more room than it needs.
+    const longest = Math.max(0, ...inOpen.map(s => [...s.zh].length))
+    const nameW = e.surface === 'desktop' ? Math.ceil(longest * 1.7) + 4 : longest * 2 + 2
+    const cell = (sk: (typeof CATALOG)[number]) => (
+      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2}>
+        <Box flexGrow={1} flexShrink={1} justifyContent="flex-end">
+          <Text dimColor wrap="truncate-end">
+            {sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`}
+          </Text>
+        </Box>
+        <Box width={nameW} justifyContent="flex-end">
+          {sk.runnable ? (
+            <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
+              <Text bold>{sk.zh}</Text>
+            </Button>
+          ) : (
+            <Text dimColor>{sk.zh}</Text>
+          )}
+        </Box>
+      </Box>
+    )
+    const skills = (
+      <Box key="skills" flexDirection="column" width={width}>
+        <Box key="skills-head" {...right} gap={2}>
+          <Text dimColor>按名稱把指令填入輸入框</Text>
+          <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
+        </Box>
+        <Box key="skill-list" flexDirection="column">
+          {inOpen.map(cell)}
+        </Box>
+      </Box>
+    )
+
+    // An open panel sits above the line: the band grows upward, so the line and the button just pressed stay put.
+    const panels = b.panel === 'levels' ? [levels] : b.panel === 'tools' ? [tools] : b.panel === 'skills' ? [skills, tools] : []
+    if (panels.length === 0) return stack(bandLine)
     return stack(
       <Box flexDirection="column" gap={1} width={width}>
-        {/* Upstream's first line: the levels, a spacer, then the tools with the fold button last, where 展開 was. */}
-        <Box key="top" {...line} gap={1}>
-          {MODES.map(m => (
-            <Button key={`mode-${m}`} label={m} {...(m === shown ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })} onPress={() => setMode(m)} />
-          ))}
-          {spacer}
-          <Box key="actions" {...line} gap={2}>
-            {button('copy', '複製任務摘要', copy)}
-            {button('update', updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', () => updateSkills().catch(() => update($, updating, () => '')))}
-            {button('board', '任務看板', board)}
-            {button('details', '收合', toggle)}
-          </Box>
-        </Box>
-        {/* Where upstream shows its numbers: the task's facts, then the skills of one category. */}
-        <Box key="facts" {...line} gap={2}>
-          {facts}
-        </Box>
-        <Box key="skills" flexDirection="column">
-          <Box key="skills-head" {...line} gap={2}>
-            <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
-            <Text dimColor>按名稱把指令填入輸入框，☆ 加入常用</Text>
-          </Box>
-          <Box key="skill-list" flexDirection="column">
-            {inOpen.map(cell)}
-          </Box>
-        </Box>
+        {panels}
+        {bandLine}
       </Box>,
     )
   }).catch(($, e, next) => next(e))
