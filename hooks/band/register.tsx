@@ -211,6 +211,16 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
 export const register: Register = (on, options) => {
   // Definitions that existed when the session started: what new code can reuse.
   let known = new Map<string, string>()
+  // What each desktop card runs when clicked, by drawing and card, from the latest draw: a card is a Client, whose
+  // click arrives as a ui.message naming the card, not as a Button's onPress.
+  const cardActions = new Map<string, () => unknown>()
+
+  on('ui.message', async ($, e, next) => {
+    const press = (e.data as { press?: unknown } | null)?.press
+    const run = e.module.endsWith('card.tsx') && typeof press === 'string' ? cardActions.get(`${e.requestId}:${press}`) : undefined
+    if (run) await run()
+    return next(e)
+  }).catch(($, e, next) => next(e))
 
   on('session.start', async ($, e, next) => {
     known = await start($)
@@ -441,7 +451,8 @@ export const register: Register = (on, options) => {
       $.ui.toast(done.isCopied ? '已複製任務（Markdown）' : `複製失敗：${done.reason}`)
     }
 
-    const { Box, Text, Button, Select, Svg } = $.ui.resolve(e)
+    const els = $.ui.resolve(e)
+    const { Box, Text, Button, Select, Svg } = els
     const stack = (mine: NonNullable<typeof below>) => (below ? <Box flexDirection="column">{mine}{below}</Box> : mine)
 
     // Only what needs a look: a likely duplicate, a caller left behind, a failed or outdated test run.
@@ -500,16 +511,52 @@ export const register: Register = (on, options) => {
     // to spare keep a line the font draws a little wider, or one ending in kept punctuation, inside its cell.
     const wide = e.surface === 'desktop' ? 1.7 : 2
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
-    // At most five cells a line; more wrap onto the next. Each cell is a card: a faint frame, the title as its one
-    // button, what it does below in plain text; the frame takes the accent color under the pointer (a fill washed the text out), so the card reads as one thing to
-    // press. Only a Button takes a press (a Box has no onPress) and a desktop button holds one line, so the title is
-    // the target: one per card, as card patterns advise, not a button per line. A cell with nothing to press has no
-    // button.
-    type Cell = { key: string; button?: string; label: string; title: NonNullable<typeof below>; hint: string; onPress?: () => unknown; dim?: boolean }
+    // At most five cells a line; more wrap onto the next. Each cell is a card: a faint frame, the name, what it does
+    // below in plain text; the frame takes the accent color under the pointer (a fill washed the text out).
+    // On the desktop a card is a Client (./card.tsx), so a click anywhere on it presses it: a desktop Button holds one
+    // line and a Box takes no press. The terminal keeps the name as the card's button, which the keyboard reaches.
+    type Cell = { key: string; button?: string; label: string; text: string; dot?: string; color?: string; bold?: boolean; hint: string; onPress?: () => unknown; dim?: boolean }
+    const titleOf = (x: Cell) => (
+      <Text>
+        {x.dot ? <Text color={x.dot}>● </Text> : ''}
+        <Text {...(x.bold ? { bold: true } : {})} {...(x.color ? { color: x.color } : {})}>
+          {x.text}
+        </Text>
+      </Text>
+    )
     const cells = (key: string, items: Cell[]) => {
       const w = cellW(Math.min(5, Math.max(1, items.length)))
       // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
       const lines = (x: Cell) => wrapText(x.hint, w - 6, wide)
+      // The cards of a panel share one height: the frame, the name and the longest hint.
+      const rows = 3 + Math.max(0, ...items.map(x => lines(x).length))
+      if (e.surface === 'desktop' && 'Client' in els) {
+        const { Client } = els
+        for (const x of items) if (x.onPress) cardActions.set(`${e.requestId}:${x.button ?? x.key}`, x.onPress)
+        return (
+          <Box key={key} {...line} alignItems="flex-start" gap={1} width={width}>
+            {items.map(x => (
+              <Client
+                key={x.button ?? x.key}
+                module="./card.tsx"
+                width={w}
+                flexGrow={1}
+                props={{
+                  id: x.button ?? x.key,
+                  text: x.text,
+                  ...(x.dot ? { dot: x.dot } : {}),
+                  ...(x.color ? { color: x.color } : {}),
+                  ...(x.bold ? { bold: true } : {}),
+                  ...(x.dim ? { dim: true } : {}),
+                  lines: lines(x),
+                  rows,
+                  pressable: !!x.onPress,
+                }}
+              />
+            ))}
+          </Box>
+        )
+      }
       return (
         // stretch: the cards of a line share one height; flexGrow: they fill the line.
         <Box key={key} {...line} alignItems="stretch" gap={1} width={width}>
@@ -527,10 +574,10 @@ export const register: Register = (on, options) => {
             >
               {x.onPress ? (
                 <Button key={x.button ?? x.key} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>
-                  {x.title}
+                  {titleOf(x)}
                 </Button>
               ) : (
-                x.title
+                <Text dimColor>{x.text}</Text>
               )}
               {lines(x).map((l, i) => (
                 <Text key={`${x.key}-hint-${i}`} dimColor>
@@ -552,11 +599,9 @@ export const register: Register = (on, options) => {
         key: `level-${m}`,
         button: `mode-${m}`,
         label: m,
-        title: (
-          <Text>
-            <Text color={MODE_COLORS[m]}>●</Text> <Text bold={m === shown}>{m === shown ? `${m} ✓` : m}</Text>
-          </Text>
-        ),
+        dot: MODE_COLORS[m],
+        text: m === shown ? `${m} ✓` : m,
+        bold: m === shown,
         hint: MODE_HINTS[m] ?? '',
         onPress: async () => {
           await setMode(m)
@@ -573,17 +618,21 @@ export const register: Register = (on, options) => {
         key: 'tool-catalog',
         button: 'catalog',
         label: '技能目錄',
-        title: <Text bold color="suggestion">{b.panel === 'skills' ? '技能目錄 ✓' : '技能目錄'}</Text>,
+        text: b.panel === 'skills' ? '技能目錄 ✓' : '技能目錄',
+        bold: true,
+        color: 'suggestion',
         hint: '看有哪些技能可以用。點一格會把指令放進輸入框，不會自己送出。',
         onPress: () => openPanel(b.panel === 'skills' ? 'tools' : 'skills'),
       },
-      { key: 'tool-copy', button: 'copy', label: '複製任務摘要', title: <Text bold color="suggestion">複製任務摘要</Text>, hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', onPress: copy },
-      { key: 'tool-board', button: 'board', label: '任務看板', title: <Text bold color="suggestion">任務看板</Text>, hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', onPress: board },
+      { key: 'tool-copy', button: 'copy', label: '複製任務摘要', text: '複製任務摘要', bold: true, color: 'suggestion', hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', onPress: copy },
+      { key: 'tool-board', button: 'board', label: '任務看板', text: '任務看板', bold: true, color: 'suggestion', hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', onPress: board },
       {
         key: 'tool-update',
         button: 'update',
         label: updateLabel,
-        title: <Text bold color="suggestion">{updateLabel}</Text>,
+        text: updateLabel,
+        bold: true,
+        color: 'suggestion',
         hint: updateState === 'ready' ? '有新版本了，再按一次就安裝；裝好後開新的對話才會用到。' : '先檢查有沒有新版本、會改到哪些技能；要再按一次才真的安裝。',
         onPress: () => updateSkills().catch(() => update($, updating, () => '')),
         dim: updateState !== 'ready',
@@ -598,7 +647,8 @@ export const register: Register = (on, options) => {
         key: `skill-${sk.id}`,
         button: `run-${sk.id}`,
         label: sk.zh,
-        title: sk.runnable ? <Text bold color="suggestion">{sk.zh}</Text> : <Text dimColor>{sk.zh}</Text>,
+        text: sk.zh,
+        ...(sk.runnable ? { bold: true, color: 'suggestion' } : { dim: true }),
         hint: sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`,
         ...(sk.runnable ? { onPress: () => fillSkill(sk.id) } : {}),
       })),
