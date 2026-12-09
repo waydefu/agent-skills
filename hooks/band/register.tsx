@@ -458,9 +458,10 @@ export const register: Register = (on, options) => {
 
     const favs = b.favorites.flatMap(id => CATALOG.filter(s => s.id === id))
     const width = e.props.bodyColumns
-    // Upstream Ponytail's skeleton: each line is what it shows on the left, a spacer, the buttons on the right, on
-    // one line. Only a narrow band (a phone held upright) wraps, so nothing falls off its edge.
-    const line = { flexDirection: 'row', alignItems: 'center', ...(width < 70 ? { flexWrap: 'wrap' } : {}) } as const
+    // Upstream Ponytail's skeleton: each line is what it shows on the left, a spacer, the buttons on the right.
+    // Every line may wrap: the desktop's Chinese text is wider than bodyColumns counts, so a band that would fit by
+    // the count still overflowed, squeezing the work light's time onto two lines and pushing 展開 off the edge.
+    const line = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' } as const
     const spacer = <Box key="spacer" flexGrow={1} />
     const dotColor = shown === 'off' ? 'inactive' : 'success'
     // A status light: a colored dot, then the text in the normal color.
