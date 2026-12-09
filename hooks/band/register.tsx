@@ -489,15 +489,19 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    // A panel is one row of equal cells across the band, each a button over what it does, so it fills the width in
-    // two or three lines; a narrow band wraps the cells.
+    // A panel is one row of equal cells across the band, left to right, each a button over what it does, so it fills
+    // the width in two or three lines; a narrow band wraps the cells. The hint stretches to the cell's width and wraps
+    // there: sized to its own measure, a short Chinese hint, which the desktop draws wider than it measures, was left
+    // on one line and ran into the next cell.
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
     const cells = (key: string, items: { key: string; hint: string; button: NonNullable<typeof below> }[]) => (
       <Box key={key} {...line} alignItems="flex-start" gap={2} width={width}>
         {items.map(x => (
-          <Box key={x.key} flexDirection="column" alignItems="flex-start" width={cellW(items.length)}>
-            {x.button}
-            <Text dimColor>{x.hint}</Text>
+          <Box key={x.key} flexDirection="column" alignItems="stretch" width={cellW(items.length)}>
+            <Box flexDirection="row">{x.button}</Box>
+            <Text dimColor wrap="wrap">
+              {x.hint}
+            </Text>
           </Box>
         ))}
       </Box>

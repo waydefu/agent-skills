@@ -866,7 +866,8 @@ test('panels open above the line, so the line and the button just pressed stay p
     expect(keys(tools)).toEqual(['tool-catalog', 'tool-copy', 'tool-board', 'tool-update'])
     expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
     const cell = (tools.children[0] as unknown as Node).props
-    expect(cell).toMatchObject({ flexDirection: 'column', width: Math.max(14, Math.floor(width / 4) - 2) })
+    // The hint takes the cell's whole width and wraps inside it, so it never runs into the next cell.
+    expect(cell).toMatchObject({ flexDirection: 'column', alignItems: 'stretch', width: Math.max(14, Math.floor(width / 4) - 2) })
     await ui.press({ key: 'catalog' })
     expect(keys(await band())).toEqual(['skills', 'tools', 'band-line'])
     expect(keys((await ui.find({ key: 'skill-list' })) as Node)).toEqual(['skill-agent-router', 'skill-design-and-plan', 'skill-execute-plan'])
