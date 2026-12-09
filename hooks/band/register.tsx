@@ -501,7 +501,7 @@ export const register: Register = (on, options) => {
     const wide = e.surface === 'desktop' ? 1.7 : 2
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
     // At most five cells a line; more wrap onto the next. Each cell is a card: a faint frame, the title as its one
-    // button, what it does below in plain text; the frame lights under the pointer, so the card reads as one thing to
+    // button, what it does below in plain text; the frame takes the accent color under the pointer (a fill washed the text out), so the card reads as one thing to
     // press. Only a Button takes a press (a Box has no onPress) and a desktop button holds one line, so the title is
     // the target: one per card, as card patterns advise, not a button per line. A cell with nothing to press has no
     // button.
@@ -511,17 +511,19 @@ export const register: Register = (on, options) => {
       // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
       const lines = (x: Cell) => wrapText(x.hint, w - 6, wide)
       return (
-        <Box key={key} {...line} alignItems="flex-start" gap={1} width={width}>
+        // stretch: the cards of a line share one height; flexGrow: they fill the line.
+        <Box key={key} {...line} alignItems="stretch" gap={1} width={width}>
           {items.map(x => (
             <Box
               key={x.key}
               flexDirection="column"
               alignItems="flex-start"
               width={w}
+              flexGrow={1}
               borderStyle="round"
               borderDimColor
               paddingX={1}
-              {...(x.onPress ? { hover: { borderColor: 'suggestion', backgroundColor: 'subtle' } } : {})}
+              {...(x.onPress ? { hover: { borderColor: 'suggestion' } } : {})}
             >
               {x.onPress ? (
                 <Button key={x.button ?? x.key} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>

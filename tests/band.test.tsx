@@ -857,13 +857,14 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     // Each cell is a card: a faint round frame that lights under the pointer, its title the one button, the hint text.
     const card = (await ui.find({ key: 'skill-design-and-plan' })) as Node
     // (The test tree leaves hover styles out, so the lit frame is not asserted here.)
-    expect(card.props).toMatchObject({ borderStyle: 'round', borderDimColor: true, paddingX: 1 })
+    expect(card.props).toMatchObject({ borderStyle: 'round', borderDimColor: true, paddingX: 1, flexGrow: 1 })
+    expect(((await ui.find({ key: 'skill-list' })) as Node).props).toMatchObject({ alignItems: 'stretch' })
     expect(JSON.stringify(card).match(/"type":"Button"/g)).toHaveLength(1)
     expect(await ui.find({ key: 'run-design-and-plan-0' })).toBeUndefined()
     // No fill at rest, and nothing placed over the band.
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
     expect(tree).not.toContain('"position"')
-    expect(tree.replace(/"backgroundColor":"subtle"/g, '')).not.toContain('backgroundColor')
+    expect(tree).not.toContain('backgroundColor')
     // The skills sit in the same cells as the levels and the tools: equal widths, a name over what it does.
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add(((await ui.find({ key: `skill-${id}` })) as Node).props?.width)
