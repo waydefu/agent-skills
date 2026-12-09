@@ -269,11 +269,11 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode' })
     // Each level says what it does.
-    expect(await ui.find({ key: 'level-ultra', text: /是不是真的需要/ })).toBeDefined()
+    expect(await ui.find({ key: 'level-ultra', text: /先問這件事/ })).toBeDefined()
     // Each level has its own color, on its dot here and on the pill.
     const dots = new Set<unknown>()
     for (const m of ['auto', 'off', 'lite', 'full', 'ultra'])
-      dots.add(((await ui.find({ key: `mode-${m}` })) as { children: { props?: { color?: string } }[] }).children[0]?.props?.color)
+      dots.add(/"color":"([^"]+)"/.exec(JSON.stringify(await ui.find({ key: `mode-${m}` })))?.[1])
     expect(dots.size).toBe(5)
     expect(dots.has('error')).toBe(false)
     await ui.press({ key: 'mode-lite' })
@@ -851,14 +851,17 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     await ui.press({ key: 'catalog' })
     expect(await ui.find({ key: 'catalog', text: /技能目錄 ✓/ })).toBeDefined()
     expect(await primaries()).toBe(0)
-    // No frame, no fill, no drawing under the buttons.
+    // No frame and no fill at rest; a cell lights only under the pointer.
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
-    for (const word of ['borderStyle', 'backgroundColor', '"position"']) expect(tree).not.toContain(word)
+    for (const word of ['borderStyle', '"position"']) expect(tree).not.toContain(word)
+    expect(tree.replace(/"hover":\{"backgroundColor":"subtle"\}/g, '')).not.toContain('backgroundColor')
+    // A whole cell is one button: the name and what it does are pressed as one.
+    expect(await ui.find({ key: 'run-design-and-plan', text: /先定下重要的設計決策/ })).toBeDefined()
     // The skills sit in the same cells as the levels and the tools: equal widths, a name over what it does.
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add(((await ui.find({ key: `skill-${id}` })) as Node).props?.width)
     expect([...widths]).toEqual([Math.max(14, Math.floor(100 / 3) - 2)])
-    expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /點一格把指令填入輸入框/ })).toBeDefined()
     await ui.press({ key: 'details' })
     await ui.unmount()
   }
