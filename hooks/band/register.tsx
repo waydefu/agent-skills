@@ -500,39 +500,43 @@ export const register: Register = (on, options) => {
     // to spare keep a line the font draws a little wider, or one ending in kept punctuation, inside its cell.
     const wide = e.surface === 'desktop' ? 1.7 : 2
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
-    // At most five cells a line; more wrap onto the next. The title is a button and so is every line of the hint
-    // below it, all doing the same, so a press anywhere on the cell counts; the cell lights under the pointer. (One
-    // button holding both drew on one line, cut short: a desktop button does not break lines.) A cell with nothing to
-    // press is text alone.
+    // At most five cells a line; more wrap onto the next. Each cell is a card: a faint frame, the title as its one
+    // button, what it does below in plain text; the frame lights under the pointer, so the card reads as one thing to
+    // press. Only a Button takes a press (a Box has no onPress) and a desktop button holds one line, so the title is
+    // the target: one per card, as card patterns advise, not a button per line. A cell with nothing to press has no
+    // button.
     type Cell = { key: string; button?: string; label: string; title: NonNullable<typeof below>; hint: string; onPress?: () => unknown; dim?: boolean }
     const cells = (key: string, items: Cell[]) => {
       const w = cellW(Math.min(5, Math.max(1, items.length)))
-      const lines = (x: Cell) => wrapText(x.hint, w - 2, wide)
+      // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
+      const lines = (x: Cell) => wrapText(x.hint, w - 6, wide)
       return (
-        <Box key={key} {...line} alignItems="flex-start" gap={2} width={width}>
-          {items.map(x => {
-            const id = x.button ?? x.key
-            return (
-              <Box key={x.key} flexDirection="column" alignItems="flex-start" width={w} hover={{ backgroundColor: 'subtle' }}>
-                {x.onPress ? (
-                  <Button key={id} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>
-                    {x.title}
-                  </Button>
-                ) : (
-                  x.title
-                )}
-                {lines(x).map((l, i) =>
-                  x.onPress ? (
-                    <Button key={`${id}-${i}`} plain dimColor label={l} onPress={x.onPress} />
-                  ) : (
-                    <Text key={`${id}-${i}`} dimColor>
-                      {l}
-                    </Text>
-                  ),
-                )}
-              </Box>
-            )
-          })}
+        <Box key={key} {...line} alignItems="flex-start" gap={1} width={width}>
+          {items.map(x => (
+            <Box
+              key={x.key}
+              flexDirection="column"
+              alignItems="flex-start"
+              width={w}
+              borderStyle="round"
+              borderDimColor
+              paddingX={1}
+              {...(x.onPress ? { hover: { borderColor: 'suggestion', backgroundColor: 'subtle' } } : {})}
+            >
+              {x.onPress ? (
+                <Button key={x.button ?? x.key} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>
+                  {x.title}
+                </Button>
+              ) : (
+                x.title
+              )}
+              {lines(x).map((l, i) => (
+                <Text key={`${x.key}-hint-${i}`} dimColor>
+                  {l}
+                </Text>
+              ))}
+            </Box>
+          ))}
         </Box>
       )
     }
