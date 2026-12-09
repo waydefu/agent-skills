@@ -502,8 +502,8 @@ test('another mod drawing above the prompt shows below the band, in compact and 
 
 // Opens the skill list at one category.
 const openSkills = async (ui: { press: (q: object) => Promise<unknown>; select: (q: object) => Promise<unknown> }, category: string) => {
-  await tap(ui, 'details')
-  await tap(ui, 'catalog')
+  await ui.press({ key: 'details' })
+  await ui.press({ key: 'catalog' })
   await ui.select({ key: 'category', value: category })
 }
 
