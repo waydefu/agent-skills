@@ -571,9 +571,9 @@ test("the collapsed band is upstream's one line: the status, a spacer, the butto
     for (const width of [40, 200]) {
       const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND, props: { ...BAND.props, bodyColumns: width } })
       const line = (await ui.find({ key: 'band-line' })) as Node
-      // One line on a wide band; a narrow one wraps so nothing falls off its edge.
+      // Always free to wrap: the desktop's text can be wider than bodyColumns counts, so nothing falls off its edge.
       expect(line.props.flexDirection).toBe('row')
-      expect(line.props.flexWrap).toBe(width === 200 ? undefined : 'wrap')
+      expect(line.props.flexWrap).toBe('wrap')
       const keys = line.children.map(c => c.props?.key)
       expect(keys[0]).toBe('mode')
       expect(keys.slice(keys.indexOf('spacer'))).toEqual(['spacer', 'fav-ponytail-review', 'fav-ponytail-audit', 'details'])
@@ -846,7 +846,7 @@ test("details: upstream's first line (levels, a spacer, the tools with 收合 la
     if (!(await ui.find({ key: 'copy' }))) await ui.press({ key: 'details' })
     const top = (await ui.find({ key: 'top' })) as Node
     expect(keys(top)).toEqual(['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra', 'spacer', 'actions'])
-    expect(top.props.flexWrap).toBe(width === 200 ? undefined : 'wrap')
+    expect(top.props.flexWrap).toBe('wrap')
     expect(keys((await ui.find({ key: 'actions' })) as Node)).toEqual(['copy', 'update', 'board', 'details'])
     // The cost and the work light: nothing else while nothing needs a look.
     expect(((await ui.find({ key: 'facts' })) as Node).children).toHaveLength(2)
