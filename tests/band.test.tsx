@@ -282,9 +282,9 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
     expect(await ui.find({ key: 'mode-lite' })).toBeUndefined()
     expect(await ui.find({ key: 'mode', text: /精簡：lite/ })).toBeDefined()
     await ui.press({ key: 'mode' })
-    // The levels read as /task-mode takes them; the one in force is filled.
-    expect(await ui.find({ key: 'mode-lite' })).toMatchObject({ props: { variant: 'primary', label: 'lite' } })
-    expect(await ui.find({ key: 'mode-auto' })).toMatchObject({ props: { plain: true, label: 'auto' } })
+    // The levels read as /task-mode takes them; the one in force is bold with a check.
+    expect(await ui.find({ key: 'mode-lite', text: /lite ✓/ })).toMatchObject({ props: { plain: true, label: 'lite' } })
+    expect(await ui.find({ key: 'mode-auto', text: /✓/ })).toBeUndefined()
     await ui.press({ key: 'mode-auto' })
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode' })
@@ -832,30 +832,29 @@ test('status lights: the work light turns yellow while Claude works', async ($, 
   expect(lightSvg('warning')).toContain('filter="url(#g)"')
 })
 
-test('buttons are plain text; filled are the level in force and the button whose panel is open', async ($, on) => {
+test('every button is plain: what is in force is bold with a check, not a fill that covers the hint below', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   type Node = { type: string; props?: Record<string, unknown>; children: (Node | string)[] }
   for (const surface of ['desktop', 'terminal'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     const primaries = async () => (JSON.stringify(await ui.find({ type: 'Box' })).match(/"variant":"primary"/g) ?? []).length
-    for (const key of ['mode', 'details']) expect(await ui.find({ key })).toMatchObject({ props: { plain: true } })
-    expect(await primaries()).toBe(0)
+    expect(await ui.find({ key: 'mode', text: /▾/ })).toMatchObject({ props: { plain: true } })
     await ui.press({ key: 'mode' })
-    expect(await ui.find({ key: 'mode' })).toMatchObject({ props: { variant: 'primary' } })
-    expect(await ui.find({ key: 'mode-auto' })).toMatchObject({ props: { variant: 'primary' } })
-    expect(await primaries()).toBe(2)
+    expect(await ui.find({ key: 'mode', text: /▴/ })).toBeDefined()
+    expect(await ui.find({ key: 'mode-auto', text: /auto ✓/ })).toMatchObject({ props: { plain: true } })
+    expect(await primaries()).toBe(0)
     await ui.press({ key: 'details' })
-    expect(await ui.find({ key: 'details' })).toMatchObject({ props: { variant: 'primary' } })
-    for (const key of ['copy', 'board', 'catalog']) expect(await ui.find({ key })).toMatchObject({ props: { plain: true } })
+    for (const key of ['details', 'copy', 'board', 'catalog']) expect(await ui.find({ key })).toMatchObject({ props: { plain: true } })
     // The update is rare: dim until it has something to apply.
     expect(await ui.find({ key: 'update' })).toMatchObject({ props: { plain: true, dimColor: true } })
-    expect(await primaries()).toBe(1)
     await ui.press({ key: 'catalog' })
+    expect(await ui.find({ key: 'catalog', text: /技能目錄 ✓/ })).toBeDefined()
+    expect(await primaries()).toBe(0)
     // No frame, no fill, no drawing under the buttons.
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
     for (const word of ['borderStyle', 'backgroundColor', '"position"']) expect(tree).not.toContain(word)
-    // The names take the longest name's width at the right, so the names end in one column.
+    // The names take the longest name's width in a column on the right, so they line up.
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[1] as Node).props?.width)
     expect([...widths]).toEqual([surface === 'desktop' ? 13 : 12])

@@ -482,10 +482,10 @@ export const register: Register = (on, options) => {
         {light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs))}
         {alerts.map(a => light(a.key, a.tone, a.text))}
         <Box key="controls" {...right} gap={2}>
-          <Button key="mode" label={`精簡：${shown}`} {...(b.panel === 'levels' ? { variant: 'primary' as const } : { plain: true as const })} onPress={() => openPanel('levels')}>
-            <Text color={MODE_COLORS[shown]}>●</Text> 精簡：{shown} ▾
+          <Button key="mode" label={`精簡：${shown}`} plain onPress={() => openPanel('levels')}>
+            <Text color={MODE_COLORS[shown]}>●</Text> 精簡：{shown} {b.panel === 'levels' ? '▴' : '▾'}
           </Button>
-          <Button key="details" label="⋯" {...(b.panel === 'tools' || b.panel === 'skills' ? { variant: 'primary' as const } : { plain: true as const })} onPress={() => (b.panel === 'tools' || b.panel === 'skills' ? closePanel() : openPanel('tools'))} />
+          <Button key="details" label="⋯" plain onPress={() => (b.panel === 'tools' || b.panel === 'skills' ? closePanel() : openPanel('tools'))} />
         </Box>
       </Box>
     )
@@ -494,8 +494,8 @@ export const register: Register = (on, options) => {
     // the width in two or three lines; a narrow band wraps the cells. The hint comes cut into lines here: left to wrap
     // by itself, a short Chinese hint, which the desktop draws wider than it measures, stayed on one line and ran into
     // the next cell.
-    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8); one column
-    // to spare keeps a line the font draws a little wider inside its cell.
+    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8); two columns
+    // to spare keep a line the font draws a little wider, or one ending in kept punctuation, inside its cell.
     const wide = e.surface === 'desktop' ? 1.7 : 2
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
     const cells = (key: string, items: { key: string; hint: string; button: NonNullable<typeof below> }[]) => (
@@ -503,7 +503,7 @@ export const register: Register = (on, options) => {
         {items.map(x => (
           <Box key={x.key} flexDirection="column" alignItems="flex-start" width={cellW(items.length)}>
             {x.button}
-            {wrapText(x.hint, cellW(items.length) - 1, wide).map((l, i) => (
+            {wrapText(x.hint, cellW(items.length) - 2, wide).map((l, i) => (
               <Text key={`${x.key}-hint-${i}`} dimColor>
                 {l}
               </Text>
@@ -512,7 +512,8 @@ export const register: Register = (on, options) => {
         ))}
       </Box>
     )
-    const filled = (active: boolean) => (active ? { variant: 'primary' as const } : { plain: true as const })
+    // No filled buttons in the band: a desktop draws one taller than its line, over the hint below it. What is in
+    // force is bold with a check instead.
 
     // The level menu; picking a level closes it.
     const levels = cells(
@@ -524,13 +525,13 @@ export const register: Register = (on, options) => {
           <Button
             key={`mode-${m}`}
             label={m}
-            {...filled(m === shown)}
+            plain
             onPress={async () => {
               await setMode(m)
               await closePanel()
             }}
           >
-            <Text color={MODE_COLORS[m]}>●</Text> {m}
+            <Text color={MODE_COLORS[m]}>●</Text> <Text bold={m === shown}>{m === shown ? `${m} ✓` : m}</Text>
           </Button>
         ),
       })),
@@ -542,7 +543,11 @@ export const register: Register = (on, options) => {
       {
         key: 'tool-catalog',
         hint: '看有哪些技能可以用。點名稱會把指令放進輸入框，不會自己送出。',
-        button: <Button key="catalog" label="技能目錄" {...filled(b.panel === 'skills')} onPress={() => openPanel(b.panel === 'skills' ? 'tools' : 'skills')} />,
+        button: (
+          <Button key="catalog" label="技能目錄" plain onPress={() => openPanel(b.panel === 'skills' ? 'tools' : 'skills')}>
+            <Text bold={b.panel === 'skills'}>{b.panel === 'skills' ? '技能目錄 ✓' : '技能目錄'}</Text>
+          </Button>
+        ),
       },
       { key: 'tool-copy', hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', button: button('copy', '複製任務摘要', copy) },
       { key: 'tool-board', hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', button: button('board', '任務看板', board) },
