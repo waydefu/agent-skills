@@ -238,7 +238,9 @@ test('the line opens one panel at a time: the levels from the pill, the tools fr
     for (const key of ['copy', 'board', 'update', 'catalog']) expect(await ui.find({ key })).toBeDefined()
     for (const key of ['category', 'mode-ultra']) expect(await ui.find({ key })).toBeUndefined()
     await tap(ui, 'catalog')
-    for (const key of ['category', 'copy']) expect(await ui.find({ key })).toBeDefined()
+    // The skill list takes the tools' place, so the band keeps to its rows.
+    expect(await ui.find({ key: 'category' })).toBeDefined()
+    expect(await ui.find({ key: 'copy' })).toBeUndefined()
     // The pill swaps the tools for the levels.
     await tap(ui, 'mode')
     expect(await ui.find({ key: 'mode-ultra' })).toBeDefined()
@@ -869,13 +871,12 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     // The update is rare: dim until it has something to apply.
     expect(await ui.find({ key: 'update' })).toMatchObject(desktop ? { props: { props: { dim: true } } } : { props: { plain: true, dimColor: true } })
     await tap(ui, 'catalog')
-    expect(await shows(ui, 'catalog')).toMatch(/技能目錄 ✓/)
     expect(await primaries()).toBe(0)
     if (desktop) {
       // The whole card is the target, so it has no button inside; the cards of a panel share one height.
       const rows = new Set<unknown>()
       for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) rows.add(((await ui.find({ key: `run-${id}` })) as Node).props?.props)
-      expect(new Set([...rows].map(p => (p as { rows: number }).rows)).size).toBe(1)
+      expect(new Set([...rows].map(p => (p as { lines: string[] }).lines.length)).size).toBe(1)
     } else {
       // Each cell is a card: a faint round frame that lights under the pointer, its title the one button, the hint text.
       const card = (await ui.find({ key: 'skill-design-and-plan' })) as Node
@@ -917,7 +918,7 @@ test('panels open above the line, so the line and the button just pressed stay p
     const cell = (tools.children[0] as unknown as Node).props
     expect(cell).toMatchObject({ width: Math.max(14, Math.floor(width / 4) - 2), flexGrow: 1 })
     await tap(ui, 'catalog')
-    expect(keys(await band())).toEqual(['skills', 'tools', 'band-line'])
+    expect(keys(await band())).toEqual(['skills', 'band-line'])
     expect(keys((await ui.find({ key: 'skill-list' })) as Node)).toEqual(['run-agent-router', 'run-design-and-plan', 'run-execute-plan'])
     await tap(ui, 'mode')
     expect(keys(await band())).toEqual(['levels', 'band-line'])

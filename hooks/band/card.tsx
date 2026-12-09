@@ -10,7 +10,6 @@ export type CardProps = {
   bold?: boolean
   dim?: boolean
   lines: string[]
-  rows: number
   pressable: boolean
 }
 type CardState = { hover: boolean; down: boolean }
@@ -42,7 +41,6 @@ const Card: ClientModule<CardProps, CardState> = (p, surface) => {
     <Box
       flexDirection="column"
       flexGrow={1}
-      height={p.rows}
       borderStyle="round"
       {...(lit ? { borderColor: 'suggestion' } : { borderDimColor: true })}
       paddingX={1}

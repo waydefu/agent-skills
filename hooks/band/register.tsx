@@ -528,8 +528,10 @@ export const register: Register = (on, options) => {
       const w = cellW(Math.min(5, Math.max(1, items.length)))
       // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
       const lines = (x: Cell) => wrapText(x.hint, w - 6, wide)
-      // The cards of a panel share one height: the frame, the name and the longest hint.
-      const rows = 3 + Math.max(0, ...items.map(x => lines(x).length))
+      // The cards of a panel share one height: each hint is padded to the longest. (A height in rows drew a line
+      // taller on the desktop.)
+      const most = Math.max(0, ...items.map(x => lines(x).length))
+      const padded = (x: Cell) => [...lines(x), ...Array<string>(most - lines(x).length).fill('')]
       if (e.surface === 'desktop' && 'Client' in els) {
         const { Client } = els
         for (const x of items) if (x.onPress) cardActions.set(`${e.requestId}:${x.button ?? x.key}`, x.onPress)
@@ -548,8 +550,7 @@ export const register: Register = (on, options) => {
                   ...(x.color ? { color: x.color } : {}),
                   ...(x.bold ? { bold: true } : {}),
                   ...(x.dim ? { dim: true } : {}),
-                  lines: lines(x),
-                  rows,
+                  lines: padded(x),
                   pressable: !!x.onPress,
                 }}
               />
@@ -618,11 +619,11 @@ export const register: Register = (on, options) => {
         key: 'tool-catalog',
         button: 'catalog',
         label: '技能目錄',
-        text: b.panel === 'skills' ? '技能目錄 ✓' : '技能目錄',
+        text: '技能目錄',
         bold: true,
         color: 'suggestion',
         hint: '看有哪些技能可以用。點一格會把指令放進輸入框，不會自己送出。',
-        onPress: () => openPanel(b.panel === 'skills' ? 'tools' : 'skills'),
+        onPress: () => openPanel('skills'),
       },
       { key: 'tool-copy', button: 'copy', label: '複製任務摘要', text: '複製任務摘要', bold: true, color: 'suggestion', hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', onPress: copy },
       { key: 'tool-board', button: 'board', label: '任務看板', text: '任務看板', bold: true, color: 'suggestion', hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', onPress: board },
@@ -664,7 +665,8 @@ export const register: Register = (on, options) => {
     )
 
     // An open panel sits above the line: the band grows upward, so the line and the button just pressed stay put.
-    const panels = b.panel === 'levels' ? [levels] : b.panel === 'tools' ? [tools] : b.panel === 'skills' ? [skills, tools] : []
+    // One panel at a time: with the skills over the tools the band outgrew its rows and scrolled the line away.
+    const panels = b.panel === 'levels' ? [levels] : b.panel === 'tools' ? [tools] : b.panel === 'skills' ? [skills] : []
     if (panels.length === 0) return stack(bandLine)
     return stack(
       <Box flexDirection="column" gap={1} width={width}>
