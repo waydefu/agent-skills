@@ -498,12 +498,15 @@ export const register: Register = (on, options) => {
     // to spare keep a line the font draws a little wider, or one ending in kept punctuation, inside its cell.
     const wide = e.surface === 'desktop' ? 1.7 : 2
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
-    const cells = (key: string, items: { key: string; hint: string; button: NonNullable<typeof below> }[]) => (
+    // At most five cells a line; more wrap onto the next.
+    const cells = (key: string, items: { key: string; hint: string; button: NonNullable<typeof below> }[]) => {
+      const w = cellW(Math.min(5, Math.max(1, items.length)))
+      return (
       <Box key={key} {...line} alignItems="flex-start" gap={2} width={width}>
         {items.map(x => (
-          <Box key={x.key} flexDirection="column" alignItems="flex-start" width={cellW(items.length)}>
+          <Box key={x.key} flexDirection="column" alignItems="flex-start" width={w}>
             {x.button}
-            {wrapText(x.hint, cellW(items.length) - 2, wide).map((l, i) => (
+            {wrapText(x.hint, w - 2, wide).map((l, i) => (
               <Text key={`${x.key}-hint-${i}`} dimColor>
                 {l}
               </Text>
@@ -511,7 +514,8 @@ export const register: Register = (on, options) => {
           </Box>
         ))}
       </Box>
-    )
+      )
+    }
     // No filled buttons in the band: a desktop draws one taller than its line, over the hint below it. What is in
     // force is bold with a check instead.
 
@@ -558,31 +562,22 @@ export const register: Register = (on, options) => {
       },
     ])
 
-    // The skill list, one category at a time: what a skill does on the left, its name on the right, which puts its
-    // command in the prompt box.
+    // The skill list, one category at a time, in the same cells: a name over what it does; a name puts its command in
+    // the prompt box.
     const open = b.category || CATEGORIES[0] || ''
-    const inOpen = CATALOG.filter(s => s.category === open)
-    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8), plus the
-    // button's own padding; a Latin name gets more room than it needs.
-    const longest = Math.max(0, ...inOpen.map(s => [...s.zh].length))
-    const nameW = e.surface === 'desktop' ? Math.ceil(longest * 1.7) + 4 : longest * 2 + 2
-    const cell = (sk: (typeof CATALOG)[number]) => (
-      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2}>
-        <Box flexGrow={1} flexShrink={1} justifyContent="flex-end">
-          <Text dimColor wrap="truncate-end">
-            {sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`}
-          </Text>
-        </Box>
-        <Box width={nameW} justifyContent="flex-end">
-          {sk.runnable ? (
-            <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
-              <Text bold>{sk.zh}</Text>
-            </Button>
-          ) : (
-            <Text dimColor>{sk.zh}</Text>
-          )}
-        </Box>
-      </Box>
+    const skillList = cells(
+      'skill-list',
+      CATALOG.filter(s => s.category === open).map(sk => ({
+        key: `skill-${sk.id}`,
+        hint: sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`,
+        button: sk.runnable ? (
+          <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
+            <Text bold>{sk.zh}</Text>
+          </Button>
+        ) : (
+          <Text dimColor>{sk.zh}</Text>
+        ),
+      })),
     )
     const skills = (
       <Box key="skills" flexDirection="column" width={width}>
@@ -590,9 +585,7 @@ export const register: Register = (on, options) => {
           <Text dimColor>按名稱把指令填入輸入框</Text>
           <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
         </Box>
-        <Box key="skill-list" flexDirection="column">
-          {inOpen.map(cell)}
-        </Box>
+        {skillList}
       </Box>
     )
 

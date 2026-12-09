@@ -854,10 +854,10 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     // No frame, no fill, no drawing under the buttons.
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
     for (const word of ['borderStyle', 'backgroundColor', '"position"']) expect(tree).not.toContain(word)
-    // The names take the longest name's width in a column on the right, so they line up.
+    // The skills sit in the same cells as the levels and the tools: equal widths, a name over what it does.
     const widths = new Set<unknown>()
-    for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[1] as Node).props?.width)
-    expect([...widths]).toEqual([surface === 'desktop' ? 13 : 12])
+    for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add(((await ui.find({ key: `skill-${id}` })) as Node).props?.width)
+    expect([...widths]).toEqual([Math.max(14, Math.floor(100 / 3) - 2)])
     expect(await ui.find({ type: 'Text', text: /按名稱把指令填入輸入框/ })).toBeDefined()
     await ui.press({ key: 'details' })
     await ui.unmount()
