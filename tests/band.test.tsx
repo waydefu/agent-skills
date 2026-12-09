@@ -840,7 +840,7 @@ test('buttons are plain text; filled are the level in force and the button whose
     // No frame, no fill, no drawing under the buttons.
     const tree = JSON.stringify(await ui.find({ type: 'Box' }))
     for (const word of ['borderStyle', 'backgroundColor', '"position"']) expect(tree).not.toContain(word)
-    // The names take the longest name's width at the right, so the names end in one column.
+    // The names take the longest name's width in a column on the right, so they line up.
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) widths.add((((await ui.find({ key: `skill-${id}` })) as Node).children[1] as Node).props?.width)
     expect([...widths]).toEqual([surface === 'desktop' ? 13 : 12])
@@ -862,11 +862,11 @@ test('panels open above the line, so the line and the button just pressed stay p
     await ui.press({ key: 'details' })
     expect(keys(await band())).toEqual(['tools', 'band-line'])
     const tools = (await ui.find({ key: 'tools' })) as Node
-    // Equal cells across the band, a button over what it does.
+    // One line per tool across the band: what it does, then its button in a column on the right.
     expect(keys(tools)).toEqual(['tool-catalog', 'tool-copy', 'tool-board', 'tool-update'])
-    expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
-    const cell = (tools.children[0] as unknown as Node).props
-    expect(cell).toMatchObject({ flexDirection: 'column', width: Math.max(14, Math.floor(width / 4) - 2) })
+    expect(tools.props).toMatchObject({ flexDirection: 'column', width })
+    const toolCols = new Set(tools.children.map(r => ((r as unknown as Node).children[1] as unknown as Node).props.width))
+    expect([...toolCols]).toEqual([Math.ceil(6 * 1.7) + 4])
     await ui.press({ key: 'catalog' })
     expect(keys(await band())).toEqual(['skills', 'tools', 'band-line'])
     expect(keys((await ui.find({ key: 'skill-list' })) as Node)).toEqual(['skill-agent-router', 'skill-design-and-plan', 'skill-execute-plan'])

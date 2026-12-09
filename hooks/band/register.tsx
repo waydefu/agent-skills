@@ -489,27 +489,40 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    // A panel is one row of equal cells across the band, each a button over what it does, so it fills the width in
-    // two or three lines; a narrow band wraps the cells.
-    const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
-    const cells = (key: string, items: { key: string; hint: string; button: NonNullable<typeof below> }[]) => (
-      <Box key={key} {...line} alignItems="flex-start" gap={2} width={width}>
-        {items.map(x => (
-          <Box key={x.key} flexDirection="column" alignItems="flex-start" width={cellW(items.length)}>
-            {x.button}
-            <Text dimColor>{x.hint}</Text>
-          </Box>
-        ))}
-      </Box>
-    )
+    // A panel is a list across the whole band: what each item does from the left edge, its button on the right in
+    // one column, so the hints have the width and the buttons line up. Side-by-side cells overlapped on the desktop,
+    // which draws Chinese wider than it measures and so left short hints unwrapped.
+    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8), plus the
+    // button's own padding; a Latin label gets more room than it needs.
+    const columnFor = (labels: string[]) => {
+      const longest = Math.max(0, ...labels.map(l => [...l].length))
+      return e.surface === 'desktop' ? Math.ceil(longest * 1.7) + 4 : longest * 2 + 2
+    }
+    type Item = { key: string; hint: string; label: string; button: NonNullable<typeof below> }
+    const rows = (key: string, items: Item[]) => {
+      const col = columnFor(items.map(x => x.label))
+      return (
+        <Box key={key} flexDirection="column" width={width}>
+          {items.map(x => (
+            <Box key={x.key} flexDirection="row" alignItems="center" gap={2}>
+              <Box flexGrow={1} flexShrink={1}>
+                <Text dimColor>{x.hint}</Text>
+              </Box>
+              <Box width={col}>{x.button}</Box>
+            </Box>
+          ))}
+        </Box>
+      )
+    }
     const filled = (active: boolean) => (active ? { variant: 'primary' as const } : { plain: true as const })
 
     // The level menu; picking a level closes it.
-    const levels = cells(
+    const levels = rows(
       'levels',
       MODES.map(m => ({
         key: `level-${m}`,
         hint: MODE_HINTS[m] ?? '',
+        label: `● ${m}`,
         button: (
           <Button
             key={`mode-${m}`}
@@ -528,46 +541,39 @@ export const register: Register = (on, options) => {
 
     const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
     // The tools, used a few times a week: the skill list, copy, the board, and the rarely needed update, dim, last.
-    const tools = cells('tools', [
+    const tools = rows('tools', [
       {
         key: 'tool-catalog',
+        label: '技能目錄',
         hint: '看有哪些技能可以用。點名稱會把指令放進輸入框，不會自己送出。',
         button: <Button key="catalog" label="技能目錄" {...filled(b.panel === 'skills')} onPress={() => openPanel(b.panel === 'skills' ? 'tools' : 'skills')} />,
       },
-      { key: 'tool-copy', hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', button: button('copy', '複製任務摘要', copy) },
-      { key: 'tool-board', hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', button: button('board', '任務看板', board) },
+      { key: 'tool-copy', label: '複製任務摘要', hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', button: button('copy', '複製任務摘要', copy) },
+      { key: 'tool-board', label: '任務看板', hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', button: button('board', '任務看板', board) },
       {
         key: 'tool-update',
+        label: '更新技能',
         hint: updateState === 'ready' ? '有新版本了，再按一次就安裝；裝好後開新的對話才會用到。' : '先檢查有沒有新版本、會改到哪些技能；要再按一次才真的安裝。',
         button: button('update', updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', () => updateSkills().catch(() => update($, updating, () => '')), updateState !== 'ready'),
       },
     ])
 
-    // The skill list, one category at a time: what a skill does on the left, its name on the right, which puts its
-    // command in the prompt box.
+    // The skill list, one category at a time; a name puts its command in the prompt box.
     const open = b.category || CATEGORIES[0] || ''
-    const inOpen = CATALOG.filter(s => s.category === open)
-    // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8), plus the
-    // button's own padding; a Latin name gets more room than it needs.
-    const longest = Math.max(0, ...inOpen.map(s => [...s.zh].length))
-    const nameW = e.surface === 'desktop' ? Math.ceil(longest * 1.7) + 4 : longest * 2 + 2
-    const cell = (sk: (typeof CATALOG)[number]) => (
-      <Box key={`skill-${sk.id}`} flexDirection="row" alignItems="center" gap={2}>
-        <Box flexGrow={1} flexShrink={1} justifyContent="flex-end">
-          <Text dimColor wrap="truncate-end">
-            {sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`}
-          </Text>
-        </Box>
-        <Box width={nameW} justifyContent="flex-end">
-          {sk.runnable ? (
-            <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
-              <Text bold>{sk.zh}</Text>
-            </Button>
-          ) : (
-            <Text dimColor>{sk.zh}</Text>
-          )}
-        </Box>
-      </Box>
+    const skillList = rows(
+      'skill-list',
+      CATALOG.filter(s => s.category === open).map(sk => ({
+        key: `skill-${sk.id}`,
+        label: sk.zh,
+        hint: sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`,
+        button: sk.runnable ? (
+          <Button key={`run-${sk.id}`} plain label={sk.zh} onPress={() => fillSkill(sk.id)}>
+            <Text bold>{sk.zh}</Text>
+          </Button>
+        ) : (
+          <Text dimColor>{sk.zh}</Text>
+        ),
+      })),
     )
     const skills = (
       <Box key="skills" flexDirection="column" width={width}>
@@ -575,9 +581,7 @@ export const register: Register = (on, options) => {
           <Text dimColor>按名稱把指令填入輸入框</Text>
           <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
         </Box>
-        <Box key="skill-list" flexDirection="column">
-          {inOpen.map(cell)}
-        </Box>
+        {skillList}
       </Box>
     )
 
