@@ -39,12 +39,14 @@ import {
 const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
 // What each level does, beside its button in the level menu.
 const MODE_HINTS: Record<string, string> = {
-  auto: '每個任務自動決定',
-  off: '不精簡，照一般方式寫',
-  lite: '照要求做，另提更小的做法',
-  full: '只寫最少但完整的改動',
-  ultra: '先質疑需求，再寫最少的程式',
+  auto: '讓 Claude 看每件工作自己決定要寫多精簡。不確定就選這個。',
+  off: '不刻意精簡，照平常的方式寫。',
+  lite: '照你說的做完，另外告訴你有沒有更省事的做法。',
+  full: '只寫做完這件事需要的程式，不多加你沒要的東西；測試和防錯照樣保留。',
+  ultra: '先問這件事是不是真的需要，能不做的就不做，剩下的才寫。',
 }
+// Each level's own color, a theme key so it follows the person's theme; red stays for errors.
+const MODE_COLORS: Record<string, string> = { auto: 'suggestion', off: 'inactive', lite: 'success', full: 'claude', ultra: 'merged' }
 const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
 const EMPTY: Band = {
   model: '',
@@ -454,7 +456,6 @@ export const register: Register = (on, options) => {
     // What is only read sits on the left; everything pressed sits on the right, where the pointer already is (send,
     // stop, the model menu). A right-hand group grows to the edge and ends there, on its own line when it does not fit.
     const right = { ...line, flexGrow: 1, justifyContent: 'flex-end' } as const
-    const dotColor = shown === 'off' ? 'inactive' : 'success'
     // A status light: a colored dot, then the text in the normal color.
     // The desktop draws the task board's glowing light; a terminal gets a colored ●.
     const light = (key: string, tone: Tone, text: string) =>
@@ -481,43 +482,66 @@ export const register: Register = (on, options) => {
         {alerts.map(a => light(a.key, a.tone, a.text))}
         <Box key="controls" {...right} gap={2}>
           <Button key="mode" label={`精簡：${shown}`} {...(b.panel === 'levels' ? { variant: 'primary' as const } : { plain: true as const })} onPress={() => openPanel('levels')}>
-            <Text color={b.panel === 'levels' ? undefined : dotColor}>●</Text> 精簡：{shown} ▾
+            <Text color={MODE_COLORS[shown]}>●</Text> 精簡：{shown} ▾
           </Button>
           <Button key="details" label="⋯" {...(b.panel === 'tools' || b.panel === 'skills' ? { variant: 'primary' as const } : { plain: true as const })} onPress={() => (b.panel === 'tools' || b.panel === 'skills' ? closePanel() : openPanel('tools'))} />
         </Box>
       </Box>
     )
 
-    // The level menu: what each level does on the left, its button on the right; picking one closes the menu.
-    const levels = (
-      <Box key="levels" flexDirection="column" alignItems="flex-end" width={width}>
-        {MODES.map(m => (
-          <Box key={`level-${m}`} flexDirection="row" alignItems="center" gap={2}>
-            <Text dimColor>{MODE_HINTS[m]}</Text>
-            <Button
-              key={`mode-${m}`}
-              label={m}
-              {...(m === shown ? { variant: 'primary' as const } : { plain: true as const })}
-              onPress={async () => {
-                await setMode(m)
-                await closePanel()
-              }}
-            />
+    // A panel is one row of equal cells across the band, each a button over what it does, so it fills the width in
+    // two or three lines; a narrow band wraps the cells.
+    const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
+    const cells = (key: string, items: { key: string; hint: string; button: NonNullable<typeof below> }[]) => (
+      <Box key={key} {...line} alignItems="flex-start" gap={2} width={width}>
+        {items.map(x => (
+          <Box key={x.key} flexDirection="column" alignItems="flex-start" width={cellW(items.length)}>
+            {x.button}
+            <Text dimColor>{x.hint}</Text>
           </Box>
         ))}
       </Box>
     )
+    const filled = (active: boolean) => (active ? { variant: 'primary' as const } : { plain: true as const })
+
+    // The level menu; picking a level closes it.
+    const levels = cells(
+      'levels',
+      MODES.map(m => ({
+        key: `level-${m}`,
+        hint: MODE_HINTS[m] ?? '',
+        button: (
+          <Button
+            key={`mode-${m}`}
+            label={m}
+            {...filled(m === shown)}
+            onPress={async () => {
+              await setMode(m)
+              await closePanel()
+            }}
+          >
+            <Text color={MODE_COLORS[m]}>●</Text> {m}
+          </Button>
+        ),
+      })),
+    )
 
     const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
     // The tools, used a few times a week: the skill list, copy, the board, and the rarely needed update, dim, last.
-    const tools = (
-      <Box key="tools" {...right} gap={2} width={width}>
-        <Button key="catalog" label="技能目錄" {...(b.panel === 'skills' ? { variant: 'primary' as const } : { plain: true as const })} onPress={() => openPanel(b.panel === 'skills' ? 'tools' : 'skills')} />
-        {button('copy', '複製任務摘要', copy)}
-        {button('board', '任務看板', board)}
-        {button('update', updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', () => updateSkills().catch(() => update($, updating, () => '')), updateState !== 'ready')}
-      </Box>
-    )
+    const tools = cells('tools', [
+      {
+        key: 'tool-catalog',
+        hint: '看有哪些技能可以用。點名稱會把指令放進輸入框，不會自己送出。',
+        button: <Button key="catalog" label="技能目錄" {...filled(b.panel === 'skills')} onPress={() => openPanel(b.panel === 'skills' ? 'tools' : 'skills')} />,
+      },
+      { key: 'tool-copy', hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', button: button('copy', '複製任務摘要', copy) },
+      { key: 'tool-board', hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', button: button('board', '任務看板', board) },
+      {
+        key: 'tool-update',
+        hint: updateState === 'ready' ? '有新版本了，再按一次就安裝；裝好後開新的對話才會用到。' : '先檢查有沒有新版本、會改到哪些技能；要再按一次才真的安裝。',
+        button: button('update', updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能', () => updateSkills().catch(() => update($, updating, () => '')), updateState !== 'ready'),
+      },
+    ])
 
     // The skill list, one category at a time: what a skill does on the left, its name on the right, which puts its
     // command in the prompt box.

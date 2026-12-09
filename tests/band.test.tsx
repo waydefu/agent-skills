@@ -254,7 +254,13 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
     expect(await modeText($)).toBeUndefined()
     await ui.press({ key: 'mode' })
     // Each level says what it does.
-    expect(await ui.find({ key: 'level-ultra', text: /先質疑需求/ })).toBeDefined()
+    expect(await ui.find({ key: 'level-ultra', text: /是不是真的需要/ })).toBeDefined()
+    // Each level has its own color, on its dot here and on the pill.
+    const dots = new Set<unknown>()
+    for (const m of ['auto', 'off', 'lite', 'full', 'ultra'])
+      dots.add(((await ui.find({ key: `mode-${m}` })) as { children: { props?: { color?: string } }[] }).children[0]?.props?.color)
+    expect(dots.size).toBe(5)
+    expect(dots.has('error')).toBe(false)
     await ui.press({ key: 'mode-lite' })
     expect(await modeText($)).toContain('mode "lite"')
     // Picking closes the menu; the pill shows the level.
@@ -856,8 +862,11 @@ test('panels open above the line, so the line and the button just pressed stay p
     await ui.press({ key: 'details' })
     expect(keys(await band())).toEqual(['tools', 'band-line'])
     const tools = (await ui.find({ key: 'tools' })) as Node
-    expect(keys(tools)).toEqual(['catalog', 'copy', 'board', 'update'])
-    expect(tools.props).toMatchObject({ justifyContent: 'flex-end' })
+    // Equal cells across the band, a button over what it does.
+    expect(keys(tools)).toEqual(['tool-catalog', 'tool-copy', 'tool-board', 'tool-update'])
+    expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
+    const cell = (tools.children[0] as unknown as Node).props
+    expect(cell).toMatchObject({ flexDirection: 'column', width: Math.max(14, Math.floor(width / 4) - 2) })
     await ui.press({ key: 'catalog' })
     expect(keys(await band())).toEqual(['skills', 'tools', 'band-line'])
     expect(keys((await ui.find({ key: 'skill-list' })) as Node)).toEqual(['skill-agent-router', 'skill-design-and-plan', 'skill-execute-plan'])
