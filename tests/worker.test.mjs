@@ -60,7 +60,7 @@ for (const [id, list] of Object.entries(skillChecks)) for (const c of list) asse
 assert.ok(workerSlice({ phase: 'diagnose', writes: false, risk: 'low', size: 'single' }, registry).checks.includes('diagnosis-only-stop-before-write'));
 assert.ok(workerSlice({ phase: 'diagnose', writes: false, risk: 'low', size: 'single', task: t }, registry).checks.includes('diagnosis-only-stop-before-write'));
 assert.ok(!workerSlice({ phase: 'diagnose', writes: true, risk: 'low', size: 'single', task: t }, registry).checks.includes('diagnosis-only-stop-before-write'));
-assert.equal(Object.values(skillChecks).flat().length, 14, 'a check was added to or dropped from the table: update this count on purpose');
+assert.equal(Object.values(skillChecks).flat().length, 16, 'a check was added to or dropped from the table: update this count on purpose');
 // ponytail travels with its mode
 assert.equal(workerSlice({ phase: 'implement', writes: true, risk: 'low', size: 'single', task: { ...t, mode: 'ultra' } }, registry).mode, 'ultra');
 assert.equal(workerSlice({ phase: 'implement', writes: true, risk: 'high', size: 'large', task: { ...t, size: 'single' } }, registry).mode, 'lite');
