@@ -97,10 +97,10 @@ Every finding has all four parts, each one or two short sentences:
 End with:
 - `Verdict: Ship.` or `Verdict: fix 1 and 3 first.`
 - `Lean: -<N> lines possible.` when lean findings exist.
-- `Not checked:` one line, if something mattered and you could not check it.
+- `Not checked:` one line: what mattered and you could not check, or `nothing`.
 
 Nothing found: `What this change does:`, then `Looks good. Ship.`, one line
-on what you checked, and the `Not checked:` line if it applies.
+on what you checked, and the `Not checked:` line.
 
 Lists findings, changes no code.
 
