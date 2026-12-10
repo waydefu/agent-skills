@@ -5,7 +5,8 @@
     "sourceBlob": "5be86b1ca6adb4a5ca394a763389e0f798f1ac69",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/evidence-first-debugging/SKILL.md",
-    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (step 7 aligned with no-guess-search)"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (step 7 aligned with no-guess-search)",
+    "audience": "both"
   },
   "evidence-first-gate-test-design": {
     "source": "GPU",
@@ -13,7 +14,8 @@
     "sourceBlob": "4d7046061180da9272e63269614962e2e94d81a1",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/evidence-first-gate-test-design/SKILL.md",
-    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (rubric trial paragraph in step 9)"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (rubric trial paragraph in step 9)",
+    "audience": "worker"
   },
   "verification-integrity": {
     "source": "GPU",
@@ -21,7 +23,8 @@
     "sourceBlob": "db162a6f364642cf1bda4f0cac92c4c5a38a88fb",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/verification-integrity/SKILL.md",
-    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (two anti-patterns added)"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (two anti-patterns added)",
+    "audience": "both"
   },
   "safe-git-ci-discipline": {
     "source": "GPU",
@@ -29,7 +32,8 @@
     "sourceBlob": "45a52cf440c91b3fc9aee48fe33ef709e5b4e25a",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/safe-git-ci-discipline/SKILL.md",
-    "adaptation": "frontmatter compatibility; original body preserved"
+    "adaptation": "frontmatter compatibility; original body preserved",
+    "audience": "both"
   },
   "no-guess-search": {
     "source": "GPU",
@@ -37,90 +41,112 @@
     "sourceBlob": "17bd5b14f0d7c57bc5d7307d3d598c98df252059",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/no-guess-search/SKILL.md",
-    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (before-planning trigger, unverified marking, other-model answers as leads)"
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (before-planning trigger, unverified marking, other-model answers as leads)",
+    "audience": "both"
   },
   "design-and-plan": {
     "source": "Superpowers adaptation",
-    "path": "skills/design-and-plan/SKILL.md"
+    "path": "skills/design-and-plan/SKILL.md",
+    "audience": "controller"
   },
   "execute-plan": {
     "source": "Superpowers adaptation",
-    "path": "skills/execute-plan/SKILL.md"
+    "path": "skills/execute-plan/SKILL.md",
+    "audience": "controller"
   },
   "review-work": {
     "source": "Superpowers adaptation",
-    "path": "skills/review-work/SKILL.md"
+    "path": "skills/review-work/SKILL.md",
+    "audience": "controller"
   },
   "evaluate-skill": {
     "source": "Superpowers adaptation",
-    "path": "skills/evaluate-skill/SKILL.md"
+    "path": "skills/evaluate-skill/SKILL.md",
+    "audience": "controller"
   },
   "diagnose-session": {
     "source": "Superpowers adaptation",
-    "path": "skills/diagnose-session/SKILL.md"
+    "path": "skills/diagnose-session/SKILL.md",
+    "audience": "controller"
   },
   "ponytail": {
     "source": "Ponytail adaptation",
-    "path": "skills/ponytail/SKILL.md"
+    "path": "skills/ponytail/SKILL.md",
+    "audience": "worker"
   },
   "ponytail-review": {
     "source": "Ponytail adaptation",
-    "path": "skills/ponytail-review/SKILL.md"
+    "path": "skills/ponytail-review/SKILL.md",
+    "audience": "worker"
   },
   "ponytail-audit": {
     "source": "Ponytail adaptation",
-    "path": "skills/ponytail-audit/SKILL.md"
+    "path": "skills/ponytail-audit/SKILL.md",
+    "audience": "controller"
   },
   "ponytail-debt": {
     "source": "Ponytail adaptation",
-    "path": "skills/ponytail-debt/SKILL.md"
+    "path": "skills/ponytail-debt/SKILL.md",
+    "audience": "controller"
   },
   "ponytail-gain": {
     "source": "Ponytail adaptation",
-    "path": "skills/ponytail-gain/SKILL.md"
+    "path": "skills/ponytail-gain/SKILL.md",
+    "audience": "controller"
   },
   "ponytail-help": {
     "source": "Ponytail adaptation",
-    "path": "skills/ponytail-help/SKILL.md"
+    "path": "skills/ponytail-help/SKILL.md",
+    "audience": "controller"
   },
   "ponytail-band": {
     "source": "Ponytail adaptation",
-    "path": "skills/ponytail-band/SKILL.md"
+    "path": "skills/ponytail-band/SKILL.md",
+    "audience": "controller"
   },
   "variant-analysis": {
     "source": "DMI-derived adaptation",
-    "path": "skills/variant-analysis/SKILL.md"
+    "path": "skills/variant-analysis/SKILL.md",
+    "audience": "worker"
   },
   "safe-migration": {
     "source": "DMI/Matt Pocock-derived adaptation",
-    "path": "skills/safe-migration/SKILL.md"
+    "path": "skills/safe-migration/SKILL.md",
+    "audience": "controller"
   },
   "repository-governance-bootstrap": {
     "source": "Local governance synthesis",
-    "path": "skills/repository-governance-bootstrap/SKILL.md"
+    "path": "skills/repository-governance-bootstrap/SKILL.md",
+    "audience": "controller"
   },
   "markdown-governance": {
     "source": "Local governance synthesis",
-    "path": "skills/markdown-governance/SKILL.md"
+    "path": "skills/markdown-governance/SKILL.md",
+    "audience": "controller"
   },
   "repository-agent-collaboration": {
     "source": "Local governance synthesis",
-    "path": "skills/repository-agent-collaboration/SKILL.md"
+    "path": "skills/repository-agent-collaboration/SKILL.md",
+    "audience": "controller"
   },
   "web-design-engineering": {
     "source": "Domain synthesis; see research/domain-skills.md",
-    "path": "skills/web-design-engineering/SKILL.md"
+    "path": "skills/web-design-engineering/SKILL.md",
+    "audience": "worker"
   },
   "fiction-prose-craft": {
     "source": "Domain synthesis; see research/domain-skills.md",
-    "path": "skills/fiction-prose-craft/SKILL.md"
+    "path": "skills/fiction-prose-craft/SKILL.md",
+    "audience": "worker"
   },
   "repository-scout": {
     "source": "Domain synthesis; see research/domain-skills.md",
-    "path": "skills/repository-scout/SKILL.md"
+    "path": "skills/repository-scout/SKILL.md",
+    "audience": "worker"
   },
   "exhaustive-audit": {
     "source": "Local review synthesis; see issue #29",
-    "path": "skills/exhaustive-audit/SKILL.md"
+    "path": "skills/exhaustive-audit/SKILL.md",
+    "audience": "controller"
   }
 }
