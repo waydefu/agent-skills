@@ -1,0 +1,48 @@
+import { route } from './route.mjs';
+import { phasePlan } from './phases.mjs';
+// Pure advisory worker slice: which skills one dispatched worker gets for its phase. No file, network, shell or host side effects.
+const phases = ["discover", "design", "diagnose", "implement", "review", "verify"];
+// Default facts per phase when the caller has no task facts: the plainest task kind, one reason each.
+const defaults = {
+  discover: { kind: "lookup", why: "reading to find facts is a lookup; nothing more specific is known" },
+  design: { kind: "feature", why: "design work is plainest as a feature; the planning skills are controller-only" },
+  diagnose: { kind: "bug", why: "diagnosis is the bug path (evidence-first debugging)" },
+  implement: { kind: "edit", why: "the plainest change is an edit; writes decides the write skills" },
+  review: { kind: "review", why: "a review phase is the review kind" },
+  verify: { kind: "edit", verificationClaim: true, why: "verification is a claim about a change; verificationClaim selects it" }
+};
+// Checks a worker may be given, each tied to the skill that brings it (route() attaches them together). Anything else is the controller's.
+const skillChecks = {
+  "safe-git-ci-discipline": ["bind-head-and-authority"],
+  "evidence-first-debugging": ["reproduce-and-classify"],
+  "evidence-first-gate-test-design": ["negative-and-legal-boundary-tests"],
+  "verification-integrity": ["claim-bound-evidence"],
+  "web-design-engineering": ["verify-visual-and-interaction-evidence"],
+  "fiction-prose-craft": ["preserve-story-facts-and-voice"],
+  "repository-scout": ["pin-revision-and-trace-source"],
+  "variant-analysis": ["classify-sibling-defects"]
+};
+export function workerSlice(input, registry) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Expected worker facts object");
+  if (!registry || typeof registry !== "object") throw new TypeError("Expected registry");
+  for (const [id, e] of Object.entries(registry)) if (!e || !["controller", "worker", "both"].includes(e.audience)) throw new TypeError("Registry entry without valid audience: " + id);
+  for (const k of Object.keys(input)) if (!["phase", "writes", "risk", "size", "task"].includes(k)) throw new TypeError("Unknown worker fact: " + k);
+  const { phase, writes, risk, size, task } = input;
+  if (!phases.includes(phase)) throw new TypeError("Invalid or missing phase");
+  if (typeof writes !== "boolean") throw new TypeError("Invalid or missing writes");
+  if (!["low", "medium", "high"].includes(risk)) throw new TypeError("Invalid or missing risk");
+  if (!["single", "multi", "large"].includes(size)) throw new TypeError("Invalid or missing size");
+  if (task !== undefined && (!task || typeof task !== "object" || Array.isArray(task))) throw new TypeError("Invalid task");
+  const facts = task ?? (({ why, ...d }) => ({ ...d, risk, size, budget: "normal", writes }))(defaults[phase]);
+  const decision = route(facts);
+  const wanted = new Set(writes ? [phase, "verify"] : [phase]);
+  const skills = [];
+  for (const p of phasePlan(decision.skills)) {
+    if (!wanted.has(p.phase)) continue;
+    for (const id of [p.primary, ...p.support]) {
+      if (["worker", "both"].includes(registry[id]?.audience)) skills.push(id);
+    }
+  }
+  const checks = [...new Set(skills.flatMap(id => skillChecks[id] ?? []))].filter(c => decision.checks.includes(c));
+  return { contract: 2, skills, checks, source: task ? "task" : "phase-default", advisoryOnly: true };
+}
