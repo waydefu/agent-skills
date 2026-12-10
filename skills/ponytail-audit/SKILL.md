@@ -101,8 +101,8 @@ End with:
 - `Lean: -<N> lines, -<M> dependencies possible.` when lean findings exist.
 - `Not checked:` the parts you did not read or could not run.
 
-Nothing found: `What this repo does:`, then `Healthy. Nothing to fix.` and
-one line on what you checked.
+Nothing found: `What this repo does:`, then `Healthy. Nothing to fix.`,
+one line on what you checked, and `Not checked:`.
 
 One-shot report, changes no code.
 
