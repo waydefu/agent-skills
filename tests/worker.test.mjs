@@ -50,11 +50,11 @@ for (const task of tasks) {
     const want = d.phases.filter(p => p.phase === phase).flatMap(p => [p.primary, ...p.support]).filter(id => !controllers.includes(id));
     const o = workerSlice({ phase, writes: false, risk: 'low', size: 'single', task }, registry);
     assert.deepStrictEqual(o.skills, want, task.kind + ' ' + phase);
-    for (const id of o.skills) for (const c of skillChecks[id] ?? []) if (o.checks.includes(c)) emitted.add(id + ' ' + c);
+    for (const id of o.skills) for (const c of skillChecks[id] ?? []) if (d.checks.includes(c)) emitted.add(id + ' ' + c);
   }
 }
 assert.deepStrictEqual(workerSlice({ phase: 'review', writes: false, ...{ risk: 'low', size: 'single' }, task: tasks[2] }, registry).skills, ['fiction-prose-craft']);
-// every check in the table is really emitted by route() with its skill, so a renamed check cannot vanish silently
+// every check in the table is really emitted by route() itself (not added by the slice) with its skill, so a renamed check cannot vanish silently
 for (const [id, list] of Object.entries(skillChecks)) for (const c of list) assert.ok(emitted.has(id + ' ' + c), 'stale check: ' + id + ' ' + c);
 // a read-only diagnosis worker is told to stop before writing
 assert.ok(workerSlice({ phase: 'diagnose', writes: false, risk: 'low', size: 'single' }, registry).checks.includes('diagnosis-only-stop-before-write'));
