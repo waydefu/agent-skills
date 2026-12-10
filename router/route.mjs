@@ -83,6 +83,7 @@ export function route(input) {
     if(!proseOnly)checks.add("deep-structural-and-security-review");
     if(proseReview)checks.add("deep-plot-pov-and-continuity-review");
   }
+  if(["review","audit","feedback","repository-scout"].includes(k)&&!exhaustive)checks.add("report-unchecked-scope");
   if(workflow==="subagent"&&!f.reviewAvailable){workflow="inline";blockers.add("subagent-review-unavailable");}
   if(k==="session"){add("diagnose-session");if(!f.readAuthorized)blockers.add("session-read-authorization-required");}
   if(k==="help")add("ponytail-help");

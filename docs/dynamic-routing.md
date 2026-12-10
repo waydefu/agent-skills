@@ -23,6 +23,8 @@ After explicit authority to repair, re-route with `writes:true` and carry forwar
 
 ## Skill authority and verification
 
+Non-exhaustive review, audit, feedback and repository-scout routes add the check `report-unchecked-scope`: the report ends with what was not checked.
+
 One authority per job: GPU debugging, verification, gate design, search and Git/CI; Ponytail implementation complexity and technical review/audit; adapted Superpowers planning, execution, review orchestration, skill evaluation and session diagnosis. Review-work coordinates Ponytail review rather than repeating it. Own approved host adapters inject a short bootstrap; no upstream bootstrap, automatic installation or telemetry. Both upstream source trees are pinned; local canonical skills are loaded selectively. GPU files are preserved verbatim; hardware-specific examples are not portable prerequisites. Required external verification takes precedence over the local-first search heuristic.
 
 Run `node tests/router.test.mjs` (Node 18+). Tests cover decision logic, not actual model behavior, installed plugins or live host execution. Host adapter candidates exist; live validation and behavioral A/B qualification remain pending.
