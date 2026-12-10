@@ -81,7 +81,7 @@ export const CATALOG: readonly Skill[] = [
   {
     "id": "ponytail",
     "zh": "精簡程度",
-    "hint": "路由器自動選的精簡程度；要改就按上方「精簡程度」按鈕",
+    "hint": "路由器自動選的精簡程度；要改就按下方「精簡」按鈕",
     "category": "精簡模式",
     "runnable": false
   },
