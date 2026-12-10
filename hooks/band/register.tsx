@@ -11,7 +11,6 @@ import {
   addTokens,
   addedLines,
   callsIn,
-  cardActionStore,
   lightSvg,
   defsIn,
   duplicateOf,
@@ -212,14 +211,14 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
 export const register: Register = (on, options) => {
   // Definitions that existed when the session started: what new code can reuse.
   let known = new Map<string, string>()
-  // What each desktop card runs when clicked, keyed by render requestId then card id: a card is a Client, whose
-  // click arrives as a ui.message naming the card, not as a Button's onPress. Keep only the latest two renders so
-  // old closures do not accumulate over a long session while a click from a frame just replaced still lands.
-  const cardActions = cardActionStore<() => unknown>(2)
+  // What each desktop card runs when clicked, by drawn instance and card: a card is a Client, whose click arrives as
+  // a ui.message naming the card, not as a Button's onPress. An instance keeps its requestId across redraws, so a
+  // redraw overwrites its own entries and the map stays as small as the instances times their cards.
+  const cardActions = new Map<string, () => unknown>()
 
   on('ui.message', async ($, e, next) => {
     const press = (e.data as { press?: unknown } | null)?.press
-    const run = e.module.endsWith('card.tsx') && typeof press === 'string' ? cardActions.get(e.requestId, press) : undefined
+    const run = e.module.endsWith('card.tsx') && typeof press === 'string' ? cardActions.get(`${e.requestId}:${press}`) : undefined
     if (run) await run()
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -526,7 +525,6 @@ export const register: Register = (on, options) => {
         </Text>
       </Text>
     )
-    const desktopActions = e.surface === 'desktop' ? new Map<string, () => unknown>() : undefined
     const cells = (key: string, items: Cell[]) => {
       const w = cellW(Math.min(5, Math.max(1, items.length)))
       // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
@@ -537,7 +535,7 @@ export const register: Register = (on, options) => {
       const padded = (x: Cell) => [...lines(x), ...Array<string>(most - lines(x).length).fill('')]
       if (e.surface === 'desktop' && 'Client' in els) {
         const { Client } = els
-        for (const x of items) if (x.onPress) desktopActions?.set(x.button ?? x.key, x.onPress)
+        for (const x of items) if (x.onPress) cardActions.set(`${e.requestId}:${x.button ?? x.key}`, x.onPress)
         return (
           <Box key={key} {...line} alignItems="flex-start" gap={1} width={width}>
             {items.map(x => (
@@ -594,7 +592,7 @@ export const register: Register = (on, options) => {
       )
     }
     // No filled buttons in the band: a desktop draws one taller than its line, over the hint below it. What is in
-    // force is bold with a check instead. Only build the open panel so hidden cards are neither laid out nor armed.
+    // force is bold with a check instead. Only the open panel is built.
     const panel = (() => {
       if (b.panel === 'levels') {
         // The level menu; picking a level closes it.
@@ -672,8 +670,6 @@ export const register: Register = (on, options) => {
       }
       return undefined
     })()
-
-    if (desktopActions) cardActions.set(e.requestId, desktopActions)
 
     // An open panel sits above the line: the band grows upward, so the line and the button just pressed stay put.
     // One panel at a time: with the skills over the tools the band outgrew its rows and scrolled the line away.
