@@ -82,7 +82,7 @@
   "ponytail-audit": {
     "source": "Ponytail adaptation",
     "path": "skills/ponytail-audit/SKILL.md",
-    "audience": "controller"
+    "audience": "worker"
   },
   "ponytail-debt": {
     "source": "Ponytail adaptation",

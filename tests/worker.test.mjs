@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { route } from '../router/route.mjs';
-import { workerSlice } from '../router/worker.mjs';
+import { workerSlice, skillChecks } from '../router/worker.mjs';
 const rd = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
 const registry = rd('../router/registry.json');
 const cases = rd('./fixtures/worker-slice/cases.json');
@@ -23,6 +23,9 @@ for (const phase of ['discover', 'design', 'diagnose', 'implement', 'review', 'v
 for (const o of outputs) for (const id of o.skills) assert.ok(!controllers.includes(id), 'controller leaked: ' + id);
 assert.ok(route(planTask).skills.includes('design-and-plan'), 'task really selects a controller skill');
 
+// the whole classification is frozen: a changed audience is a decision, not a side effect
+assert.deepStrictEqual(Object.fromEntries(Object.entries(registry).map(([id, e]) => [id, e.audience])), rd('./fixtures/worker-slice/audience.json'));
+
 // (3) with task: subset of route(task).skills, restricted to the phase (plus verify for a writer)
 const t = { kind: 'bug', risk: 'medium', size: 'multi', budget: 'normal', writes: true };
 const all = route(t).skills;
@@ -34,10 +37,40 @@ for (const phase of ['diagnose', 'implement', 'verify', 'review']) {
 assert.deepStrictEqual(workerSlice({ phase: 'diagnose', writes: false, risk: 'medium', size: 'multi', task: t }, registry).skills, ['evidence-first-debugging']);
 assert.deepStrictEqual(workerSlice({ phase: 'diagnose', writes: true, risk: 'medium', size: 'multi', task: t }, registry).skills, ['evidence-first-debugging', 'verification-integrity']);
 
+// phases are route()'s own, including the review grouping of fiction
+const P = ['discover', 'design', 'diagnose', 'implement', 'review', 'verify'];
+const ro = { risk: 'low', size: 'single', budget: 'normal' };
+const tasks = [t, planTask, { ...ro, kind: 'review', reviewScope: 'fiction' }, { ...ro, kind: 'review', reviewScope: 'mixed' }, { ...ro, kind: 'audit' },
+  { ...ro, kind: 'audit', exhaustiveAudit: true }, { ...ro, kind: 'fiction', writes: true }, { ...ro, kind: 'repository-scout' }, { ...ro, kind: 'web-design', writes: true },
+  { ...ro, kind: 'gate', propertyTesting: true }, { ...ro, kind: 'bug', writes: false }, { ...ro, kind: 'bug', variantRisk: true }, { ...ro, kind: 'bug', variantRisk: true, rootCauseConfirmed: true }];
+const emitted = new Set();
+for (const task of tasks) {
+  const d = route(task);
+  for (const phase of P) {
+    const want = d.phases.filter(p => p.phase === phase).flatMap(p => [p.primary, ...p.support]).filter(id => !controllers.includes(id));
+    const o = workerSlice({ phase, writes: false, risk: 'low', size: 'single', task }, registry);
+    assert.deepStrictEqual(o.skills, want, task.kind + ' ' + phase);
+    for (const id of o.skills) for (const c of skillChecks[id] ?? []) if (o.checks.includes(c)) emitted.add(id + ' ' + c);
+  }
+}
+assert.deepStrictEqual(workerSlice({ phase: 'review', writes: false, ...{ risk: 'low', size: 'single' }, task: tasks[2] }, registry).skills, ['fiction-prose-craft']);
+// every check in the table is really emitted by route() with its skill, so a renamed check cannot vanish silently
+for (const [id, list] of Object.entries(skillChecks)) for (const c of list) assert.ok(emitted.has(id + ' ' + c), 'stale check: ' + id + ' ' + c);
+// a read-only diagnosis worker is told to stop before writing
+assert.ok(workerSlice({ phase: 'diagnose', writes: false, risk: 'low', size: 'single' }, registry).checks.includes('diagnosis-only-stop-before-write'));
+// ponytail travels with its mode
+const modeOf = (risk, size) => workerSlice({ phase: 'implement', writes: true, risk, size }, registry).mode;
+assert.deepStrictEqual([modeOf('medium', 'single'), modeOf('high', 'single'), modeOf('medium', 'large')], ['lite', 'full', 'full']);
+assert.equal(workerSlice({ phase: 'review', writes: false, risk: 'low', size: 'single' }, registry).mode, null);
+
 // (4) a registry entry without audience fails
 for (const id of Object.keys(registry)) assert.ok(['controller', 'worker', 'both'].includes(registry[id].audience), 'audience missing: ' + id);
 const broken = structuredClone(registry); delete broken['ponytail-gain'].audience;
 assert.throws(() => workerSlice(cases[0], broken), /without valid audience: ponytail-gain/);
+
+for (const bad of [{}, [], null]) assert.throws(() => workerSlice(cases[0], bad), /Expected registry/);
+const short = structuredClone(registry); delete short.ponytail;
+assert.throws(() => workerSlice({ phase: 'implement', writes: true, risk: 'low', size: 'single' }, short), /Skill not in registry: ponytail/);
 
 // (5) route() is unchanged on the Q4 fixture cases (same-case comparison; the slice adds a function and a field only)
 const q = new URL('./fixtures/q4-unchecked-scope/', import.meta.url);
@@ -50,7 +83,7 @@ qc.forEach((c, i) => {
 });
 
 // (6) invalid phase, unknown key, wrong type: stderr message and exit 2
-for (const bad of ['{"phase":"plan","writes":true,"risk":"low","size":"single"}', '{"phase":"review","writes":true,"risk":"low","size":"single","x":1}', '{"phase":"review","writes":"yes","risk":"low","size":"single"}', 'not json']) {
+for (const bad of ['{"phase":"plan","writes":true,"risk":"low","size":"single"}', '{"phase":"review","writes":true,"risk":"low","size":"single","x":1}', '{"phase":"review","writes":"yes","risk":"low","size":"single"}', '{"phase":"review","writes":true,"risk":"normal","size":"single"}', '{"phase":"review","writes":true,"risk":"low","size":"huge"}', '{"phase":"review","writes":true,"risk":"low","size":"single","task":[]}', 'not json']) {
   const r = cli(bad);
   assert.equal(r.status, 2, bad); assert.ok(r.stderr.length > 0 && r.stdout === '', bad);
 }
