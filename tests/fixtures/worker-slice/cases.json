@@ -1,0 +1,650 @@
+[
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "discover",
+  "writes": true,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "discover",
+  "writes": false,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "design",
+  "writes": true,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "design",
+  "writes": false,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "diagnose",
+  "writes": true,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "diagnose",
+  "writes": false,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "implement",
+  "writes": true,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "implement",
+  "writes": false,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "review",
+  "writes": true,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "review",
+  "writes": false,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "verify",
+  "writes": true,
+  "risk": "high",
+  "size": "large"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "low",
+  "size": "single"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "low",
+  "size": "multi"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "low",
+  "size": "large"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "medium",
+  "size": "single"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "medium",
+  "size": "multi"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "medium",
+  "size": "large"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "high",
+  "size": "single"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "high",
+  "size": "multi"
+ },
+ {
+  "phase": "verify",
+  "writes": false,
+  "risk": "high",
+  "size": "large"
+ }
+]
