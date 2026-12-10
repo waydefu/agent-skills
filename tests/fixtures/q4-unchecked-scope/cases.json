@@ -1,0 +1,469 @@
+[
+  {
+    "name": "lookup default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "lookup"
+    }
+  },
+  {
+    "name": "edit default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "edit"
+    }
+  },
+  {
+    "name": "feature default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feature"
+    }
+  },
+  {
+    "name": "bug default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "bug"
+    }
+  },
+  {
+    "name": "refactor default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "refactor"
+    }
+  },
+  {
+    "name": "review default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "review"
+    }
+  },
+  {
+    "name": "audit default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit"
+    }
+  },
+  {
+    "name": "ci default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "ci"
+    }
+  },
+  {
+    "name": "release default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "release"
+    }
+  },
+  {
+    "name": "gate default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "gate"
+    }
+  },
+  {
+    "name": "skill default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "skill"
+    }
+  },
+  {
+    "name": "session default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "session"
+    }
+  },
+  {
+    "name": "help default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "help"
+    }
+  },
+  {
+    "name": "metrics default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "metrics"
+    }
+  },
+  {
+    "name": "debt default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "debt"
+    }
+  },
+  {
+    "name": "gain default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "gain"
+    }
+  },
+  {
+    "name": "feedback default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feedback"
+    }
+  },
+  {
+    "name": "migration default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "migration"
+    }
+  },
+  {
+    "name": "governance default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "governance"
+    }
+  },
+  {
+    "name": "markdown default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "markdown"
+    }
+  },
+  {
+    "name": "collaboration default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "collaboration"
+    }
+  },
+  {
+    "name": "web-design default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "web-design"
+    }
+  },
+  {
+    "name": "fiction default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "fiction"
+    }
+  },
+  {
+    "name": "repository-scout default",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "repository-scout"
+    }
+  },
+  {
+    "name": "exhaustive audit",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit",
+      "exhaustiveAudit": true
+    }
+  },
+  {
+    "name": "exhaustive audit high risk",
+    "facts": {
+      "risk": "high",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit",
+      "exhaustiveAudit": true
+    }
+  },
+  {
+    "name": "exhaustive audit writes false",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit",
+      "exhaustiveAudit": true,
+      "writes": false
+    }
+  },
+  {
+    "name": "review deepReview",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "review",
+      "deepReview": true
+    }
+  },
+  {
+    "name": "audit deepReview",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit",
+      "deepReview": true
+    }
+  },
+  {
+    "name": "feature deepReview",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feature",
+      "deepReview": true
+    }
+  },
+  {
+    "name": "review scope fiction",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "review",
+      "reviewScope": "fiction"
+    }
+  },
+  {
+    "name": "review scope technical",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "review",
+      "reviewScope": "technical"
+    }
+  },
+  {
+    "name": "review scope mixed",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "review",
+      "reviewScope": "mixed"
+    }
+  },
+  {
+    "name": "audit scope fiction",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit",
+      "reviewScope": "fiction"
+    }
+  },
+  {
+    "name": "audit scope technical",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit",
+      "reviewScope": "technical"
+    }
+  },
+  {
+    "name": "audit scope mixed",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit",
+      "reviewScope": "mixed"
+    }
+  },
+  {
+    "name": "feedback scope fiction",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feedback",
+      "reviewScope": "fiction"
+    }
+  },
+  {
+    "name": "feedback scope technical",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feedback",
+      "reviewScope": "technical"
+    }
+  },
+  {
+    "name": "feedback scope mixed",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feedback",
+      "reviewScope": "mixed"
+    }
+  },
+  {
+    "name": "review writes false",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "review",
+      "writes": false
+    }
+  },
+  {
+    "name": "audit writes false",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "audit",
+      "writes": false
+    }
+  },
+  {
+    "name": "feedback writes false",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feedback",
+      "writes": false
+    }
+  },
+  {
+    "name": "repository-scout writes false",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "repository-scout",
+      "writes": false
+    }
+  },
+  {
+    "name": "feature writes false",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feature",
+      "writes": false
+    }
+  },
+  {
+    "name": "bug writes false",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "bug",
+      "writes": false
+    }
+  },
+  {
+    "name": "lookup writes false",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "lookup",
+      "writes": false
+    }
+  },
+  {
+    "name": "review high risk",
+    "facts": {
+      "risk": "high",
+      "size": "single",
+      "budget": "normal",
+      "kind": "review",
+      "reviewRequired": true,
+      "reviewAvailable": true
+    }
+  },
+  {
+    "name": "audit large multi",
+    "facts": {
+      "risk": "low",
+      "size": "large",
+      "budget": "ample",
+      "kind": "audit"
+    }
+  },
+  {
+    "name": "feedback writes true",
+    "facts": {
+      "risk": "low",
+      "size": "single",
+      "budget": "normal",
+      "kind": "feedback",
+      "writes": true
+    }
+  }
+]

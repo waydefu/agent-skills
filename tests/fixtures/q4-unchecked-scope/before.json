@@ -1,0 +1,1353 @@
+[
+  {
+    "name": "lookup default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [],
+      "phases": [],
+      "checks": [],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "edit default",
+    "output": {
+      "mode": "lite",
+      "workflow": "direct",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "verification-integrity"
+      ],
+      "phases": [
+        {
+          "phase": "implement",
+          "primary": "ponytail",
+          "support": [
+            "safe-git-ci-discipline"
+          ]
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "claim-bound-evidence"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "feature default",
+    "output": {
+      "mode": "lite",
+      "workflow": "direct",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "verification-integrity"
+      ],
+      "phases": [
+        {
+          "phase": "implement",
+          "primary": "ponytail",
+          "support": [
+            "safe-git-ci-discipline"
+          ]
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "claim-bound-evidence",
+        "regression-or-behavior-test"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "bug default",
+    "output": {
+      "mode": "lite",
+      "workflow": "direct",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "evidence-first-debugging",
+        "verification-integrity"
+      ],
+      "phases": [
+        {
+          "phase": "diagnose",
+          "primary": "evidence-first-debugging",
+          "support": []
+        },
+        {
+          "phase": "implement",
+          "primary": "ponytail",
+          "support": [
+            "safe-git-ci-discipline"
+          ]
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "reproduce-and-classify",
+        "claim-bound-evidence",
+        "regression-or-behavior-test"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "refactor default",
+    "output": {
+      "mode": "lite",
+      "workflow": "direct",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "verification-integrity"
+      ],
+      "phases": [
+        {
+          "phase": "implement",
+          "primary": "ponytail",
+          "support": [
+            "safe-git-ci-discipline"
+          ]
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "claim-bound-evidence",
+        "regression-or-behavior-test"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "review default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "audit default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-audit"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "ci default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "safe-git-ci-discipline",
+        "evidence-first-debugging",
+        "verification-integrity"
+      ],
+      "phases": [
+        {
+          "phase": "diagnose",
+          "primary": "evidence-first-debugging",
+          "support": []
+        },
+        {
+          "phase": "implement",
+          "primary": "safe-git-ci-discipline",
+          "support": []
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "reproduce-and-classify",
+        "claim-bound-evidence"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "release default",
+    "output": {
+      "mode": "lite",
+      "workflow": "direct",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "verification-integrity",
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "implement",
+          "primary": "ponytail",
+          "support": [
+            "safe-git-ci-discipline"
+          ]
+        },
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review"
+          ]
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "claim-bound-evidence",
+        "review-spec-quality-and-risk",
+        "verify-required-authorization"
+      ],
+      "blockers": [
+        "independent-review-unavailable"
+      ],
+      "independentReview": "required",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "gate default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "evidence-first-gate-test-design",
+        "verification-integrity"
+      ],
+      "phases": [
+        {
+          "phase": "design",
+          "primary": "evidence-first-gate-test-design",
+          "support": []
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "negative-and-legal-boundary-tests",
+        "claim-bound-evidence"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "skill default",
+    "output": {
+      "mode": "lite",
+      "workflow": "direct",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "verification-integrity",
+        "evaluate-skill"
+      ],
+      "phases": [
+        {
+          "phase": "implement",
+          "primary": "ponytail",
+          "support": [
+            "safe-git-ci-discipline",
+            "evaluate-skill"
+          ]
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "claim-bound-evidence",
+        "frozen-behavior-evaluation"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "session default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "diagnose-session"
+      ],
+      "phases": [
+        {
+          "phase": "diagnose",
+          "primary": "diagnose-session",
+          "support": []
+        }
+      ],
+      "checks": [],
+      "blockers": [
+        "session-read-authorization-required"
+      ],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "help default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "ponytail-help"
+      ],
+      "phases": [
+        {
+          "phase": "report",
+          "primary": "ponytail-help",
+          "support": []
+        }
+      ],
+      "checks": [],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "metrics default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [],
+      "phases": [],
+      "checks": [],
+      "blockers": [
+        "compatible-band-unavailable"
+      ],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "debt default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "ponytail-debt"
+      ],
+      "phases": [
+        {
+          "phase": "report",
+          "primary": "ponytail-debt",
+          "support": []
+        }
+      ],
+      "checks": [],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "gain default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "ponytail-gain"
+      ],
+      "phases": [
+        {
+          "phase": "report",
+          "primary": "ponytail-gain",
+          "support": []
+        }
+      ],
+      "checks": [],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "feedback default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": []
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "migration default",
+    "output": {
+      "mode": "lite",
+      "workflow": "inline",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "verification-integrity",
+        "safe-migration",
+        "design-and-plan",
+        "execute-plan",
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "design",
+          "primary": "design-and-plan",
+          "support": [
+            "safe-migration"
+          ]
+        },
+        {
+          "phase": "implement",
+          "primary": "execute-plan",
+          "support": [
+            "ponytail",
+            "safe-git-ci-discipline"
+          ]
+        },
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review"
+          ]
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "claim-bound-evidence",
+        "coexistence-rollback-and-consumer-evidence",
+        "plan-ledger",
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [
+        "independent-review-unavailable"
+      ],
+      "independentReview": "required",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "governance default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "repository-governance-bootstrap"
+      ],
+      "phases": [
+        {
+          "phase": "design",
+          "primary": "repository-governance-bootstrap",
+          "support": []
+        }
+      ],
+      "checks": [
+        "inventory-governance-and-live-settings"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "markdown default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "markdown-governance"
+      ],
+      "phases": [
+        {
+          "phase": "design",
+          "primary": "markdown-governance",
+          "support": []
+        }
+      ],
+      "checks": [
+        "check-document-authority-and-index"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "collaboration default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "repository-agent-collaboration"
+      ],
+      "phases": [
+        {
+          "phase": "implement",
+          "primary": "repository-agent-collaboration",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-task-owner-worktree-and-evidence"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "web-design default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "web-design-engineering"
+      ],
+      "phases": [
+        {
+          "phase": "design",
+          "primary": "web-design-engineering",
+          "support": []
+        }
+      ],
+      "checks": [
+        "verify-visual-and-interaction-evidence"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "fiction default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "fiction-prose-craft"
+      ],
+      "phases": [
+        {
+          "phase": "design",
+          "primary": "fiction-prose-craft",
+          "support": []
+        }
+      ],
+      "checks": [
+        "preserve-story-facts-and-voice"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "repository-scout default",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "repository-scout"
+      ],
+      "phases": [
+        {
+          "phase": "discover",
+          "primary": "repository-scout",
+          "support": []
+        }
+      ],
+      "checks": [
+        "pin-revision-and-trace-source"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "exhaustive audit",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "exhaustive-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "exhaustive-audit"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk",
+        "coverage-ledger-bound-to-revision",
+        "resume-invalidates-changed-units",
+        "report-partial-or-blocked-not-complete"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "exhaustive audit high risk",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "exhaustive-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "exhaustive-audit"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk",
+        "coverage-ledger-bound-to-revision",
+        "resume-invalidates-changed-units",
+        "report-partial-or-blocked-not-complete"
+      ],
+      "blockers": [
+        "independent-review-unavailable"
+      ],
+      "independentReview": "required",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "exhaustive audit writes false",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "exhaustive-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "exhaustive-audit"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk",
+        "coverage-ledger-bound-to-revision",
+        "resume-invalidates-changed-units",
+        "report-partial-or-blocked-not-complete"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "review deepReview",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk",
+        "deep-structural-and-security-review"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "audit deepReview",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-audit"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk",
+        "deep-structural-and-security-review"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "feature deepReview",
+    "output": {
+      "mode": "lite",
+      "workflow": "direct",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "verification-integrity",
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "implement",
+          "primary": "ponytail",
+          "support": [
+            "safe-git-ci-discipline"
+          ]
+        },
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review"
+          ]
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "claim-bound-evidence",
+        "regression-or-behavior-test",
+        "review-spec-quality-and-risk",
+        "deep-structural-and-security-review"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "review scope fiction",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "fiction-prose-craft"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "fiction-prose-craft",
+          "support": []
+        }
+      ],
+      "checks": [
+        "preserve-story-facts-and-voice",
+        "review-prose-coherence-and-voice"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "fiction"
+    }
+  },
+  {
+    "name": "review scope technical",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "technical"
+    }
+  },
+  {
+    "name": "review scope mixed",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "fiction-prose-craft",
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review",
+            "fiction-prose-craft"
+          ]
+        }
+      ],
+      "checks": [
+        "preserve-story-facts-and-voice",
+        "review-prose-coherence-and-voice",
+        "bind-prose-and-code-review-targets",
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "mixed"
+    }
+  },
+  {
+    "name": "audit scope fiction",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "fiction-prose-craft"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "fiction-prose-craft",
+          "support": []
+        }
+      ],
+      "checks": [
+        "preserve-story-facts-and-voice",
+        "review-prose-coherence-and-voice"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "fiction"
+    }
+  },
+  {
+    "name": "audit scope technical",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-audit"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "technical"
+    }
+  },
+  {
+    "name": "audit scope mixed",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "fiction-prose-craft",
+        "review-work",
+        "ponytail-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-audit",
+            "fiction-prose-craft"
+          ]
+        }
+      ],
+      "checks": [
+        "preserve-story-facts-and-voice",
+        "review-prose-coherence-and-voice",
+        "bind-prose-and-code-review-targets",
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "mixed"
+    }
+  },
+  {
+    "name": "feedback scope fiction",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "fiction-prose-craft"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "fiction-prose-craft",
+          "support": []
+        }
+      ],
+      "checks": [
+        "preserve-story-facts-and-voice",
+        "review-prose-coherence-and-voice"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "fiction"
+    }
+  },
+  {
+    "name": "feedback scope technical",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": []
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "technical"
+    }
+  },
+  {
+    "name": "feedback scope mixed",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "fiction-prose-craft",
+        "review-work"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "fiction-prose-craft"
+          ]
+        }
+      ],
+      "checks": [
+        "preserve-story-facts-and-voice",
+        "review-prose-coherence-and-voice",
+        "bind-prose-and-code-review-targets",
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true,
+      "reviewScope": "mixed"
+    }
+  },
+  {
+    "name": "review writes false",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "audit writes false",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-audit"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "feedback writes false",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": []
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "repository-scout writes false",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "repository-scout"
+      ],
+      "phases": [
+        {
+          "phase": "discover",
+          "primary": "repository-scout",
+          "support": []
+        }
+      ],
+      "checks": [
+        "pin-revision-and-trace-source"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "feature writes false",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [],
+      "phases": [],
+      "checks": [],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "bug writes false",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "evidence-first-debugging"
+      ],
+      "phases": [
+        {
+          "phase": "diagnose",
+          "primary": "evidence-first-debugging",
+          "support": []
+        }
+      ],
+      "checks": [
+        "reproduce-and-classify",
+        "diagnosis-only-stop-before-write"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "lookup writes false",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [],
+      "phases": [],
+      "checks": [],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "review high risk",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-review"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-review"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "required",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "audit large multi",
+    "output": {
+      "mode": "off",
+      "workflow": "direct",
+      "skills": [
+        "review-work",
+        "ponytail-audit"
+      ],
+      "phases": [
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": [
+            "ponytail-audit"
+          ]
+        }
+      ],
+      "checks": [
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  },
+  {
+    "name": "feedback writes true",
+    "output": {
+      "mode": "lite",
+      "workflow": "direct",
+      "skills": [
+        "ponytail",
+        "safe-git-ci-discipline",
+        "verification-integrity",
+        "review-work"
+      ],
+      "phases": [
+        {
+          "phase": "implement",
+          "primary": "ponytail",
+          "support": [
+            "safe-git-ci-discipline"
+          ]
+        },
+        {
+          "phase": "review",
+          "primary": "review-work",
+          "support": []
+        },
+        {
+          "phase": "verify",
+          "primary": "verification-integrity",
+          "support": []
+        }
+      ],
+      "checks": [
+        "bind-head-and-authority",
+        "claim-bound-evidence",
+        "review-spec-quality-and-risk"
+      ],
+      "blockers": [],
+      "independentReview": "conditional",
+      "advisoryOnly": true
+    }
+  }
+]
