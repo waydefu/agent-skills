@@ -963,7 +963,7 @@ test('with the band drawn in several places, a card in each of them still answer
   const uis = [await mount(), await mount(), await mount()]
   for (const [i, level] of (['lite', 'full', 'ultra'] as const).entries()) {
     const ui = uis[i]!
-    // Open the menu from the last one drawn, so the first is the oldest when its card is clicked.
+    // Every instance redraws in the order mounted, so the first is the oldest when its card is clicked.
     await tap(uis[2]!, 'mode')
     for (const each of uis) expect(await each.find({ key: `mode-${level}` })).toBeDefined()
     await tap(ui, `mode-${level}`)

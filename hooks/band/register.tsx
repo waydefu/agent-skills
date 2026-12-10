@@ -213,7 +213,7 @@ export const register: Register = (on, options) => {
   let known = new Map<string, string>()
   // What each desktop card runs when clicked, by drawn instance and card: a card is a Client, whose click arrives as
   // a ui.message naming the card, not as a Button's onPress. An instance keeps its requestId across redraws, so a
-  // redraw overwrites its own entries and the map stays as small as the instances times their cards.
+  // redraw overwrites its own entries: the map holds at most every card of each instance drawn since the plugin loaded.
   const cardActions = new Map<string, () => unknown>()
 
   on('ui.message', async ($, e, next) => {
