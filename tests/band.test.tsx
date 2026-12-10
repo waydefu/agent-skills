@@ -8,7 +8,6 @@ import {
   addTokens,
   addedLines,
   callsIn,
-  cardActionStore,
   defsIn,
   duplicateOf,
   duration,
@@ -207,27 +206,6 @@ describe('metrics', () => {
     expect(percent(0, 0)).toBeUndefined()
     expect(duration(45)).toBe('45m')
     expect(duration(210)).toBe('3h 30m')
-  })
-
-  test('desktop card action store keeps only the latest draws and drops stale render ids', () => {
-    const store = cardActionStore<string>(2)
-    store.set('r1', new Map([['mode-ultra', 'ultra-1']]))
-    store.set('r2', new Map([['copy', 'copy-2']]))
-    expect(store.size()).toBe(2)
-    expect(store.get('r1', 'mode-ultra')).toBe('ultra-1')
-    expect(store.get('r2', 'copy')).toBe('copy-2')
-    // A third draw drops r1, keeping r2 (previous frame) and r3 (current frame).
-    store.set('r3', new Map([['run-review-work', 'review-3']]))
-    expect(store.size()).toBe(2)
-    expect(store.get('r1', 'mode-ultra')).toBeUndefined()
-    expect(store.get('r2', 'copy')).toBe('copy-2')
-    expect(store.get('r3', 'run-review-work')).toBe('review-3')
-    // Refreshing an existing id moves it to newest and replaces its actions.
-    store.set('r2', new Map())
-    store.set('r4', new Map([['mode-lite', 'lite-4']]))
-    expect(store.get('r3', 'run-review-work')).toBeUndefined()
-    expect(store.get('r2', 'copy')).toBeUndefined()
-    expect(store.get('r4', 'mode-lite')).toBe('lite-4')
   })
 })
 
@@ -976,20 +954,20 @@ test('a desktop card is pressed by a left click on it; dragging off it or anothe
   await ui.unmount()
 })
 
-test('desktop card presses keep working after repeated panel switches', async ($, on) => {
+test('with the band drawn in several places, a card in each of them still answers a click', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   mock.session(on)
   on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
-  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND })
-  // Cycle panels across more renders than cardActionStore retains, then verify the current panel still responds.
-  await tap(ui, 'mode')
-  await tap(ui, 'details')
-  await tap(ui, 'catalog')
-  await tap(ui, 'details')
-  await tap(ui, 'mode')
-  await tap(ui, 'mode-lite')
-  expect(await modeText($)).toContain('mode "lite"')
-  expect(await ui.find({ key: 'mode-lite' })).toBeUndefined()
-  await ui.unmount()
+  const mount = () => $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND })
+  const uis = [await mount(), await mount(), await mount()]
+  for (const [i, level] of (['lite', 'full', 'ultra'] as const).entries()) {
+    const ui = uis[i]!
+    // Every instance redraws in the order mounted, so the first is the oldest when its card is clicked.
+    await tap(uis[2]!, 'mode')
+    for (const each of uis) expect(await each.find({ key: `mode-${level}` })).toBeDefined()
+    await tap(ui, `mode-${level}`)
+    expect(await modeText($)).toContain(`mode "${level}"`)
+  }
+  for (const ui of uis) await ui.unmount()
 })

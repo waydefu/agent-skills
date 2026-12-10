@@ -305,24 +305,3 @@ export function wrapText(text: string, cols: number, wide: number): string[] {
   if (line !== '') lines.push(line.trimEnd())
   return lines
 }
-
-// Bounded map of desktop card actions keyed by render requestId, keeping only the latest `limit` draws so old
-// render closures do not accumulate over a long session while a click from a frame just replaced still lands.
-export function cardActionStore<T>(limit = 2) {
-  const renders = new Map<string, Map<string, T>>()
-  return {
-    set(requestId: string, actions: Map<string, T>) {
-      renders.delete(requestId)
-      renders.set(requestId, actions)
-      while (renders.size > limit) {
-        const oldest = renders.keys().next().value
-        if (oldest === undefined) break
-        renders.delete(oldest)
-      }
-    },
-    get(requestId: string, cardId: string): T | undefined {
-      return renders.get(requestId)?.get(cardId)
-    },
-    size: () => renders.size,
-  }
-}
