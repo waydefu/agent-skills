@@ -46,6 +46,8 @@ export function workerSlice(input, registry) {
     }
   }
   const checks = [...new Set(skills.flatMap(id => skillChecks[id] ?? []))].filter(c => decision.checks.includes(c));
+  // A read-only worker may serve a writing task: its own stop rule does not depend on the task's facts.
+  if (!writes && skills.includes("evidence-first-debugging") && !checks.includes("diagnosis-only-stop-before-write")) checks.push("diagnosis-only-stop-before-write");
   // ponytail has no default of its own ("use selected mode"), so its mode travels with it.
   return { contract: 2, skills, mode: skills.includes("ponytail") ? decision.mode : null, checks, source: task ? "task" : "phase-default", advisoryOnly: true };
 }

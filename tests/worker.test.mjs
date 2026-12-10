@@ -58,7 +58,12 @@ assert.deepStrictEqual(workerSlice({ phase: 'review', writes: false, ...{ risk: 
 for (const [id, list] of Object.entries(skillChecks)) for (const c of list) assert.ok(emitted.has(id + ' ' + c), 'stale check: ' + id + ' ' + c);
 // a read-only diagnosis worker is told to stop before writing
 assert.ok(workerSlice({ phase: 'diagnose', writes: false, risk: 'low', size: 'single' }, registry).checks.includes('diagnosis-only-stop-before-write'));
+assert.ok(workerSlice({ phase: 'diagnose', writes: false, risk: 'low', size: 'single', task: t }, registry).checks.includes('diagnosis-only-stop-before-write'));
+assert.ok(!workerSlice({ phase: 'diagnose', writes: true, risk: 'low', size: 'single', task: t }, registry).checks.includes('diagnosis-only-stop-before-write'));
+assert.equal(Object.values(skillChecks).flat().length, 14, 'a check was added to or dropped from the table: update this count on purpose');
 // ponytail travels with its mode
+assert.equal(workerSlice({ phase: 'implement', writes: true, risk: 'low', size: 'single', task: { ...t, mode: 'ultra' } }, registry).mode, 'ultra');
+assert.equal(workerSlice({ phase: 'implement', writes: true, risk: 'high', size: 'large', task: { ...t, size: 'single' } }, registry).mode, 'lite');
 const modeOf = (risk, size) => workerSlice({ phase: 'implement', writes: true, risk, size }, registry).mode;
 assert.deepStrictEqual([modeOf('medium', 'single'), modeOf('high', 'single'), modeOf('medium', 'large')], ['lite', 'full', 'full']);
 assert.equal(workerSlice({ phase: 'review', writes: false, risk: 'low', size: 'single' }, registry).mode, null);
