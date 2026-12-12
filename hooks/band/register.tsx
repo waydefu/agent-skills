@@ -332,7 +332,7 @@ export const register: Register = (on, options) => {
     const arg = e.args.trim().toLowerCase()
     // The space the host gave the band at each draw, in order, so a layout can be checked against what a device
     // really gives in portrait, landscape, on an external display and with either sidebar open. Nothing is stored.
-    if (arg === 'size') return { text: sizes.length ? `目前：${sizes.at(-1)}\n這次看過（依序）：${sizes.join('、')}` : '任務列還沒畫過，量不到大小。' }
+    if (arg === 'size') return { text: sizes.length ? `目前：${sizes.at(-1)}\n這次看過（依序）：${sizes.join('、')}` : '任務列還沒畫過，量不到大小（隱藏時請先 /task-band on）。' }
     if (!['', 'on', 'off'].includes(arg)) return { text: '用法：/task-band [on|off|size]；不帶參數則切換。' }
     const hidden = arg === 'off' ? true : arg === 'on' ? false : !(await load($)).hidden
     await update($, band, b => ({ ...EMPTY, ...b, hidden }))

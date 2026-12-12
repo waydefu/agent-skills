@@ -17,7 +17,7 @@
 | 任務列 | 輸入框上方一列。未展開：等級鈕、花費、時間、重用、測試狀態，以及「審查」「稽核」「看板」「詳情」四個按鈕。展開：五個等級按鈕（auto／off／lite／full／ultra）、「複製」「審查」「稽核」「看板」「精簡」與指標 | `hooks/band/register.tsx`（519 行） |
 | 介面語言 | 任務列、回覆、看板都是繁體中文；指令名與等級名維持英文 | [`plugins.md`](plugins.md) Task band |
 | 按鈕怎麼執行技能 | 呼叫和使用者打字相同的指令（`$.command.run`），所以技能本身是唯一的邏輯 | `register.tsx` 的 `run` |
-| 指令 | `/task-mode <等級>`、`/task-band [on\|off]` | 同上 |
+| 指令 | `/task-mode <等級>`、`/task-band [on\|off\|size]` | 同上 |
 | 已註冊的技能 | `skills/` 下 27 個，路由資料在 `router/registry.json`（以技能 id 為鍵） | 目錄與檔案 |
 | 資料庫技能 | `library/` 下 33 個，依設計**不安裝、不列出、不路由**，只在需要時依路徑讀 | [`../library/INDEX.md`](../library/INDEX.md) |
 | Claude Code 安裝 | 有 marketplace 與 plugin 的 manifest（`.claude-plugin/`）；實機安裝的資格驗證尚未完成 | [`plugins.md`](plugins.md)、[`references/claude-install-qualification.md`](references/claude-install-qualification.md) |

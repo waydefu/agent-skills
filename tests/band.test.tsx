@@ -1261,7 +1261,13 @@ test('/task-band size reports the space the host gave the band, at each change',
   await ui.redraw({ ...BAND.props, bodyColumns: 64, maxRows: 9 })
   const text = await run()
   expect(text).toContain('目前：desktop 64 欄 × 9 行')
-  expect(text).toContain('desktop 120 欄 × 12 行、desktop 64 欄 × 9 行')
+  // A redraw at the same size adds nothing: exactly the two sizes, in order.
+  expect(text).toBe('目前：desktop 64 欄 × 9 行\n這次看過（依序）：desktop 120 欄 × 12 行、desktop 64 欄 × 9 行')
+  // Only the last 16 are kept.
+  for (let width = 80; width < 100; width++) await ui.redraw({ ...BAND.props, bodyColumns: width, maxRows: 9 })
+  const kept = (await run()).split('\n')[1]!.split('、')
+  expect(kept.length).toBe(16)
+  expect(kept.at(-1)).toBe('desktop 99 欄 × 9 行')
   // Asking changes nothing: the band is still shown.
   expect(await ui.find({ key: 'band-line' })).toBeDefined()
   await ui.unmount()
