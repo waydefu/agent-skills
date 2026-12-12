@@ -7,7 +7,7 @@ metadata:
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
   zh: "Git／CI安全"
-  zh-hint: "修改 Git 與 CI 時不削弱任何關卡"
+  zh-hint: "改 Git 與 CI 時不削弱關卡"
   category: "Git 與 CI"
 ---
 

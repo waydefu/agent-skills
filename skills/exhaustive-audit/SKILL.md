@@ -4,7 +4,7 @@ description: Explicitly requested, read-only whole-repository audit with a cover
 license: MIT
 metadata:
   zh: "逐檔全面稽核"
-  zh-hint: "明確要求時，對整個倉庫做唯讀的逐檔稽核"
+  zh-hint: "明確要求時逐檔唯讀稽核倉庫"
   category: "審查與驗證"
 ---
 

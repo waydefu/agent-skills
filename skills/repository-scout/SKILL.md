@@ -4,7 +4,7 @@ description: Quickly evaluate an unfamiliar external repository, trace core impl
 license: MIT
 metadata:
   zh: "評估外部倉庫"
-  zh-hint: "快速評估陌生的外部倉庫值不值得採用"
+  zh-hint: "評估陌生外部倉庫值不值得用"
   category: "查資料與偵查"
 ---
 

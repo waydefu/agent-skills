@@ -4,7 +4,7 @@ description: Maintain Markdown authority, scoped agent rules, indexes, lifecycle
 license: MIT
 metadata:
   zh: "文件治理"
-  zh-hint: "維護文件的權威、索引與生命週期，不重複規則"
+  zh-hint: "維護文件的權威、索引與週期"
   category: "倉庫治理"
 ---
 

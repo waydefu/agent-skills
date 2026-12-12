@@ -4,7 +4,7 @@ description: Test a skill's behavioral value and regression risk before promotio
 license: MIT
 metadata:
   zh: "評估技能效果"
-  zh-hint: "上線前測一個技能的實際效果與退化風險"
+  zh-hint: "上線前測技能的效果與退化"
   category: "審查與驗證"
 ---
 

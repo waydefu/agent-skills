@@ -215,6 +215,8 @@ describe('metrics', () => {
 // click (down, then up) on the card.
 type Mounted = { find: (q: { key: string }) => Promise<unknown>; press: (t: { key: string }) => Promise<unknown>; pointer: (e: { type: 'down' | 'up'; x: number; y: number; button: 'left'; in: string }) => Promise<void> }
 const tap = async (ui: Mounted, key: string) => {
+  // A card on a later page of its panel: turn pages until it shows.
+  for (let i = 0; i < 6 && !(await ui.find({ key })) && (await ui.find({ key: 'next-page' })); i++) await ui.press({ key: 'next-page' })
   if (((await ui.find({ key })) as { type?: string } | undefined)?.type !== 'Client') return ui.press({ key })
   await ui.pointer({ type: 'down', x: 1, y: 1, button: 'left', in: key })
   await ui.pointer({ type: 'up', x: 1, y: 1, button: 'left', in: key })
@@ -225,7 +227,7 @@ const shows = async (ui: Mounted, key: string) => JSON.stringify((await ui.find(
 
 const BAND = {
   component: 'AbovePrompt',
-  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns: 100, scroll: { offset: 0, bodyRows: 12 }, view: {} },
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns: 120, scroll: { offset: 0, bodyRows: 12 }, view: {} },
 } as const
 
 test('the line opens one panel at a time: the levels from the pill, the tools from ⋯, the skill list from the tools', async ($, on) => {
@@ -234,12 +236,13 @@ test('the line opens one panel at a time: the levels from the pill, the tools fr
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     expect(await ui.find({ key: 'details' })).toMatchObject({ props: { label: '⋯' } })
-    for (const key of ['copy', 'board', 'catalog', 'category', 'mode-ultra']) expect(await ui.find({ key })).toBeUndefined()
+    for (const key of ['copy', 'board', 'catalog', 'back', 'category', 'mode-ultra']) expect(await ui.find({ key })).toBeUndefined()
 
     await tap(ui, 'details')
-    for (const key of ['copy', 'board', 'update', 'catalog']) expect(await ui.find({ key })).toBeDefined()
-    for (const key of ['category', 'mode-ultra']) expect(await ui.find({ key })).toBeUndefined()
-    await tap(ui, 'catalog')
+    for (const key of ['copy', 'board', 'update']) expect(await ui.find({ key })).toBeDefined()
+    // The skill list is opened from the line (技能), not from a second entry among the tools.
+    for (const key of ['catalog', 'category', 'mode-ultra']) expect(await ui.find({ key })).toBeUndefined()
+    await tap(ui, 'skills-direct')
     // The skill list takes the tools' place, so the band keeps to its rows.
     expect(await ui.find({ key: 'category' })).toBeDefined()
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
@@ -249,9 +252,11 @@ test('the line opens one panel at a time: the levels from the pill, the tools fr
     for (const key of ['copy', 'category']) expect(await ui.find({ key })).toBeUndefined()
     await tap(ui, 'mode')
     expect(await ui.find({ key: 'mode-ultra' })).toBeUndefined()
-    // ⋯ closes the tools with the skill list too.
+    // Each button opens its own panel over another's and closes its own: ⋯ over the skills shows the tools.
+    await tap(ui, 'skills-direct')
     await tap(ui, 'details')
-    await tap(ui, 'catalog')
+    expect(await ui.find({ key: 'copy' })).toBeDefined()
+    expect(await ui.find({ key: 'category' })).toBeUndefined()
     await tap(ui, 'details')
     for (const key of ['copy', 'category']) expect(await ui.find({ key })).toBeUndefined()
     // No metrics row: the line and the board have the numbers.
@@ -288,7 +293,7 @@ test('level buttons set the Ponytail level without a turn, and auto hands it bac
     expect(await modeText($)).toBeUndefined()
     await tap(ui, 'mode')
     // Each level says what it does.
-    expect(await shows(ui, surface === 'desktop' ? 'mode-ultra' : 'level-ultra')).toMatch(/先問這件事/)
+    expect(await shows(ui, surface === 'desktop' ? 'mode-ultra' : 'level-ultra')).toMatch(/先問需不需要/)
     // Each level has its own color, on its dot here and on the pill.
     const dots = new Set<unknown>()
     for (const m of ['auto', 'off', 'lite', 'full', 'ultra'])
@@ -506,9 +511,8 @@ test('another mod drawing above the prompt shows below the band, in compact and 
 })
 
 // Opens the skill list at one category.
-const openSkills = async (ui: { press: (q: object) => Promise<unknown>; select: (q: object) => Promise<unknown> }, category: string) => {
-  await ui.press({ key: 'details' })
-  await ui.press({ key: 'catalog' })
+const openSkills = async (ui: { find: (q: object) => Promise<unknown>; press: (q: object) => Promise<unknown>; select: (q: object) => Promise<unknown> }, category: string) => {
+  if (!(await ui.find({ key: 'category' }))) await ui.press({ key: 'skills-direct' })
   await ui.select({ key: 'category', value: category })
 }
 
@@ -575,7 +579,7 @@ test('the skill list shows one category at a time, with no stars and no skills o
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
     await tap(ui, 'details')
-    await tap(ui, 'catalog')
+    await tap(ui, 'skills-direct')
     // One picker for the categories, so they never read as skills.
     expect(await ui.find({ key: 'category' })).toMatchObject({ type: 'Select', props: { label: '分類' } })
     await ui.select({ key: 'category', value: '除錯' })
@@ -597,8 +601,7 @@ test('the ponytail level skill is not a button: the level buttons set it', async
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND, props: {...BAND.props,maxRows:40} })
   await openSkills(ui, '精簡模式')
   expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
-  expect(await ui.find({ key: 'skill-ponytail', text: /不能直接執行/ })).toBeDefined()
-  expect(await ui.find({ key: 'skill-ponytail', text: /下方「精簡」按鈕/ })).toBeDefined()
+  expect(await ui.find({ key: 'skill-ponytail', text: /按「精簡」鈕/ })).toBeDefined()
   expect(await ui.find({ key: 'run-ponytail-debt' })).toBeDefined()
   await ui.unmount()
 })
@@ -810,7 +813,7 @@ test('a portrait-narrow band keeps every tool and every level on screen', async 
   for (const width of [36, 50, 160]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
     await tap(ui, 'details')
-    for (const key of ['details', 'board', 'update', 'copy', 'catalog']) expect(await ui.find({ key })).toBeDefined()
+    for (const key of ['details', 'board', 'update', 'copy']) expect(await ui.find({ key })).toBeDefined()
     await tap(ui, 'mode')
     for (const key of ['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
     await tap(ui, 'mode')
@@ -873,17 +876,18 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     expect(await ui.find({ key: 'details' })).toMatchObject({ props: { plain: true } })
     const desktop = surface === 'desktop'
     // A desktop cell is a card drawn by ./card.tsx; a terminal cell has its name as a plain button.
-    for (const key of ['copy', 'board', 'catalog'])
+    for (const key of ['copy', 'board'])
       expect(await ui.find({ key })).toMatchObject(desktop ? { type: 'Client', props: { module: 'hooks/band/card.tsx' } } : { props: { plain: true } })
     // The update is rare: dim until it has something to apply.
     expect(await ui.find({ key: 'update' })).toMatchObject(desktop ? { props: { props: { dim: true } } } : { props: { plain: true, dimColor: true } })
-    await tap(ui, 'catalog')
+    await tap(ui, 'skills-direct')
     expect(await primaries()).toBe(0)
     if (desktop) {
       // The whole card is the target, so it has no button inside; the cards of a panel share one height.
       const rows = new Set<unknown>()
       for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) rows.add(((await ui.find({ key: `run-${id}` })) as Node).props?.props)
-      expect(new Set([...rows].map(p => (p as { lines: string[] }).lines.length)).size).toBe(1)
+      // Every card has exactly two hint lines, whatever its hint.
+      expect([...rows].map(p => (p as { lines: string[] }).lines.length)).toEqual([2, 2, 2])
     } else {
       // Each cell is a card: a faint round frame that lights under the pointer, its title the one button, the hint text.
       const card = (await ui.find({ key: 'skill-design-and-plan' })) as Node
@@ -901,11 +905,12 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan'])
       widths.add(((await ui.find({ key: desktop ? `run-${id}` : `skill-${id}` })) as Node).props?.width)
-    expect([...widths]).toEqual([Math.max(14, Math.floor(100 / 5) - 2)])
-    // Above the skills only what is pressed: back and the category; the tools card already says what a press does.
+    expect([...widths]).toEqual([Math.floor(120 / 5) - 2])
+    // Above the skills only the category (and a pager when the category has more than a line of cards).
     expect(await ui.find({ type: 'Text', text: /點一格把指令填入輸入框/ })).toBeUndefined()
-    for (const key of ['back', 'category']) expect(await ui.find({ key })).toBeDefined()
-    // Nothing but the two controls: no stray text node between them when there is no search.
+    expect(await ui.find({ key: 'category' })).toBeDefined()
+    for (const key of ['back', 'next-page']) expect(await ui.find({ key })).toBeUndefined()
+    // No stray text node in the header when there is no search.
     expect(JSON.stringify(await ui.find({ key: 'skills-head' }))).not.toMatch(/"children":\[[^\]]*""/)
     await tap(ui, 'details')
     await ui.unmount()
@@ -926,18 +931,18 @@ test('panels open above the line, so the line and the button just pressed stay p
     const tools = (await ui.find({ key: 'tools' })) as Node
     if (width === 40) {
       expect(tools.props).toMatchObject({ flexDirection:'column', width })
-      expect(await ui.find({key:'catalog'})).toMatchObject({type:'Button'})
+      expect(await ui.find({key:'copy'})).toMatchObject({type:'Button'})
       await tap(ui,'details')
       await ui.unmount()
       continue
     }
     // Equal cells across the band, a button over what it does.
-    expect(keys(tools)).toEqual(['catalog', 'copy', 'board', 'update'])
+    expect(keys(tools)).toEqual(['copy', 'board', 'update'])
     expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
     const cell = (tools.children[0] as unknown as Node).props
     expect(cell).toMatchObject({ width: Math.max(14, Math.floor(width / 5) - 2) })
     expect(cell.flexGrow).toBeUndefined()
-    await tap(ui, 'catalog')
+    await tap(ui, 'skills-direct')
     expect(keys(await band())).toEqual(['skills', 'band-line'])
     expect(keys((await ui.find({ key: 'skill-list' })) as Node)).toEqual(['run-agent-router', 'run-design-and-plan', 'run-execute-plan'])
     await tap(ui, 'mode')
@@ -1029,12 +1034,12 @@ test('short desktop and terminal use operable compact controls and return to too
     expect(await ui.find({key:'run-design-and-plan'})).toMatchObject({type:'Button'})
     await ui.select({key:'category',value:'精簡模式'})
     expect(await ui.find({key:'run-ponytail'})).toBeUndefined()
-    expect(await ui.find({type:'Text',text:/精簡程度.*不能直接執行/})).toBeDefined()
+    expect(await ui.find({type:'Text',text:/精簡程度/})).toBeDefined()
     await tap(ui,'next-page')
     await tap(ui,'next-page')
     expect(await ui.find({key:'run-ponytail-review'})).toBeDefined()
     await tap(ui,'prev-page')
-    await tap(ui,'back')
+    await tap(ui,'details')
     expect(await ui.find({key:'copy'})).toMatchObject({type:'Button'})
     await tap(ui,'details')
     await ui.unmount()
@@ -1105,7 +1110,6 @@ test('sidebars, rotation and external display keep the current menu usable', asy
             expect(list.children.length).toBeLessThanOrEqual(d.rows - 4)
           }
         }
-        expect(await ui.find({key:'back'})).toBeDefined()
         expect(await ui.find({key:'skills-direct'})).toBeDefined()
       }
     }
@@ -1114,9 +1118,10 @@ test('sidebars, rotation and external display keep the current menu usable', asy
     expect(await ui.find({key:'run-design-and-plan'})).toBeDefined()
     await ui.redraw({...BAND.props,bodyColumns:180,maxRows:24})
     expect(await ui.find({key:'run-execute-plan'})).toBeDefined()
-    await tap(ui,'back')
+    await tap(ui,'details')
     await ui.redraw({...BAND.props,bodyColumns:24,maxRows:6})
-    expect(await ui.find({key:'catalog'})).toBeDefined()
+    expect(await ui.find({key:'copy'})).toBeDefined()
+    await tap(ui,'details')
     await tap(ui,'mode')
     expect(await ui.find({key:'mode-auto'})).toBeDefined()
     await tap(ui,'mode')
@@ -1124,38 +1129,52 @@ test('sidebars, rotation and external display keep the current menu usable', asy
   }
 })
 
-// Changing panels or skill categories never changes the cards' size: every card is a fifth of the band, from the left,
-// however many the panel holds; more than five go on to a second line of the same cards.
-test('every panel and every skill category draws one card size', async ($, on) => {
+// One card in every panel and every skill category: the same width, a title over exactly two hint lines, one line of
+// cards a page. A category with more cards than a line turns pages, still as cards, with its pager in the header, so
+// the panel is as tall as any other. Nothing here depends on alerts or on how long a hint is.
+test('every panel and every skill category draws one card size, one line a page', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  type Card = { type?: string; props: { width?: number; flexGrow?: number; props?: { lines: string[] } }; children?: Card[] }
+  type Card = { type?: string; props: { key?: string; width?: number; flexGrow?: number; props?: { lines: string[] } }; children?: Card[] }
   const cards = (n: Card | undefined, out: Card[] = []): Card[] => {
     if (!n) return out
     if (n.type === 'Client') out.push(n)
     for (const c of n.children ?? []) cards(c, out)
     return out
   }
-  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: 140, maxRows: 20 } })
-  const widths = new Set<number | undefined>()
-  const look = async (key: string, at?: number) => {
+  // The person's desktop: about 110 columns and 12 rows.
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: 110, maxRows: 12 } })
+  const sizes = new Set<string>()
+  const look = async (key: string, count: number) => {
     const found = cards((await ui.find({ key })) as Card)
-    expect(found.length).toBe(at ?? found.length)
-    expect(found.length).toBeGreaterThan(0)
+    expect(found.length).toBe(count)
     for (const c of found) {
-      widths.add(c.props.width)
+      sizes.add(`${c.props.width}x${c.props.props!.lines.length}`)
       expect(c.props.flexGrow).toBeUndefined()
     }
+    return found.map(c => c.props.key)
   }
   await tap(ui, 'mode')
   await look('levels', 5)
+  expect(await ui.find({ key: 'next-page' })).toBeUndefined()
   await tap(ui, 'details')
-  await look('tools', 4)
-  await tap(ui, 'catalog')
+  await look('tools', 3)
+  await tap(ui, 'skills-direct')
   for (const category of new Set(CATALOG.map(s => s.category))) {
     await ui.select({ key: 'category', value: category })
-    await look('skill-list', CATALOG.filter(s => s.category === category).length)
+    const all = CATALOG.filter(s => s.category === category)
+    const first = await look('skill-list', Math.min(5, all.length))
+    const head = JSON.stringify(await ui.find({ key: 'skills-head' }))
+    expect(head.includes('next-page')).toBe(all.length > 5)
+    if (all.length > 5) {
+      // The second page: the rest, the same cards, and back round to the first.
+      await ui.press({ key: 'next-page' })
+      const second = await look('skill-list', all.length - 5)
+      expect([...first, ...second]).toEqual(all.map(s => `run-${s.id}`))
+      await ui.press({ key: 'next-page' })
+      expect(await look('skill-list', 5)).toEqual(first)
+    }
   }
-  expect([...widths]).toEqual([Math.floor(140 / 5) - 2])
+  expect([...sizes]).toEqual([`${Math.floor(110 / 5) - 2}x2`])
   await ui.unmount()
 })

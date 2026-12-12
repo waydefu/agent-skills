@@ -36,6 +36,17 @@ assert.throws(()=>m.upsertCsv('malformed',row))
 // A BOM or a lone newline is not a broken ledger.
 assert.equal(tasksFrom(m.upsertCsv('\uFEFF' + csv,{...row,key:'b'})).length,2)
 assert.equal(tasksFrom(m.upsertCsv('\n',row)).length,1)
+// Every card hint fits the card's two lines at seven Chinese characters a line, on the desktop (a wide character
+// counts 1.7 columns) and in a terminal (2), so no card is cut and every panel is the same height.
+{
+  const { CATALOG } = await import(url(source('catalog')))
+  const reg = readFileSync(new URL('../hooks/band/register.tsx', import.meta.url), 'utf8')
+  const table = name => Object.values(Function('return ' + reg.slice(reg.indexOf('{', reg.indexOf('export const ' + name)), reg.indexOf('\n}', reg.indexOf('export const ' + name)) + 2))())
+  const hints = [...CATALOG.map(s => s.hint), ...table('MODE_HINTS'), ...table('TOOL_HINTS')]
+  assert.equal(hints.length, CATALOG.length + 5 + 4)
+  for (const hint of hints) for (const wide of [1.7, 2])
+    assert.ok(m.wrapText(hint, Math.ceil(7 * wide), wide).length <= 2, 'hint too long for two lines: ' + hint)
+}
 console.log('Band metrics OK')
 
 const { replaceLedger } = await import(url(source('ledger')))

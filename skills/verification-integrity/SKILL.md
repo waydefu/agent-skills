@@ -7,7 +7,7 @@ metadata:
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
   zh: "查綠燈真假"
-  zh-hint: "證明每個綠燈真的跑在該跑的輸入上"
+  zh-hint: "證明綠燈真的跑在該跑的輸入"
   category: "審查與驗證"
 ---
 

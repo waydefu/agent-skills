@@ -4,7 +4,7 @@ description: Coordinate agents and models across Git worktrees, task ownership, 
 license: MIT
 metadata:
   zh: "多代理協作"
-  zh-hint: "用 worktree、交接與證據協調多個代理"
+  zh-hint: "用 worktree 協調多個代理"
   category: "倉庫治理"
 ---
 
