@@ -54,7 +54,7 @@ inst_ver=${installed%% *}
 
 if [ "$check" = 1 ]; then
   say "installed: ${inst_ver:-none}"
-  say "available: ${sha:0:12} ($ref)"
+  say "available: $sha ($ref)"
   if [ -n "$inst_ver" ] && [ "$inst_ver" = "${sha:0:12}" ]; then say "up to date"; exit 0; fi
   # Skill folders that changed: history without file contents is enough for a list of paths.
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

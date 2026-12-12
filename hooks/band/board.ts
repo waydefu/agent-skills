@@ -20,7 +20,7 @@ export type Task = {
   started: string
   project: string
   name: string
-  cost: number
+  cost: number | null
   turns: number
   agentMinutes: number
   tokens: number
@@ -70,7 +70,7 @@ export function tasksFrom(text: string): Task[] {
     started: at(row, 'started'),
     project: at(row, 'project'),
     name: at(row, 'name'),
-    cost: num(row, 'cost_usd'),
+    cost: at(row, 'cost_usd') === '' ? null : num(row, 'cost_usd'),
     turns: num(row, 'turns'),
     agentMinutes: num(row, 'agent_minutes'),
     tokens: num(row, 'tokens_total'),
@@ -145,7 +145,7 @@ h1{margin:2px 0 0;font-size:26px;font-weight:650;letter-spacing:-.02em}.top p{ma
 .chip{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--track);border:1px solid var(--line);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
 .chip .x{color:var(--faint)}.chip[aria-pressed=false]{opacity:.45}
 .grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
-.list{padding:20px 0 6px}
+.list{padding:20px 0 6px;container-type:inline-size;min-width:0}
 .list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 22px 14px}
 h3{margin:0;font-size:15px;font-weight:600}h3 .n{color:var(--faint);font-weight:400;margin-left:4px}
 .search{display:flex;align-items:center;gap:8px;background:var(--track);border:1px solid var(--line);border-radius:10px;padding:6px 10px;width:220px;color:var(--faint)}
@@ -176,14 +176,33 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 @media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line)}
 .side-label,.foot-text,.foot-sep{display:none}.side-foot{margin:0 0 0 auto;padding:0;border:0}.brand{padding:2px 10px}#projects{display:flex;gap:4px;flex-wrap:wrap}.nav-item{width:auto}
 main{padding:16px}.search{width:160px}.big{font-size:32px}}
-@media (max-width:520px){.kpis{grid-template-columns:minmax(0,1fr)}.top .actions{width:100%;justify-content:space-between}.list-head{flex-wrap:wrap}.search{width:100%}}`
+#day{width:100%;accent-color:var(--ok)}
+.top>div,.actions,.chip,#projects,.nav-item{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.actions{flex-wrap:wrap}
+@media (max-width:560px){
+main{display:flex;flex-direction:column}.grid2{display:contents}.list{margin-bottom:14px}
+.chart-card{order:1}.heat{order:2}footer{order:3}#stream{height:250px}
+.legend+.sub{margin-top:10px;color:var(--muted)}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kpi{padding:12px}.kpi-value{font-size:19px;white-space:normal;overflow-wrap:anywhere}.delta{display:block;margin:0}.spark{display:none}
+.chart-card{padding:14px}.seg button{padding:6px 8px}
+.top .actions{width:100%;justify-content:space-between}}
+/* The task table can also be narrow in a two-column external display. */
+@container (max-width:540px){
+table,tbody{display:block}thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;border-top:1px solid var(--line);padding:12px;gap:8px}
+tbody tr td,tbody tr td:first-child,tbody tr td:last-child{white-space:normal;overflow-wrap:anywhere;padding:0;border:0;text-align:left}
+tbody tr td.name{grid-column:1/4;min-width:0;max-width:none}.task{white-space:normal}
+td:last-child{grid-area:1/4;justify-self:end}td.empty:last-child{grid-column:1/-1}
+td.num:before{display:block;content:attr(data-label);font-size:11px;color:var(--faint)}
+ .list-head{flex-wrap:wrap}.search{width:100%}}`
 
 // The page draws itself from the JSON block: project picker, period, charts and table need no reload.
 // Names only ever reach the page as text (textContent), never as HTML.
 const APP = `(function () {
   var D = JSON.parse(document.getElementById('board-data').textContent)
   var tasks = D.tasks, now = D.now, DAY = 86400000, NS = 'http://www.w3.org/2000/svg'
-  var state = { project: '', metric: 'time', q: '', period: 30, hidden: {} }
+  var state = { project: '', metric: 'time', q: '', period: 30, hidden: Object.create(null) }
   var PALETTE = ${JSON.stringify(PALETTE)}
   // Each KPI its own colour pair, apart from the project colours: the line runs from one to the other.
   var KPI = [['sessions', '#4cc3ff', '#7c8cff'], ['time', '#2fd4c0', '#5fe08a'], ['cost', '#ffd166', '#ff8a3d'], ['tokens', '#ff6fb5', '#b26bff']]
@@ -200,15 +219,15 @@ const APP = `(function () {
   function dur(min) { return min < 60 ? min + 'm' : Math.floor(min / 60) + 'h ' + (min % 60) + 'm' }
   function time(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : dur(Math.round(s / 60)) }
   function tok(n) { return n < 1000 ? String(Math.round(n)) : n < 1e6 ? +(n / 1e3).toFixed(1) + 'k' : +(n / 1e6).toFixed(1) + 'M' }
-  function money(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
+  function money(n) { if (n == null || !Number.isFinite(n)) return '未知'; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
   function plural(n, word) { return n + word }
   // The ledger keeps English test words; people read these.
-  function zhTests(t) { return t.replace('passed', '通過').replace('failed', '失敗').replace('stale', '過期').replace('not run', '未執行') }
+  function zhTests(t) { return t.replace('unknown', '未確認').replace('passed', '通過').replace('failed', '失敗').replace('stale', '過期').replace('not run', '未執行') }
   function add(a, b) { return a + b }
   var METRICS = {
     sessions: { label: '工作階段', pick: function () { return 1 }, fmt: String },
     time: { label: '執行時間', pick: function (t) { return t.agentMinutes * 60000 }, fmt: time },
-    cost: { label: '花費', pick: function (t) { return t.cost }, fmt: money },
+    cost: { label: '花費', pick: function (t) { return t.cost == null ? NaN : t.cost }, fmt: money },
     tokens: { label: 'Token', pick: function (t) { return t.tokens }, fmt: tok }
   }
   function total(list, pick) { return list.map(pick).reduce(add, 0) }
@@ -255,7 +274,7 @@ const APP = `(function () {
       var b = h('button', 'nav-item' + (state.project === p[0] ? ' on' : '')); b.type = 'button'; b.title = p[1]
       if (p[0]) { var d = h('span', 'dot'); d.style.setProperty('--c', colorOf(p[0])); b.append(d) }
       b.append(h('span', 'name', p[1]), h('span', 'n', String(p[2])))
-      b.addEventListener('click', function () { state.project = p[0]; state.hidden = {}; render() })
+      b.addEventListener('click', function () { state.project = p[0]; state.hidden = Object.create(null); render(); byId('projects').querySelector('.on').focus({preventScroll:true}) })
       nav.append(b)
     })
   }
@@ -270,7 +289,7 @@ const APP = `(function () {
   function sparkline(values, i, k) {
     var W = 300, H = 58, s = svg('svg', { viewBox: '0 0 300 58', preserveAspectRatio: 'none', 'class': 'spark', 'aria-hidden': 'true' })
     var vals = values.length > 14 ? avg(values, 2) : values, max = Math.max.apply(null, vals.concat([0]))
-    if (max <= 0) return s
+    if (!(max > 0)) return s
     var defs = svg('defs', {}, s)
     gradient(defs, 'kl' + i, W, 0, [[0, k[1], 1], [1, k[2], 1]])
     gradient(defs, 'kf' + i, 0, H, [[0, k[2], .38], [1, k[1], 0]])
@@ -288,7 +307,7 @@ const APP = `(function () {
     KPI.forEach(function (k, i) {
       var M = METRICS[k[0]], v = total(cur, M.pick), p = total(prev, M.pick)
       var card = h('div', 'card kpi'), value = h('div', 'kpi-value num', M.fmt(v)); card.style.setProperty('--k', k[2])
-      if (p > 0) { var pct = Math.round((v - p) / p * 100); value.append(h('span', 'delta ' + (pct >= 0 ? 'up' : 'down'), (pct >= 0 ? '↑' : '↓') + Math.abs(pct) + '%')) }
+      if (p > 0 && Number.isFinite(v)) { var pct = Math.round((v - p) / p * 100); value.append(h('span', 'delta ' + (pct >= 0 ? 'up' : 'down'), (pct >= 0 ? '↑' : '↓') + Math.abs(pct) + '%')) }
       var note = !state.period ? '全部期間' : p > 0 ? '相較前 ' + n + ' 天' : '近 ' + n + ' 天'
       card.append(h('div', 'kpi-label', M.label), value, h('div', 'kpi-note', note), sparkline(perDay(list, keys, M.pick), i, k))
       wrap.append(card)
@@ -297,6 +316,9 @@ const APP = `(function () {
 
   function chart() {
     var list = scope(), n = span(), keys = days(n), M = METRICS[state.metric], box = byId('stream'), tip = byId('tip'); tip.hidden = true
+    box.onmousemove = box.onmouseleave = box.onpointerdown = null
+    var day = byId('day')
+    day.hidden = true; day.oninput = day.onkeydown = null
     var W = Math.max(320, Math.round(box.getBoundingClientRect().width) || 900), H = 340, top = 66, base = 282
     box.setAttribute('viewBox', '0 0 ' + W + ' ' + H); box.textContent = ''
     var defs = svg('defs', {}, box); blur(defs, 'sglow', 10)
@@ -314,7 +336,9 @@ const APP = `(function () {
     var layers = raw
     var totals = keys.map(function (_, i) { return layers.reduce(function (a, r) { return a + r[i] }, 0) })
     var max = Math.max.apply(null, totals.concat([0]))
-    if (max <= 0) { svg('text', { x: W / 2, y: (top + base) / 2, 'text-anchor': 'middle', 'class': 'empty-chart' }, box).textContent = '此期間沒有工作階段'; return }
+    if (!(max > 0)) {
+      var message = !inDays(list, keys).length ? '此期間沒有工作階段' : !cur.length ? '已隱藏所有有資料的專案' : !Number.isFinite(max) ? '部分資料未知' : '此指標為零'
+      svg('text', { x: W / 2, y: (top + base) / 2, 'text-anchor': 'middle', 'class': 'empty-chart' }, box).textContent = message; return }
     var y = function (v) { return base - v / max * (base - top) }, acc = keys.map(function () { return 0 }), shapes = []
     layers.forEach(function (r, li) {
       var lower = acc, upper = acc.map(function (a, i) { return a + r[i] }), c = colorOf(projects[li]); acc = upper
@@ -328,15 +352,24 @@ const APP = `(function () {
     svg('path', { d: last.top, 'class': 'top-line', 'stroke-width': 1.2 }, box)
     // One dot per session on the axis, at its hour of the day.
     cur.forEach(function (t) {
-      var k = keys.indexOf(t.started.slice(0, 10)), hour = (+t.started.slice(11, 13) || 12) / 24
+      var k = keys.indexOf(t.started.slice(0, 10)), hour = (t.started.slice(11, 13) || 12) / 24
       svg('circle', { cx: Math.min(W - 4, Math.max(4, x(k) + (hour - .5) * W / n)), cy: base + 22, r: 3.2, fill: colorOf(t.project) }, box)
     })
     var hover = svg('line', { y1: top - 12, y2: base, 'class': 'hover-line', visibility: 'hidden' }, box)
-    box.onmousemove = function (e) {
-      var r = box.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * (n - 1))))
+    day.hidden = false; day.max = n - 1; day.value = n - 1
+    function inspect(i) {
+      day.value = i
+      var r = box.getBoundingClientRect()
+      day.setAttribute('aria-valuetext', shortDate(keys[i]) + ' ' + M.fmt(totals[i]))
       hover.setAttribute('x1', x(i)); hover.setAttribute('x2', x(i)); hover.setAttribute('visibility', 'visible')
       tip.textContent = ''; tip.append(h('div', 'tip-date', shortDate(keys[i])), h('div', 'tip-value', M.fmt(raw.reduce(function (a, rr) { return a + rr[i] }, 0))))
       tip.style.left = x(i) / W * r.width + 'px'; tip.style.top = y(totals[i]) / H * r.height + 'px'; tip.hidden = false
+    }
+    day.oninput = function () { inspect(+day.value) }
+    day.onkeydown = function (e) { if (e.key === 'End' || e.key === 'Home') inspect(e.key === 'End' ? n - 1 : 0) }
+    box.onmousemove = box.onpointerdown = function (e) {
+      var r = box.getBoundingClientRect()
+      inspect(Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / r.width * (n - 1)))))
     }
     box.onmouseleave = function () { hover.setAttribute('visibility', 'hidden'); tip.hidden = true }
   }
@@ -344,10 +377,10 @@ const APP = `(function () {
   function legend(shown) {
     var box = byId('legend'); box.textContent = ''
     if (shown.length < 2) return
-    shown.forEach(function (p) {
+    shown.forEach(function (p, index) {
       var b = h('button', 'chip'), d = h('span', 'dot'); b.type = 'button'; b.setAttribute('aria-pressed', String(!state.hidden[p])); d.style.setProperty('--c', colorOf(p))
       b.append(d, document.createTextNode(p), h('span', 'x', state.hidden[p] ? '+' : '×'))
-      b.addEventListener('click', function () { state.hidden[p] = !state.hidden[p]; chart(); card() })
+      b.addEventListener('click', function () { state.hidden[p] = !state.hidden[p]; chart(); box.children[index].focus({preventScroll:true}) })
       box.append(b)
     })
   }
@@ -374,6 +407,7 @@ const APP = `(function () {
       // An imported session has no test record: a dash, not "not run".
       tests.append(t.tests || t.level !== 'import' ? pill(t.tests) : h('span', 'sub', '–'))
       tr.append(name, h('td', 'r num', time(t.agentMinutes * 60000)), h('td', 'r num', money(t.cost)), h('td', 'r num', tok(t.tokens)), h('td', 'r num', String(t.turns)), tests)
+      ;['工作階段','時間','花費','Token','回合','測試'].forEach(function (label,i) { tr.cells[i].dataset.label = label })
       body.append(tr)
     })
   }
@@ -436,7 +470,7 @@ const APP = `(function () {
 
   // The share card: the numbers and the stream of what is on screen.
   function card() {
-    var list = scope(), n = span(), keys = days(n), cur = inDays(list, keys).filter(function (t) { return !state.hidden[t.project] })
+    var list = scope(), n = span(), keys = days(n), cur = inDays(list, keys)
     var projects = names.filter(function (p) { return cur.some(function (t) { return t.project === p }) })
     byId('c-scope').textContent = (state.project || plural(projects.length, ' 個專案')) + ' · ' + (state.period ? '近 ' + n + ' 天' : '全部期間')
     byId('c-time').textContent = time(total(cur, METRICS.time.pick))
@@ -543,7 +577,7 @@ export function boardHtml(tasks: Task[], now: number): string {
 <section class="kpis" id="kpis"></section>
 <section class="card chart-card"><div class="chart-head"><div><div class="label" id="chart-sub"></div><div class="big num" id="chart-total"></div></div>
 <div class="seg" role="group" aria-label="指標">${seg('metric', [['time', '執行時間'], ['cost', '花費'], ['tokens', 'Token']], 'time')}</div></div>
-<div class="chart-wrap"><svg id="stream" role="img" aria-label="依專案與日期"></svg><div class="tip" id="tip" hidden></div></div><div class="legend" id="legend"></div></section>
+<div class="chart-wrap"><svg id="stream" role="img" aria-label="依專案與日期"></svg><div class="tip" id="tip" hidden></div></div><input id="day" type="range" min="0" aria-label="逐日查看" hidden><div class="legend" id="legend"></div><div class="sub">圖例只影響趨勢圖。分享卡片依專案和期間統計。</div></section>
 <div class="grid2">
 <section class="card list"><div class="list-head"><h3>工作階段<span class="n" id="count"></span></h3><label class="search">${SEARCH_ICON}<input id="q" type="search" placeholder="搜尋工作階段" aria-label="搜尋工作階段"></label></div>
 <div class="table-wrap"><table><thead><tr><th>工作階段</th><th class="r">執行時間</th><th class="r">花費</th><th class="r">Token</th><th class="r">回合</th><th>測試</th></tr></thead><tbody id="rows"></tbody></table></div></section>

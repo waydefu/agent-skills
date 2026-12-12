@@ -1,7 +1,9 @@
+import { route } from '../../router/route.mjs'
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { boardHtml, tasksFrom } from './board'
+import { replaceLedger } from './ledger'
 import { CATALOG } from './catalog'
 import type { Band } from './types'
 import type { Tone } from './metrics'
@@ -25,7 +27,7 @@ import {
   parseDefs,
   resume,
   snapshot,
-  testCounts,
+  testResult,
   sessionTitle,
   taskKey,
   TITLE_RECORD,
@@ -48,11 +50,12 @@ const MODE_HINTS: Record<string, string> = {
 }
 // Each level's own color, a theme key so it follows the person's theme; red stays for errors.
 const MODE_COLORS: Record<string, string> = { auto: 'suggestion', off: 'inactive', lite: 'success', full: 'claude', ultra: 'merged' }
+const findSkills = (query: string) => CATALOG.filter(s => s.id.includes(query) || s.zh.includes(query))
 const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
 const EMPTY: Band = {
   model: '',
   cost: 0,
-  spent: 0,
+  spent: null,
   turns: 0,
   turnCosts: [],
   tokens: NO_TOKENS,
@@ -73,7 +76,8 @@ const EMPTY: Band = {
 }
 // The counters of one task: what a new session or /clear starts over.
 const TASK = {
-  spent: 0,
+  preview: undefined, query: '', page: 0,
+  spent: null,
   turns: 0,
   turnCosts: [],
   tokens: NO_TOKENS,
@@ -94,6 +98,12 @@ const mode = atom({ plugin: 'agent-skills', key: 'mode' } as const, '')
 const updating = atom({ plugin: 'agent-skills', key: 'update' } as const, '')
 // 'busy:<ms>' older than this is a run that was cut off (the band was unloaded mid-run); the button works again.
 const UPDATE_STALE_MS = 10 * 60 * 1000
+function previewSha(state: string, now: number) {
+  const match = /^ready:(\d+):([a-f0-9]{40})$/.exec(state)
+  if (!match) return undefined
+  const age = now - Number(match[1])
+  return age >= 0 && age < UPDATE_STALE_MS ? match[2] : undefined
+}
 // State kept from an older version of the band lacks newer fields.
 const load = async ($: EngineInterface): Promise<Band> => ({ ...EMPTY, ...(await read($, band)) })
 
@@ -112,14 +122,23 @@ const levelText = (level: string) =>
 
 // A thread resends the system prompt it first recorded, so a change mid-thread reaches the model as a row of its own,
 // sent with the next request at no turn; the prompt section covers a new thread and a compaction.
-async function setLevel($: EngineInterface, level: string) {
-  // The previous value comes from inside the update, so two overlapping changes each see the other's.
+export async function changeLevel(level: string, write: (change: (previous: string) => string) => Promise<unknown>, notify: (text: string) => Promise<unknown>) {
   let before = level
-  await update($, mode, prev => ((before = prev), level), { lasts: 'transcript' })
-  if (before !== level)
-    await $.session
-      .append({ message: { type: 'user', content: [{ type: 'text', text: levelText(level) }] } })
-      .catch(() => $.ui.status('任務列：無法通知模型新的等級'))
+  await write(prev => ((before = prev), level))
+  if (before === level) return
+  try {
+    await notify(levelText(level))
+  } catch (error) {
+    await write(current => current === level ? before : current)
+    throw error
+  }
+}
+
+async function setLevel($: EngineInterface, level: string) {
+  await changeLevel(level,
+    change => update($, mode, change, { lasts: 'transcript' }),
+    text => $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } }))
+  await update($, band, b => ({ ...b, preview: undefined }))
 }
 
 const storedHidden = async ($: EngineInterface) => (await $.store.get('hidden')) === true
@@ -163,18 +182,20 @@ async function record($: EngineInterface, b: Band, options: Options) {
   if (options.ledger !== false && b.project !== '') {
     const dir = await ledgerDir($)
     const file = ledgerFile(dir, b.project)
-    const existing = await $.fs.read(file).catch(() => '')
-    // $.fs.write creates the directory: no mkdir, which Windows does not have.
-    await $.fs.write(file, upsertCsv(existing, row))
+    try {
+      await replaceLedger($, file, existing => upsertCsv(existing, row))
+    } catch {
+      return $.ui.status('任務列：無法寫入任務紀錄，請檢查權限及鎖定狀態')
+    }
     // The board is a plain file a refresh rereads, so it is rebuilt with every row.
-    await writeBoard($, dir)
+    await writeBoard($, dir).catch(() => $.ui.status('已保存任務紀錄，看板更新失敗'))
   }
 }
 
 // Builds board.html from every project's ledger.
 async function writeBoard($: EngineInterface, dir: string) {
-  const entries = await $.fs.list(dir).catch(() => [])
-  const texts = await Promise.all(entries.filter(f => f.kind === 'file' && f.name.endsWith('.csv')).map(f => $.fs.read(`${dir}/${f.name}`).catch(() => '')))
+  const entries = await $.fs.list(dir)
+  const texts = await Promise.all(entries.filter(f => f.kind === 'file' && f.name.endsWith('.csv')).map(f => $.fs.read(`${dir}/${f.name}`)))
   const file = `${dir}/board.html`
   await $.fs.write(file, boardHtml(texts.flatMap(tasksFrom), await $.clock.now()))
   return file
@@ -204,7 +225,7 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   const usage = await $.session.usage().catch(() => undefined)
   const csv = usage ? await $.fs.read(ledgerFile(await ledgerDir($), project)).catch(() => '') : ''
   const key = usage ? taskKey(session, usage.startedAt) : ''
-  await update($, band, b => resume({ ...EMPTY, ...b, hidden, category, project, session, cost: usage?.cost?.usd ?? b.cost }, csv, key))
+  await update($, band, b => resume({ ...EMPTY, ...b, preview: undefined, query: '', page: 0, hidden, category, project, session, spent: usage?.cost?.usd ?? null, cost: usage?.cost?.usd ?? b.cost }, csv, key))
   return grep?.exitCode === 0 ? parseDefs(grep.stdout) : new Map()
 }
 
@@ -225,11 +246,58 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     known = await start($)
+    await $.command.register({ name: 'task-route', description: '以 JSON 任務事實預覽本輪路由，空白查看，clear 清除' }).catch(() => undefined)
+    await $.command.register({ name: 'task-skill', description: '依中文名稱或技能 ID 搜尋，選取後仍需自行送出' }).catch(() => undefined)
     // A refused registration leaves the band drawing; only the command is missing.
     await $.command.register({ name: 'task-mode', description: '設定本次工作階段的等級（auto、off、lite、full、ultra）；不帶參數則顯示目前等級', argumentHint: '[auto|off|lite|full|ultra]' }).catch(() => undefined)
     await $.command.register({ name: 'task-band', description: '顯示或隱藏輸入框上方的任務列（on、off；不帶參數則切換）' }).catch(() => undefined)
     return next(e)
   }).catch(($, e, next) => next(e))
+
+  // Explicit, local preview only. Never retain the source facts, prompt or tool output.
+  on('command.run', { command: 'task-route' }, async ($, e) => {
+    if (await upstreamBand($)) return { text: '上游 Ponytail 已啟用，任務列未啟用。' }
+    const arg = e.args.trim()
+    const session = await $.session.id()
+    const b = await load($)
+    const last = b.preview
+    if (!arg) return { text: last && last.session === session && last.turn === b.turns ? last.summary : '本輪尚無路由建議。請輸入 /task-route 加上 JSON 任務事實。' }
+    await update($, band, x => ({ ...x, preview: undefined }))
+    if (arg === 'clear') return { text: '已清除路由建議。' }
+    let facts: Record<string, unknown>
+    let d: ReturnType<typeof route>
+    const preference = await read($, mode)
+    try {
+      facts = JSON.parse(arg)
+      d = route(preference ? { ...facts, mode: preference } : facts)
+    } catch (error) {
+      // The router names the fact it refused (e.g. Invalid or missing risk); say which, nothing else is kept.
+      const why = error instanceof SyntaxError ? '不是有效的 JSON' : String((error as Error)?.message ?? error).slice(0, 120)
+      return { text: `無法預覽：${why}。請檢查任務事實與路由契約。` }
+    }
+    const version = (last?.version ?? 0) + 1
+    const resources = d.execution?.resources
+    const summary = [
+      `第 ${b.turns} 輪後 · 建議 v${version}（未執行）`,
+      `${facts.kind} · ${facts.risk} · ${preference || 'auto'} → ${d.mode}`,
+      ...(resources ? [`資源：${resources.status} · worker 上限 ${resources.maxWorkers} · 並行上限 ${resources.maxConcurrent}`] : []),
+      '階段：' + (d.phases.map((p: {phase:string}) => p.phase).join(' → ') || '無'),
+      '技能：' + (d.skills.join('、') || '無'),
+      '檢查：' + (d.checks.join('、') || '無'),
+      '阻塞：' + (d.blockers.join('、') || '無'),
+    ].join('\n')
+    const preview = { session, turn: b.turns, version, mode: d.mode, skills: d.skills, summary }
+    await update($, band, x => x.turns === b.turns && x.session === session ? { ...x, preview } : x)
+    return { text: summary }
+  }).catch(() => ({ text: '無法預覽，請檢查任務事實與路由契約。' }))
+
+  on('command.run', { command: 'task-skill' }, async ($, e) => {
+    const query = e.args.trim().toLowerCase().slice(0, 100)
+    if (await upstreamBand($) || (await load($)).hidden) return { text: '請先啟用任務列。' }
+    const matches = findSkills(query)
+    await update($, band, x => ({ ...x, query, panel: 'skills', page: 0 }))
+    return { text: query ? `找到 ${matches.length} 項技能。選分類可清除搜尋。` : '已開啟技能目錄。' }
+  }).catch(() => ({ text: '無法搜尋技能。' }))
 
   on('command.run', { command: 'task-mode' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
@@ -285,9 +353,9 @@ export const register: Register = (on, options) => {
   // The first prompt names the task until the session has a sidebar name.
   on('prompt.submit', async ($, e, next) => {
     const text = e.text.trim()
-    if (e.origin.kind !== 'plugin' && text !== '' && !text.startsWith('/')) {
-      const name = (text.split('\n')[0] ?? '').slice(0, 60)
-      await update($, band, b => (b.name === '' ? { ...EMPTY, ...b, name } : b))
+    if (e.origin.kind !== 'plugin' && text !== '' && !/^\/task-(route|skill|band|mode)\b/.test(text)) {
+      const name = text.startsWith('/') ? '' : (text.split('\n')[0] ?? '').slice(0, 60)
+      await update($, band, b => ({ ...EMPTY, ...b, name: b.name || name, preview: undefined }))
     }
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -296,7 +364,7 @@ export const register: Register = (on, options) => {
     if (e.tool === 'Bash') {
       const ran = await next(e)
       if (ran.deny === undefined && isTestCommand(e.command)) {
-        const tests = { state: ran.isError ? ('fail' as const) : ('pass' as const), ...testCounts(ran.text ?? '') }
+        const tests = testResult(ran.text ?? '', !!ran.isError)
         await update($, band, b => ({ ...b, tests }))
       }
       return ran
@@ -315,19 +383,34 @@ export const register: Register = (on, options) => {
     const created = isSource(file) ? newDefs.filter(n => !oldDefs.includes(n)) : []
     const removed = oldDefs.filter(n => !newDefs.includes(n))
     const reused = isSource(file) ? callsIn(addedLines(before, after), known, newDefs) : []
+    // Keep the lookup current across successive edits, including edits to the original definition.
+    const forgotten = new Set<string>()
+    for (const name of removed) {
+      const location = known.get(name)
+      if (!location) continue
+      const original = location.slice(0, location.lastIndexOf(':'))
+      if (file === original || file.endsWith('/' + original)) {
+        forgotten.add(name + ' (' + location + ')')
+        known.delete(name)
+      }
+    }
     const dupes = created.flatMap(name => {
       const like = duplicateOf(name, file, known)
-      return like ? [{ name, like }] : []
+      return like ? [{ name, like, file }] : []
     })
 
-    await update($, band, b => ({
-      ...b,
-      reused: union(b.reused, reused),
-      created: union(b.created, created),
-      dupes: [...b.dupes, ...dupes.filter(d => !b.dupes.some(x => x.name === d.name))],
-      removed: union(b.removed, removed),
-      tests: isCode(file) && b.tests.state !== 'none' ? { ...b.tests, state: 'stale' as const } : b.tests,
-    }))
+    for (const name of created) if (!known.has(name)) known.set(name, file + ':?')
+    await update($, band, b => {
+      const remaining = b.dupes.filter(d => !forgotten.has(d.like) && (d.file !== file || !removed.includes(d.name)))
+      return {
+        ...b,
+        reused: union(b.reused, reused),
+        created: union(b.created, created),
+        dupes: [...remaining, ...dupes.filter(d => !remaining.some(x => x.name === d.name && x.file === file))],
+        removed: union(b.removed, removed),
+        tests: isCode(file) && b.tests.state !== 'none' ? { ...b.tests, state: 'stale' as const } : b.tests,
+      }
+    })
 
     return ran
   }).catch(($, e, next) => next(e))
@@ -371,8 +454,9 @@ export const register: Register = (on, options) => {
         ...b,
         cost,
         // Cost and turns are the session's own totals, so a reload or a second band never starts them over.
-        spent: usage.cost?.usd ?? b.spent + turn,
+        spent: usage.cost?.usd ?? null,
         turns,
+        preview: undefined,
         turnCosts: [...b.turnCosts, turn].slice(-20),
         tokens: used ? addTokens(b.tokens, used) : b.tokens,
         busyMs: b.busyMs + e.durationMs,
@@ -399,15 +483,24 @@ export const register: Register = (on, options) => {
     const level = await read($, mode)
     const updateState = await read($, updating)
     const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
+    const preview = b.preview && b.preview.session === b.session && b.preview.turn === b.turns ? b.preview : undefined
     const shown = level || 'auto'
     // One panel at a time opens above the line, so the line, and the button just pressed, stay where they were.
-    const openPanel = (panel: Band['panel']) => update($, band, x => ({ ...EMPTY, ...x, panel: x.panel === panel ? '' : panel }))
-    const closePanel = () => update($, band, x => ({ ...EMPTY, ...x, panel: '' }))
+    const openPanel = async (panel: Band['panel']) => {
+      if (b.panel === 'tools') await update($, updating, value => value.startsWith('ready:') ? '' : value)
+      await update($, band, x => ({ ...EMPTY, ...x, query: '', page: 0, panel: x.panel === panel ? '' : panel }))
+    }
+    const closePanel = async () => {
+      await update($, updating, value => value.startsWith('ready:') ? '' : value)
+      await update($, band, x => ({ ...EMPTY, ...x, panel: '' }))
+    }
     // A skill button writes the command a person would type into the prompt box and leaves Enter to them: a stray
     // click or touch next to the box sends nothing, and a task already typed there stays, behind the command.
     const fillSkill = async (id: string) => {
       const command = `/agent-skills:${id}`
-      const draft = (await $.prompt.read().catch(() => ({ text: '' }))).text.replace(/^\/agent-skills:\S*\s*/, '')
+      const input = await $.prompt.read().catch(() => undefined)
+      if (typeof input?.text !== 'string') return $.ui.toast(`讀不到草稿，請自行輸入 ${command}`)
+      const draft = input.text.replace(/^\/agent-skills:\S*\s*/, '')
       const filled = await $.prompt.fill({ text: `${command} ${draft}` }).catch(() => ({ isFilled: false }))
       if (!filled.isFilled) $.ui.toast(`無法填入輸入框，請自行輸入 ${command}`)
       else await closePanel()
@@ -415,31 +508,42 @@ export const register: Register = (on, options) => {
     // First press checks and shows what would change; a second press installs. Network only on a press.
     const updateSkills = async () => {
       const state = await read($, updating)
+      if (state !== updateState) return $.ui.toast('更新狀態已變更，請重新確認')
       if (state.startsWith('busy:') && (await $.clock.now()) - Number(state.slice(5)) < UPDATE_STALE_MS) return $.ui.toast('技能更新進行中，請稍候')
       const dir = `${(await $.env.get('XDG_STATE_HOME')) ?? `${await home($)}/.local/state`}/agent-skills`
       const script = `${dir}/install-claude.sh`
-      if ((await $.fs.read(script).catch(() => undefined)) === undefined)
+      if ((await $.fs.read(script).catch(() => undefined)) === undefined) {
+        await update($, updating, current => current === state ? '' : current)
         return $.ui.toast('找不到安裝腳本：請先在技能倉庫執行 scripts/install-claude.sh')
+      }
       const started = await $.clock.now()
-      await update($, updating, () => `busy:${started}`)
-      if (state === 'ready') {
+      let acquired = false
+      await update($, updating, current => (acquired = current === state) ? `busy:${started}` : current)
+      if (!acquired) return
+      // A delayed click on “check” must never become consent to install.
+      const sha = state === updateState && previewSha(updateState, now) && previewSha(state, started)
+      if (sha) {
         // Detached, so the install outlives this band: the host may unload the plugin while it is being replaced.
         const log = `${dir}/last-update.log`
         const r = await $.process
-          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f bash "$0" >"$1" 2>&1 </dev/null; else nohup bash "$0" >"$1" 2>&1 </dev/null & fi', script, log])
+          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; else nohup bash "$0" --ref "$2" >"$1" 2>&1 </dev/null & fi', script, log, sha])
           .catch(() => undefined)
         await update($, updating, () => '')
         return $.ui.toast(r?.exitCode === 0 ? `技能更新已在背景開始（約 1–2 分鐘）；完成後開新的工作階段生效。紀錄：${log}` : '無法啟動更新，沒有安裝任何東西')
       }
       const r = await $.process.run(['bash', script, '--check']).catch(() => undefined)
       const out = (r?.stdout ?? '').trim()
-      const fresh = r?.exitCode === 0 && /up to date/.test(out)
-      await update($, updating, () => (r?.exitCode === 0 && !fresh ? 'ready' : ''))
+      const fresh = r?.exitCode === 0 && /^up to date$/m.test(out)
+      const available = /^available: ([a-f0-9]{40}) /m.exec(out)?.[1]
+      const checked = await $.clock.now()
+      await update($, updating, current => current !== `busy:${started}` ? current :
+        r?.exitCode === 0 && !fresh && available ? `ready:${checked}:${available}` : '')
+      if (r?.exitCode === 0 && !fresh && !available) return $.ui.toast('檢查未提供完整版本，請先更新安裝腳本')
       $.ui.toast(r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`)
     }
     // The open category lasts across sessions in the store, and in the band so the list redraws.
     const pickCategory = async (category: string) => {
-      await update($, band, y => ({ ...EMPTY, ...y, category }))
+      await update($, band, y => ({ ...EMPTY, ...y, query: '', page: 0, category }))
       await $.store.set('category', category).catch(() => undefined)
     }
     const board = () =>
@@ -461,6 +565,7 @@ export const register: Register = (on, options) => {
     // Each says what it is in words, so it reads without knowing the band.
     if (b.dupes.length > 0) alerts.push({ key: 'dupes', tone: 'warning', text: `新函式可能跟現有的重複：${b.dupes.length} 個` })
     if (b.openCallers.length > 0) alerts.push({ key: 'open', tone: 'warning', text: `刪掉或改名的函式還有 ${b.openCallers.length} 處在用` })
+    if (b.tests.state === 'unknown') alerts.push({ key: 'tests', tone: 'warning', text: '測試結果未確認' })
     if (b.tests.state === 'fail') alerts.push({ key: 'tests', tone: 'error', text: b.tests.failed ? `測試失敗 ${b.tests.failed} 個` : '測試失敗' })
     if (b.tests.state === 'stale') alerts.push({ key: 'tests', tone: 'warning', text: '改過程式，還沒重跑測試' })
 
@@ -490,15 +595,27 @@ export const register: Register = (on, options) => {
 
     // The line: the cost, the work light (yellow while Claude works on a turn, gray when it waits for you) and what
     // needs a look; on the right the level, which opens its menu, and ⋯, which opens the tools.
+    // Use the host's remaining area after sidebars and keyboard, never screen pixels.
+    const shortPanel = e.props.maxRows <= 7
+    const narrow = width < 76 || shortPanel
+    const tiny = width < 32
+    const alertDetails = () => $.ui.toast([
+      ...alerts.map(a => a.text),
+      ...b.dupes.map(d => `${d.file || ''} ${d.name} → ${d.like}`),
+      ...b.openCallers,
+    ].join('\n'))
     const bandLine = (
-      <Box key="band-line" {...line} gap={2} width={width}>
-        <Text key="spent">{named('本次花費', `$${b.spent.toFixed(2)}`)}</Text>
-        {light('busy', e.props.isWorking ? 'warning' : 'inactive', elapsed(b.busyMs), 'Claude 已工作')}
-        {alerts.map(a => light(a.key, a.tone, a.text))}
-        <Box key="controls" {...right} gap={2}>
+      <Box key="band-line" {...line} gap={tiny ? 1 : 2} width={width}>
+        {!narrow && <Text key="spent">{named('本次花費', b.spent == null ? '未知' : `$${b.spent.toFixed(2)}`)}</Text>}
+        {light('busy', e.props.isWorking ? 'warning' : 'inactive', narrow ? (e.props.isWorking ? '工作中' : '閒置') : elapsed(b.busyMs) + (e.props.isWorking ? ' · 工作中' : ' · 閒置'), narrow ? '' : 'Claude 已工作')}
+        {alerts.length === 1 && !narrow && light(alerts[0]!.key, alerts[0]!.tone, alerts[0]!.text)}
+        {alerts.length > 0 && button('alerts', `⚠ ${alerts.length} 項`, alertDetails)}
+        {preview && button('route-preview', `建議 ${preview.mode}`, () => $.ui.toast(preview.summary))}
+        <Box key="controls" {...right} gap={tiny ? 1 : 2}>
           <Button key="mode" label={`精簡：${shown}`} plain onPress={() => openPanel('levels')}>
-            <Text color={MODE_COLORS[shown]}>●</Text> 精簡：{shown} {b.panel === 'levels' ? '▴' : '▾'}
+            {!tiny && <Text color={MODE_COLORS[shown]}>● 精簡：</Text>}{shown} {b.panel === 'levels' ? '▴' : '▾'}
           </Button>
+          {button('skills-direct', '技能', () => b.panel === 'skills' ? closePanel() : openPanel('skills'))}
           <Button key="details" label="⋯" plain onPress={() => (b.panel === 'tools' || b.panel === 'skills' ? closePanel() : openPanel('tools'))} />
         </Box>
       </Box>
@@ -532,6 +649,41 @@ export const register: Register = (on, options) => {
       // The cards of a panel share one height: each hint is padded to the longest. (A height in rows drew a line
       // taller on the desktop.)
       const most = Math.max(0, ...items.map(x => lines(x).length))
+      const rows = Math.ceil(items.length / Math.max(1, Math.floor((width + 1) / (w + 1))))
+      const reserve = (key === 'skill-list' ? 2 : 0) + (narrow || alerts.length || preview ? 4 : 2)
+      const available = Math.max(1, e.props.maxRows - reserve)
+      if (!items.length) return <Text dimColor>沒有符合的技能</Text>
+      if (narrow || rows * (most + 3) + rows - 1 > available) {
+        // In a short split pane a separate pager would consume the last row.
+        const inline = available < 2 && items.length > 1
+        const count = Math.max(1, available - 1)
+        const pages = Math.ceil(items.length / count)
+        const page = Math.min(b.page ?? 0, pages - 1)
+        const go = (to: number) => update($, band, x => ({ ...x, page: to }))
+        if (inline) {
+          const x = items[page]!
+          return (
+            <Box key={key} width={width} flexDirection="row" gap={1}>
+              {button('prev-page', '‹', () => go((page + pages - 1) % pages))}
+              {x.onPress ? button(x.button ?? x.key, x.label, x.onPress) : <Text dimColor>{x.label}</Text>}
+              {button('next-page', '›', () => go((page + 1) % pages))}
+            </Box>
+          )
+        }
+        const short: Record<string,string> = { auto:'依任務決定', off:'不刻意精簡', lite:'提供精簡建議', full:'最小必要實作', ultra:'先評估必要性' }
+        return (
+          <Box key={key} width={width} flexDirection="column">
+            {items.slice(page * count, (page + 1) * count).map(x => x.onPress
+              ? button(x.button ?? x.key, !tiny && short[x.label] ? x.text + ' · ' + short[x.label] : x.text, x.onPress, x.dim)
+              : <Text key={x.key} dimColor>{tiny ? x.label + '（說明）' : x.text + '（不能直接執行）'}</Text>)}
+            {pages > 1 && <Box flexDirection="row" gap={1}>
+              {button('prev-page', '上一頁', () => go((page + pages - 1) % pages))}
+              <Text>{page + 1}/{pages}</Text>
+              {button('next-page', '下一頁', () => go((page + 1) % pages))}
+            </Box>}
+          </Box>
+        )
+      }
       const padded = (x: Cell) => [...lines(x), ...Array<string>(most - lines(x).length).fill('')]
       if (e.surface === 'desktop' && 'Client' in els) {
         const { Client } = els
@@ -615,7 +767,7 @@ export const register: Register = (on, options) => {
       }
       if (b.panel === 'tools') {
         const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
-        const updateLabel = updateState === 'ready' ? '套用更新' : busy ? '更新中…' : '更新技能'
+        const updateLabel = previewSha(updateState, now) ? '套用更新' : busy ? '更新中…' : '更新技能'
         // The tools, used a few times a week: the skill list, copy, the board, and the rarely needed update, dim, last.
         return cells('tools', [
           {
@@ -637,9 +789,9 @@ export const register: Register = (on, options) => {
             text: updateLabel,
             bold: true,
             color: 'suggestion',
-            hint: updateState === 'ready' ? '有新版本了，再按一次就安裝；裝好後開新的對話才會用到。' : '先檢查有沒有新版本、會改到哪些技能；要再按一次才真的安裝。',
+            hint: previewSha(updateState, now) ? '有新版本了，再按一次就安裝；裝好後開新的對話才會用到。' : '先檢查有沒有新版本、會改到哪些技能；要再按一次才真的安裝。',
             onPress: () => updateSkills().catch(() => update($, updating, () => '')),
-            dim: updateState !== 'ready',
+            dim: !previewSha(updateState, now),
           },
         ])
       }
@@ -648,11 +800,11 @@ export const register: Register = (on, options) => {
         const open = b.category || CATEGORIES[0] || ''
         const skillList = cells(
           'skill-list',
-          CATALOG.filter(s => s.category === open).map(sk => ({
+          (b.query ? findSkills(b.query) : CATALOG.filter(s => s.category === open)).map(sk => ({
             key: `skill-${sk.id}`,
             button: `run-${sk.id}`,
             label: sk.zh,
-            text: sk.zh,
+            text: preview?.skills.includes(sk.id) ? '建議 · ' + sk.zh : sk.zh,
             ...(sk.runnable ? { bold: true, color: 'suggestion' } : { dim: true }),
             hint: sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`,
             ...(sk.runnable ? { onPress: () => fillSkill(sk.id) } : {}),
@@ -661,7 +813,8 @@ export const register: Register = (on, options) => {
         return (
           <Box key="skills" flexDirection="column" width={width}>
             <Box key="skills-head" {...right} gap={2}>
-              <Text dimColor>點一格把指令填入輸入框</Text>
+              {button('back', '返回', () => openPanel('tools'))}
+              {!narrow && <Text dimColor>{b.query ? '搜尋結果' : '點一格把指令填入輸入框 · /task-skill 搜尋'}</Text>}
               <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
             </Box>
             {skillList}
@@ -675,7 +828,7 @@ export const register: Register = (on, options) => {
     // One panel at a time: with the skills over the tools the band outgrew its rows and scrolled the line away.
     if (!panel) return stack(bandLine)
     return stack(
-      <Box flexDirection="column" gap={1} width={width}>
+      <Box flexDirection="column" gap={shortPanel ? 0 : 1} width={width}>
         {panel}
         {bandLine}
       </Box>,

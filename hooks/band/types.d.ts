@@ -1,5 +1,5 @@
 export type Tests = {
-  state: 'none' | 'pass' | 'fail' | 'stale'
+  state: 'none' | 'unknown' | 'pass' | 'fail' | 'stale'
   passed?: number
   failed?: number
 }
@@ -9,7 +9,7 @@ export type Tokens = { input: number; output: number; cacheRead: number; cacheWr
 export type Band = {
   model: string
   cost: number
-  spent: number
+  spent: number | null
   turns: number
   turnCosts: number[]
   tokens: Tokens
@@ -20,12 +20,15 @@ export type Band = {
   transcript: string
   reused: string[]
   created: string[]
-  dupes: { name: string; like: string }[]
+  dupes: { name: string; like: string; file?: string }[]
   removed: string[]
   openCallers: string[]
   tests: Tests
   // The panel open above the band's line: the level menu, the tools, or the tools with the skill list.
   panel: '' | 'levels' | 'tools' | 'skills'
+  page?: number
+  query?: string
+  preview?: { session: string; turn: number; version: number; mode: string; skills: string[]; summary: string }
   hidden: boolean
   // The skill list's open category.
   category: string

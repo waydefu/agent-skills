@@ -6,7 +6,7 @@ export function toolPlan(task,input){
  if(!ops.includes(input.operation))throw new TypeError("invalid operation");
  const writeOperation=['rename','local-edit'].includes(input.operation);
  if(task.kind==='repository-scout'&&(task.writes===true||writeOperation))throw new TypeError('repository scout is read-only; write tooling rejected');
- if(task.writes===false&&writeOperation)throw new TypeError('explicitly read-only task; write tooling rejected');
+ if(task.writes===false&&writeOperation)throw new TypeError('read-only task (writes false, or not set for a read-only kind); write tooling rejected');
  const states=["verified","unavailable","unknown"];
  for(const k of ["nativeLsp","serena","astGrep","textSearch","rtk"])if(k in input&&!states.includes(input[k]))throw new TypeError("invalid "+k);
  for(const k of ["projectVerified","languageVerified","worktreeIsolated","rawRetained","existingRewriteHook","failure","qualifiedRtk"])if(k in input&&typeof input[k]!=="boolean")throw new TypeError("invalid "+k);

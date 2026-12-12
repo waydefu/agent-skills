@@ -1,4 +1,4 @@
-import { route } from './route.mjs';
+import { route, legacyWriteKind } from './route.mjs';
 // Pure advisory worker slice: which skills one dispatched worker gets for its phase. No file, network, shell or host side effects.
 const phases = ["discover", "design", "diagnose", "implement", "review", "verify"];
 // Default facts per phase when the caller has no task facts: the plainest task kind, one reason each.
@@ -36,6 +36,10 @@ export function workerSlice(input, registry) {
   if (task !== undefined && (!task || typeof task !== "object" || Array.isArray(task))) throw new TypeError("Invalid task");
   const facts = task ?? (({ why, ...d }) => ({ ...d, risk, size, budget: "normal", writes }))(defaults[phase]);
   const decision = route(facts);
+  if (task && writes && !(task.writes ?? legacyWriteKind(task.kind)))
+    throw new TypeError("Worker exceeds read-only task; re-route the parent before writing");
+  if (task && risk === "high" && task.risk !== "high")
+    throw new TypeError("Worker introduces high risk; re-route the parent first");
   const wanted = new Set(writes ? [phase, "verify"] : [phase]);
   const skills = [];
   for (const p of decision.phases) {

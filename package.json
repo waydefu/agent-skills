@@ -7,7 +7,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node tests/router.test.mjs && node tests/adapters.test.mjs && node tests/peer-integration.test.mjs && node tests/model-plan.test.mjs && node tests/tool-plan.test.mjs && node tests/governance.test.mjs && node tests/document-collaboration.test.mjs && node tests/opencode-adapter.test.mjs && node tests/domain-skills.test.mjs && node tests/exhaustive-audit.test.mjs && node tests/resources.test.mjs && node tests/fake-api.test.mjs && node tests/skill-catalog.test.mjs && node tests/router-facts.test.mjs && node tests/q4-unchecked-scope.test.mjs && node tests/worker.test.mjs",
+    "test": "node tests/router.test.mjs && node tests/adapters.test.mjs && node tests/peer-integration.test.mjs && node tests/model-plan.test.mjs && node tests/tool-plan.test.mjs && node tests/governance.test.mjs && node tests/document-collaboration.test.mjs && node tests/opencode-adapter.test.mjs && node tests/domain-skills.test.mjs && node tests/exhaustive-audit.test.mjs && node tests/resources.test.mjs && node tests/fake-api.test.mjs && node tests/skill-catalog.test.mjs && node tests/router-facts.test.mjs && node tests/q4-unchecked-scope.test.mjs && node tests/worker.test.mjs && node tests/band-core.test.mjs",
     "check:governance": "node scripts/check-governance.mjs"
   },
   "main": "./index.js"
