@@ -1178,3 +1178,75 @@ test('every panel and every skill category draws one card size, one line a page'
   expect([...sizes]).toEqual([`${Math.floor(110 / 5) - 2}x2`])
   await ui.unmount()
 })
+
+// Portrait, landscape and an external display, each with no sidebar, the left one, the right one and both: in every
+// one of them every panel and every skill category keeps the rule. Where cards fit (76 columns and 10 rows) they are
+// one size with two hint lines on one line a page; elsewhere every panel is the plain list. Either way every level,
+// tool and skill can be reached by turning pages.
+{
+  type N = { type?: string; props: { key?: string; width?: number; props?: { lines: string[] } }; children?: N[] }
+  const walk = (n: N | undefined, hit: (n: N) => void) => {
+    if (!n || typeof n !== 'object') return
+    hit(n)
+    for (const c of n.children ?? []) walk(c, hit)
+  }
+  const displays = [
+    { name: 'portrait', columns: 48, rows: 16, left: 12, right: 12 },
+    { name: 'landscape', columns: 108, rows: 6, left: 24, right: 28 },
+    { name: 'landscape, keyboard hidden', columns: 150, rows: 12, left: 28, right: 40 },
+    { name: 'external', columns: 200, rows: 24, left: 36, right: 44 },
+  ]
+  const panels: { open: string; key: string; category?: string; want: string[] }[] = [
+    { open: 'mode', key: 'levels', want: ['auto', 'off', 'lite', 'full', 'ultra'].map(m => `mode-${m}`) },
+    { open: 'details', key: 'tools', want: ['copy', 'board', 'update'] },
+    ...[...new Set(CATALOG.map(s => s.category))].map(category => ({
+      open: 'skills-direct',
+      key: 'skill-list',
+      category,
+      want: CATALOG.filter(s => s.category === category && s.runnable).map(s => `run-${s.id}`),
+    })),
+  ]
+  for (const surface of ['desktop', 'terminal'] as const)
+    for (const d of displays)
+      test(`${d.name} on the ${surface}, with either or both sidebars: one rule for every panel`, async ($, on) => {
+        mock.clock(on)
+        mock.store(on)
+        const wide = surface === 'desktop' ? 1.7 : 2
+        const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+        for (const [left, right] of [[0, 0], [d.left, 0], [0, d.right], [d.left, d.right]] as const) {
+          const width = d.columns - left - right
+          const where = `${surface} ${d.name} ${width}x${d.rows}`
+          await ui.redraw({ ...BAND.props, bodyColumns: width, maxRows: d.rows, scroll: { offset: 0, bodyRows: d.rows } })
+          const cardsFit = width >= 76 && d.rows >= 10
+          const perLine = Math.max(1, Math.min(5, Math.floor(width / (Math.ceil(7 * wide) + 8))))
+          const sizes = new Set<string>()
+          for (const p of panels) {
+            if (!(await ui.find({ key: p.key }))) await tap(ui, p.open)
+            if (p.category) await ui.select({ key: 'category', value: p.category })
+            const seen = new Set<string>()
+            // Turn every page once; a panel has at most as many pages as it has cells.
+            for (let i = 0; i < 12; i++) {
+              const cards: N[] = []
+              walk((await ui.find({ key: p.key })) as N, n => {
+                if (n.props?.key && p.want.includes(n.props.key)) seen.add(n.props.key)
+                if (n.type === 'Client' || n.props?.borderStyle === 'round') cards.push(n)
+              })
+              if (cardsFit) {
+                expect(cards.length, where + ' ' + (p.category ?? p.key)).toBeGreaterThan(0)
+                expect(cards.length).toBeLessThanOrEqual(perLine)
+                for (const c of cards) sizes.add(`${c.props.width}`)
+                if (surface === 'desktop') for (const c of cards) expect(c.props.props!.lines.length).toBe(2)
+              } else expect(cards.length, where + ' ' + (p.category ?? p.key)).toBe(0)
+              if (!(await ui.find({ key: 'next-page' }))) break
+              await ui.press({ key: 'next-page' })
+            }
+            expect([...seen].sort(), where + ' ' + (p.category ?? p.key)).toEqual([...p.want].sort())
+          }
+          // One card width across the levels, the tools and all eight categories.
+          if (cardsFit) expect([...sizes], where).toEqual([`${Math.max(14, Math.floor(width / perLine) - 2)}`])
+          // The line and its three buttons are always there.
+          for (const key of ['band-line', 'mode', 'skills-direct', 'details']) expect(await ui.find({ key }), where).toBeDefined()
+        }
+        await ui.unmount()
+      })
+}
