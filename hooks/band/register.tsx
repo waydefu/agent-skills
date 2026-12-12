@@ -243,6 +243,8 @@ export const register: Register = (on, options) => {
   // a ui.message naming the card, not as a Button's onPress. An instance keeps its requestId across redraws, so a
   // redraw overwrites its own entries: the map holds at most every card of each instance drawn since the plugin loaded.
   const cardActions = new Map<string, () => unknown>()
+  // The sizes the band was last drawn at, for /task-band size.
+  const sizes: string[] = []
 
   on('ui.message', async ($, e, next) => {
     const press = (e.data as { press?: unknown } | null)?.press
@@ -257,7 +259,7 @@ export const register: Register = (on, options) => {
     await $.command.register({ name: 'task-skill', description: '依中文名稱或技能 ID 搜尋，選取後仍需自行送出' }).catch(() => undefined)
     // A refused registration leaves the band drawing; only the command is missing.
     await $.command.register({ name: 'task-mode', description: '設定本次工作階段的等級（auto、off、lite、full、ultra）；不帶參數則顯示目前等級', argumentHint: '[auto|off|lite|full|ultra]' }).catch(() => undefined)
-    await $.command.register({ name: 'task-band', description: '顯示或隱藏輸入框上方的任務列（on、off；不帶參數則切換）' }).catch(() => undefined)
+    await $.command.register({ name: 'task-band', description: '顯示或隱藏輸入框上方的任務列（on、off；不帶參數則切換）；size 顯示宿主給的欄數與行數', argumentHint: '[on|off|size]' }).catch(() => undefined)
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -328,7 +330,10 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'task-band' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
-    if (!['', 'on', 'off'].includes(arg)) return { text: '用法：/task-band [on|off]；不帶參數則切換。' }
+    // The space the host gave the band at each draw, in order, so a layout can be checked against what a device
+    // really gives in portrait, landscape, on an external display and with either sidebar open. Nothing is stored.
+    if (arg === 'size') return { text: sizes.length ? `目前：${sizes.at(-1)}\n這次看過（依序）：${sizes.join('、')}` : '任務列還沒畫過，量不到大小。' }
+    if (!['', 'on', 'off'].includes(arg)) return { text: '用法：/task-band [on|off|size]；不帶參數則切換。' }
     const hidden = arg === 'off' ? true : arg === 'on' ? false : !(await load($)).hidden
     await update($, band, b => ({ ...EMPTY, ...b, hidden }))
     // The row follows the choice in this session even where the store refuses to keep it.
@@ -577,6 +582,11 @@ export const register: Register = (on, options) => {
     if (b.tests.state === 'stale') alerts.push({ key: 'tests', tone: 'warning', text: '改過程式，還沒重跑測試' })
 
     const width = e.props.bodyColumns
+    const size = `${e.surface} ${width} 欄 × ${e.props.maxRows} 行`
+    if (sizes.at(-1) !== size) {
+      sizes.push(size)
+      if (sizes.length > 16) sizes.shift()
+    }
     // Every line may wrap: the desktop's Chinese text is wider than bodyColumns counts.
     const line = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' } as const
     // What is only read sits on the left; everything pressed sits on the right, where the pointer already is (send,

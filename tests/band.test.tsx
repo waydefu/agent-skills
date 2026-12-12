@@ -1250,3 +1250,19 @@ test('every panel and every skill category draws one card size, one line a page'
         await ui.unmount()
       })
 }
+
+test('/task-band size reports the space the host gave the band, at each change', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  const run = async () => (await $.command.run({ command: 'task-band', args: 'size' } as never)).text
+  expect(await run()).toContain('還沒畫過')
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND })
+  await ui.redraw({ ...BAND.props, bodyColumns: 64, maxRows: 9 })
+  await ui.redraw({ ...BAND.props, bodyColumns: 64, maxRows: 9 })
+  const text = await run()
+  expect(text).toContain('目前：desktop 64 欄 × 9 行')
+  expect(text).toContain('desktop 120 欄 × 12 行、desktop 64 欄 × 9 行')
+  // Asking changes nothing: the band is still shown.
+  expect(await ui.find({ key: 'band-line' })).toBeDefined()
+  await ui.unmount()
+})
