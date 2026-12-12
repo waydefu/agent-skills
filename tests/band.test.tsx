@@ -905,6 +905,8 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     // Above the skills only what is pressed: back and the category; the tools card already says what a press does.
     expect(await ui.find({ type: 'Text', text: /點一格把指令填入輸入框/ })).toBeUndefined()
     for (const key of ['back', 'category']) expect(await ui.find({ key })).toBeDefined()
+    // Nothing but the two controls: no stray text node between them when there is no search.
+    expect(JSON.stringify(await ui.find({ key: 'skills-head' }))).not.toMatch(/"children":\[[^\]]*""/)
     await tap(ui, 'details')
     await ui.unmount()
   }

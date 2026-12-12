@@ -108,7 +108,8 @@ mkdir -p "$STATE" && printf '%s\n' "$sha" >"$STATE/installed-commit"
 # Copy beside it and rename over it: when the band runs this very copy, bash is still reading it, and writing into
 # the same file made the rest of this run read the new script from the old offset ("hat: command not found").
 next_script="$STATE/install-claude.sh.next.$$"
-{ cp "$stage/scripts/install-claude.sh" "$next_script" 2>/dev/null || cp "$0" "$next_script"; } && mv -f "$next_script" "$STATE/install-claude.sh"
+if { cp "$stage/scripts/install-claude.sh" "$next_script" 2>/dev/null || cp "$0" "$next_script"; } && mv -f "$next_script" "$STATE/install-claude.sh"; then :
+else rm -f "$next_script"; say "warning: could not refresh $STATE/install-claude.sh; the update button keeps the previous copy"; fi
 
 # 5. What this plugin replaces, if still present.
 upstream_on=$(claude plugin list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).some(p=>p.id==="ponytail@ponytail"&&p.enabled)?1:0))')

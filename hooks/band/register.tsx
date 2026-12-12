@@ -621,8 +621,8 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    // A panel is one row of equal cells across the band, left to right, each a button over what it does, so it fills
-    // the width in two or three lines; a narrow band wraps the cells. The hint comes cut into lines here: left to wrap
+    // A panel is a row of equal cells, a fifth of the band each, from the left, each a button over what it does; more
+    // than five wrap onto the next line. The hint comes cut into lines here: left to wrap
     // by itself, a short Chinese hint, which the desktop draws wider than it measures, stayed on one line and ran into
     // the next cell.
     // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8); two columns
@@ -714,7 +714,7 @@ export const register: Register = (on, options) => {
         )
       }
       return (
-        // stretch: the cards of a line share one height; flexGrow: they fill the line.
+        // stretch: the cards of a line share one height; each keeps its fifth of the band.
         <Box key={key} {...line} alignItems="stretch" gap={1} width={width}>
           {items.map(x => (
             <Box
@@ -815,7 +815,7 @@ export const register: Register = (on, options) => {
           <Box key="skills" flexDirection="column" width={width}>
             <Box key="skills-head" {...right} gap={2}>
               {button('back', '返回', () => openPanel('tools'))}
-              {b.query && !narrow && <Text dimColor>搜尋結果</Text>}
+              {b.query && !narrow ? <Text dimColor>搜尋結果</Text> : null}
               <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
             </Box>
             {skillList}
