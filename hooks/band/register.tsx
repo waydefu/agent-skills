@@ -264,9 +264,17 @@ export const register: Register = (on, options) => {
     if (!arg) return { text: last && last.session === session && last.turn === b.turns ? last.summary : '本輪尚無路由建議。請輸入 /task-route 加上 JSON 任務事實。' }
     await update($, band, x => ({ ...x, preview: undefined }))
     if (arg === 'clear') return { text: '已清除路由建議。' }
-    const facts = JSON.parse(arg)
+    let facts: Record<string, unknown>
+    let d: ReturnType<typeof route>
     const preference = await read($, mode)
-    const d = route(preference ? { ...facts, mode: preference } : facts)
+    try {
+      facts = JSON.parse(arg)
+      d = route(preference ? { ...facts, mode: preference } : facts)
+    } catch (error) {
+      // The router names the fact it refused (e.g. Invalid or missing risk); say which, nothing else is kept.
+      const why = error instanceof SyntaxError ? '不是有效的 JSON' : String((error as Error)?.message ?? error).slice(0, 120)
+      return { text: `無法預覽：${why}。請檢查任務事實與路由契約。` }
+    }
     const version = (last?.version ?? 0) + 1
     const resources = d.execution?.resources
     const summary = [
@@ -716,6 +724,7 @@ export const register: Register = (on, options) => {
               borderStyle="round"
               borderDimColor
               paddingX={1}
+              {...(x.onPress ? { hover: { borderColor: 'suggestion' } } : {})}
             >
               {x.onPress ? (
                 <Button key={x.button ?? x.key} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>

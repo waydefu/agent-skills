@@ -411,7 +411,8 @@ test('the ledger is written on Windows, where there is no mkdir', async ($, on) 
   on('session.id', () => ({ value: 's1' }))
   on('session.turns', () => ({ value: 1 }))
   on('session.usage', () => ({ value: { startedAt: 0, cost: { usd: 0.5 } } }) as never)
-  on('process.run', ($, e) => e.argv[0] === 'node' ? ({ value: { exitCode: 0, stdout: 'missing', stderr: '' } } as never) : (e.argv[0] === 'mkdir' ? { deny: 'mkdir: not found' } : ({ value: { exitCode: 1, stdout: '', stderr: '' } } as never)))
+  // A Windows desktop without Node on PATH: no mkdir and no node, so the ledger goes straight through the host.
+  on('process.run', ($, e) => (e.argv[0] === 'node' || e.argv[0] === 'mkdir' ? { deny: `${e.argv[0]}: not found` } : ({ value: { exitCode: 1, stdout: '', stderr: '' } } as never)))
   on('fs.read', () => ({ deny: 'missing' }) as never)
   on('fs.list', () => ({ value: [] }))
   const written: string[] = []
@@ -432,7 +433,7 @@ test('the ledger is written on Windows, where there is no mkdir', async ($, on) 
   expect(JSON.stringify(status)).not.toContain('無法寫入任務紀錄')
   // Off Windows a C: path is relative, so the working dir comes in front of it: compare the end.
   expect(written.length).toBe(2)
-  expect(written[0]?.endsWith('C:/Users/u/.config/ponytail/band/shop.csv.lock/next')).toBe(true)
+  expect(written[0]?.endsWith('C:/Users/u/.config/ponytail/band/shop.csv')).toBe(true)
   expect(written[1]?.endsWith('C:/Users/u/.config/ponytail/band/board.html')).toBe(true)
 })
 
@@ -1059,6 +1060,9 @@ test('explicit route preview is advisory, scoped and searchable', async ($,on) =
   expect(reroute).toContain('v2')
   expect(reroute).toContain('resource-facts-missing')
   expect(reroute).toContain('worker 上限 0')
+  // A refused preview says what is wrong: broken JSON, or the fact the router names.
+  expect(await run('{kind')).toContain('不是有效的 JSON')
+  expect(await run('{"kind":"ci","size":"single","budget":"normal"}')).toMatch(/無法預覽：.*risk/)
   await run('clear')
   expect(await run('')).toContain('尚無')
   await ui.unmount()

@@ -90,9 +90,73 @@ export function duplicateOf(name: string, file: string, known: Map<string, strin
   return undefined
 }
 
-const TEST_CMD = /^\s*(?:cd\s+[^;&|\n]+\s*&&\s*)?(npm (run )?test|pnpm (run )?test|yarn test|bun test|npx (jest|vitest)|jest|vitest|pytest|python3? -m pytest|go test|cargo test|mvn test|gradle test|rspec|phpunit|dotnet test|node --test|deno test|make test)\b/
+const TEST_RUNNER = /^(npm (run )?test|pnpm (run )?test|yarn test|bun test|npx (jest|vitest)|jest|vitest|pytest|python3? -m pytest|go test|cargo test|mvn test|gradle test|rspec|phpunit|dotnet test|node --test|deno test|make test)\b/
+// Words that run the command after them: a queue, a timer, an environment, a project's runner.
+const WRAPPERS = new Set(['f8-heavy', 'env', 'time', 'nice', 'timeout', 'sudo', 'command', 'exec', 'xvfb-run'])
+const RUNNERS = new Set(['uv', 'poetry', 'pipenv', 'hatch', 'pdm'])
 
-export const isTestCommand = (command: string) => TEST_CMD.test(command)
+// Shell words of one command line, split into simple commands at && || ; | & and parentheses outside quotes.
+function simpleCommands(line: string): string[][] {
+  const commands: string[][] = []
+  let words: string[] = []
+  let word: string | undefined
+  let quote = ''
+  const endWord = () => {
+    if (word !== undefined) words.push(word)
+    word = undefined
+  }
+  const endCommand = () => {
+    endWord()
+    if (words.length) commands.push(words)
+    words = []
+  }
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!
+    if (quote) {
+      if (ch === quote) quote = ''
+      else if (ch === '\\' && quote === '"' && i + 1 < line.length) word += line[++i]!
+      else word += ch
+    } else if (ch === '"' || ch === "'") {
+      quote = ch
+      word ??= ''
+    } else if (ch === '\\' && i + 1 < line.length) word = (word ?? '') + line[++i]!
+    else if (/\s/.test(ch)) {
+      if (ch === '\n') endCommand()
+      else endWord()
+    } else if (';&|()'.includes(ch)) endCommand()
+    else word = (word ?? '') + ch
+  }
+  endCommand()
+  return commands
+}
+
+// The words a command really runs, past assignments and wrappers such as f8-heavy, timeout 600 or uv run.
+function ranWords(words: string[]): string[] {
+  let i = 0
+  for (;;) {
+    const w = words[i]
+    if (w === undefined) return []
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) i++
+    else if (WRAPPERS.has(w)) {
+      i++
+      // The wrapper's own options, and timeout's duration or nice's level.
+      while (words[i]?.startsWith('-')) i += /^-(n|s|k|u)$/.test(words[i]!) ? 2 : 1
+      if (w === 'timeout' && /^\d/.test(words[i] ?? '')) i++
+    } else if (RUNNERS.has(w) && words[i + 1] === 'run') i += 2
+    else return words.slice(i)
+  }
+}
+
+// Whether a shell command runs a test suite, anywhere in a chain, behind a wrapper or inside bash -c; a test
+// command only quoted as text, as in echo "npm test" or git commit -m "npm test", is not a run.
+export function isTestCommand(command: string, depth = 0): boolean {
+  return simpleCommands(command).some(words => {
+    const ran = ranWords(words)
+    const inner = /^(ba|z|da)?sh$/.test(ran[0] ?? '') ? ran.indexOf('-c') : -1
+    if (inner > 0 && ran[inner + 1] !== undefined && depth < 3) return isTestCommand(ran[inner + 1]!, depth + 1)
+    return TEST_RUNNER.test(ran.join(' '))
+  })
+}
 
 // Pass and fail counts from common runners: pytest, jest/vitest, cargo, node --test, TAP.
 export function testCounts(output: string): { passed?: number; failed?: number } {
@@ -278,6 +342,9 @@ export const csvRow = (s: Snapshot) =>
 
 // One row per session, replaced on every turn, so the file stays a table of tasks.
 export function upsertCsv(existing: string, s: Snapshot): string {
+  // A BOM (the file saved by Excel or Notepad) or only blank lines is still an empty or readable ledger.
+  existing = existing.replace(/^\uFEFF/, '')
+  if (existing.trim() === '') existing = ''
   const [header, ...records] = parseCsv(existing)
   const columns = CSV_HEADER.split(',')
   if (existing && (!header || !header.includes('key') || header.some(c => !columns.includes(c)))) throw new Error('Unknown ledger format')

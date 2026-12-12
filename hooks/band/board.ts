@@ -222,7 +222,7 @@ const APP = `(function () {
   function money(n) { if (n == null || !Number.isFinite(n)) return '未知'; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
   function plural(n, word) { return n + word }
   // The ledger keeps English test words; people read these.
-  function zhTests(t) { return t.replace('passed', '通過').replace('failed', '失敗').replace('stale', '過期').replace('not run', '未執行') }
+  function zhTests(t) { return t.replace('unknown', '未確認').replace('passed', '通過').replace('failed', '失敗').replace('stale', '過期').replace('not run', '未執行') }
   function add(a, b) { return a + b }
   var METRICS = {
     sessions: { label: '工作階段', pick: function () { return 1 }, fmt: String },
