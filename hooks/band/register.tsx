@@ -643,7 +643,10 @@ export const register: Register = (on, options) => {
       </Text>
     )
     const cells = (key: string, items: Cell[]) => {
-      const w = cellW(Math.min(5, Math.max(1, items.length)))
+      // One card size in every panel and every skill category: a fifth of the band, from the left. A panel of two
+      // leaves the rest of its line empty rather than stretching two cards across it, so changing panels or
+      // categories never changes the cards' size.
+      const w = cellW(5)
       // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
       const lines = (x: Cell) => wrapText(x.hint, w - 6, wide)
       // The cards of a panel share one height: each hint is padded to the longest. (A height in rows drew a line
@@ -695,7 +698,6 @@ export const register: Register = (on, options) => {
                 key={x.button ?? x.key}
                 module="./card.tsx"
                 width={w}
-                flexGrow={1}
                 props={{
                   id: x.button ?? x.key,
                   text: x.text,
@@ -720,7 +722,6 @@ export const register: Register = (on, options) => {
               flexDirection="column"
               alignItems="flex-start"
               width={w}
-              flexGrow={1}
               borderStyle="round"
               borderDimColor
               paddingX={1}
@@ -814,7 +815,7 @@ export const register: Register = (on, options) => {
           <Box key="skills" flexDirection="column" width={width}>
             <Box key="skills-head" {...right} gap={2}>
               {button('back', '返回', () => openPanel('tools'))}
-              {!narrow && <Text dimColor>{b.query ? '搜尋結果' : '點一格把指令填入輸入框 · /task-skill 搜尋'}</Text>}
+              {b.query && !narrow && <Text dimColor>搜尋結果</Text>}
               <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
             </Box>
             {skillList}
