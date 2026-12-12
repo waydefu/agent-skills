@@ -2,6 +2,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 
 import { boardHtml, parseCsv, tasksFrom } from '../hooks/band/board'
+import { changeLevel } from '../hooks/band/register'
 import type { Band } from '../hooks/band/types'
 import {
   NO_TOKENS,
@@ -255,7 +256,7 @@ test('the line opens one panel at a time: the levels from the pill, the tools fr
     // No metrics row: the line and the board have the numbers.
     expect(await ui.find({ type: 'Text', text: /上一回合/ })).toBeUndefined()
     // Each number says what it is.
-    expect(await ui.find({ type: 'Text', text: /本次花費 \$0\.00/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /本次花費 未知/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Claude 已工作 0s/ })).toBeDefined()
     await ui.unmount()
   }
@@ -410,7 +411,7 @@ test('the ledger is written on Windows, where there is no mkdir', async ($, on) 
   on('session.id', () => ({ value: 's1' }))
   on('session.turns', () => ({ value: 1 }))
   on('session.usage', () => ({ value: { startedAt: 0, cost: { usd: 0.5 } } }) as never)
-  on('process.run', ($, e) => (e.argv[0] === 'mkdir' ? { deny: 'mkdir: not found' } : ({ value: { exitCode: 1, stdout: '', stderr: '' } } as never)))
+  on('process.run', ($, e) => e.argv[0] === 'node' ? ({ value: { exitCode: 0, stdout: 'missing', stderr: '' } } as never) : (e.argv[0] === 'mkdir' ? { deny: 'mkdir: not found' } : ({ value: { exitCode: 1, stdout: '', stderr: '' } } as never)))
   on('fs.read', () => ({ deny: 'missing' }) as never)
   on('fs.list', () => ({ value: [] }))
   const written: string[] = []
@@ -431,7 +432,7 @@ test('the ledger is written on Windows, where there is no mkdir', async ($, on) 
   expect(JSON.stringify(status)).not.toContain('無法寫入任務紀錄')
   // Off Windows a C: path is relative, so the working dir comes in front of it: compare the end.
   expect(written.length).toBe(2)
-  expect(written[0]?.endsWith('C:/Users/u/.config/ponytail/band/shop.csv')).toBe(true)
+  expect(written[0]?.endsWith('C:/Users/u/.config/ponytail/band/shop.csv.lock/next')).toBe(true)
   expect(written[1]?.endsWith('C:/Users/u/.config/ponytail/band/board.html')).toBe(true)
 })
 
@@ -443,7 +444,7 @@ test('without HOME (Windows) the ledger goes under USERPROFILE', async ($, on) =
   on('session.id', () => ({ value: 's1' }))
   on('session.turns', () => ({ value: 1 }))
   on('session.usage', () => ({ value: { startedAt: 0, cost: { usd: 0.5 } } }) as never)
-  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
+  on('process.run', ($, e) => ({ value: { exitCode: e.argv[0] === 'node' ? 0 : 1, stdout: 'missing', stderr: '' } }) as never)
   on('fs.read', () => ({ deny: 'missing' }) as never)
   on('fs.list', () => ({ value: [] }))
   const written: string[] = []
@@ -455,7 +456,7 @@ test('without HOME (Windows) the ledger goes under USERPROFILE', async ($, on) =
   on('turn.complete', () => ({ text: '' }))
   await $.session.start({ cwd: 'C:/repo/shop', surface: null } as never)
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)
-  expect(written[0]?.endsWith('C:/Users/u/.config/ponytail/band/shop.csv')).toBe(true)
+  expect(written[0]?.endsWith('C:/Users/u/.config/ponytail/band/shop.csv.lock/next')).toBe(true)
 })
 
 test('the ledger option off writes nothing', { options: { ledger: false } }, async ($, on) => {
@@ -563,6 +564,7 @@ test('the skill list shows one category at a time, with no stars and no skills o
     return { text: '' }
   })
   const filled: string[] = []
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }) as never)
   on('prompt.fill', ($, e) => {
     filled.push(e.text)
     return { isFilled: true } as never
@@ -590,7 +592,7 @@ test('the skill list shows one category at a time, with no stars and no skills o
 test('the ponytail level skill is not a button: the level buttons set it', async ($, on) => {
   mock.clock(on)
   mock.store(on)
-  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND, props: {...BAND.props,maxRows:40} })
   await openSkills(ui, '精簡模式')
   expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
   expect(await ui.find({ key: 'skill-ponytail', text: /不能直接執行/ })).toBeDefined()
@@ -617,11 +619,11 @@ test('the line: what is read on the left, the level and ⋯ at the right end; fa
       // Always free to wrap: the desktop's text can be wider than bodyColumns counts, so nothing falls off its edge.
       expect(line.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' })
       // The cost and the work light (a Text carries no key), then the controls last.
-      expect(line.children.map(c => c.props?.key ?? c.type)).toEqual(['Text', surface === 'desktop' ? 'busy' : 'Text', 'controls'])
+      expect(line.children.map(c => c.props?.key ?? c.type)).toEqual([...(width >= 64 ? ['Text'] : []), surface === 'desktop' ? 'busy' : 'Text', 'controls'])
       // The controls grow to the right edge and end there, also when they wrap to a line of their own.
       const controls = (await ui.find({ key: 'controls' })) as Node
       expect(controls.props).toMatchObject({ flexGrow: 1, justifyContent: 'flex-end', flexWrap: 'wrap' })
-      expect(controls.children.map(c => c.props?.key)).toEqual(['mode', 'details'])
+      expect(controls.children.map(c => c.props?.key)).toEqual(['mode', 'skills-direct', 'details'])
       // A stored details: true from an older band opens nothing.
       expect(await ui.find({ key: 'copy' })).toBeUndefined()
       await ui.unmount()
@@ -654,6 +656,7 @@ test('the board button names the file, and says so when the opener fails', async
   on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
   on('fs.read', () => ({ deny: 'missing' }) as never)
   on('fs.write', () => ({ value: undefined }))
+  on('fs.list', () => ({value:[]}))
   let code = 0
   on('process.run', ($, e) => ({ value: { exitCode: e.argv[0] === 'xdg-open' ? code : 0, stdout: 'Linux', stderr: '' } }) as never)
   const toasts: string[] = []
@@ -769,7 +772,7 @@ test('update skills: no script says how to install; a check shows the change, a 
   on('process.run', ($, e) => {
     ran.push([...e.argv])
     const check = e.argv.includes('--check')
-    return { value: { exitCode: 0, stdout: check ? 'installed: aaaaaaaaaaaa\navailable: bbbbbbbbbbbb (main)\nchanged skills:\n  skills/review-work' : 'installed', stderr: '' } } as never
+    return { value: { exitCode: 0, stdout: check ? 'installed: aaaaaaaaaaaa\navailable: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb (main)\nchanged skills:\n  skills/review-work' : 'installed', stderr: '' } } as never
   })
   const toasts: string[] = []
   on('ui.toast', ($, e) => {
@@ -791,7 +794,8 @@ test('update skills: no script says how to install; a check shows the change, a 
   const detached = ran.at(-1) ?? []
   expect(detached.slice(0, 2)).toEqual(['sh', '-c'])
   expect(detached[2]).toContain('setsid -f bash')
-  expect(detached.slice(3)).toEqual(['/home/u/.local/state/agent-skills/install-claude.sh', '/home/u/.local/state/agent-skills/last-update.log'])
+  expect(detached[2]).toContain('bash "$0" --ref "$2"')
+  expect(detached.slice(3)).toEqual(['/home/u/.local/state/agent-skills/install-claude.sh', '/home/u/.local/state/agent-skills/last-update.log', 'b'.repeat(40)])
   expect(ran.filter(a => a[0] === 'bash' && !a.includes('--check'))).toEqual([])
   expect(toasts.at(-1)).toContain('開新的工作階段')
   expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
@@ -913,6 +917,13 @@ test('panels open above the line, so the line and the button just pressed stay p
     await tap(ui, 'details')
     expect(keys(await band())).toEqual(['tools', 'band-line'])
     const tools = (await ui.find({ key: 'tools' })) as Node
+    if (width === 40) {
+      expect(tools.props).toMatchObject({ flexDirection:'column', width })
+      expect(await ui.find({key:'catalog'})).toMatchObject({type:'Button'})
+      await tap(ui,'details')
+      await ui.unmount()
+      continue
+    }
     // Equal cells across the band, a button over what it does.
     expect(keys(tools)).toEqual(['catalog', 'copy', 'board', 'update'])
     expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
@@ -970,4 +981,85 @@ test('with the band drawn in several places, a card in each of them still answer
     expect(await modeText($)).toContain(`mode "${level}"`)
   }
   for (const ui of uis) await ui.unmount()
+})
+
+test('a failed notification rolls back and the same mode retries', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  let calls = 0
+  const notify = async () => { if (++calls === 1) throw new Error('offline') }
+  let mode = ''
+  const write = async (change: (prev: string) => string) => { mode = change(mode) }
+  await expect(changeLevel('full', write, notify)).rejects.toThrow('offline')
+  expect(mode).toBe('')
+  await changeLevel('full', write, notify)
+  expect(mode).toBe('full')
+  expect(calls).toBe(2)
+})
+
+test('unreadable draft never triggers fill', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  let fills = 0
+  on('prompt.read', () => ({deny:'offline'}) as never)
+  on('prompt.fill', () => { fills++; return {isFilled:true} as never })
+  on('ui.toast', () => ({value:undefined}))
+  const ui = await $.ui.mount({plugin:'agent-skills',surface:'terminal',...BAND})
+  await openSkills(ui, '除錯')
+  await tap(ui, 'run-variant-analysis')
+  expect(fills).toBe(0)
+  await ui.unmount()
+})
+
+test('short desktop and terminal use operable compact controls and return to tools', async ($,on) => {
+  mock.clock(on)
+  mock.store(on)
+  for (const surface of ['terminal','desktop'] as const) {
+    const ui = await $.ui.mount({ plugin:'agent-skills',surface,...BAND,props:{...BAND.props,bodyColumns:36,maxRows:10} })
+    await tap(ui,'skills-direct')
+    await ui.select({key:'category',value:'規劃'})
+    expect(await ui.find({key:'run-design-and-plan'})).toMatchObject({type:'Button'})
+    await ui.select({key:'category',value:'精簡模式'})
+    expect(await ui.find({key:'run-ponytail'})).toBeUndefined()
+    expect(await ui.find({type:'Text',text:/精簡程度.*不能直接執行/})).toBeDefined()
+    await tap(ui,'next-page')
+    await tap(ui,'next-page')
+    expect(await ui.find({key:'run-ponytail-review'})).toBeDefined()
+    await tap(ui,'prev-page')
+    await tap(ui,'back')
+    expect(await ui.find({key:'copy'})).toMatchObject({type:'Button'})
+    await tap(ui,'details')
+    await ui.unmount()
+  }
+})
+
+test('explicit route preview is advisory, scoped and searchable', async ($,on) => {
+  mock.clock(on)
+  mock.store(on)
+  on('session.id',()=>({value:'one'}))
+  on('session.start',($,e)=>({cwd:e.cwd}))
+  on('session.cwd',()=>({value:'/repo/test'}))
+  await $.session.start({cwd:'/repo/test',surface:null} as never)
+  const run = async (args:string,command='task-route') => (await $.command.run({command,args} as never)).text
+  expect(await run('')).toContain('尚無')
+  expect(await run('{"kind":"ci","risk":"high","size":"single","budget":"normal","writes":false}')).toContain('independent-review-unavailable')
+  expect(await run('')).toContain('未執行')
+  const ui = await $.ui.mount({plugin:'agent-skills',surface:'terminal',...BAND})
+  expect(await ui.find({key:'route-preview'})).toBeDefined()
+  for (const q of ['先取證','evidence-first-debugging']) {
+    expect(await run(q,'task-skill')).toContain('找到 1')
+    expect(await ui.find({key:'run-evidence-first-debugging'})).toBeDefined()
+  }
+  const execution = {
+    host:{delegation:true,perAgentModel:true,effortControl:true,speedControl:true,nativeState:'off'},
+    currentModel:'main', models:[{id:'main',available:true,authorized:true,roles:['controller','review'],profiles:[{effort:'inherit',speed:'inherit',units:1}]}],
+    resources:{now:'2026-12-12T10:00:00Z',tiers:[{minMemAvailableMB:1500,maxWorkers:1,maxConcurrent:1}]}
+  }
+  const reroute = await run(JSON.stringify({kind:'ci',risk:'high',size:'single',writes:false,budget:'normal',reviewAvailable:true,execution}))
+  expect(reroute).toContain('v2')
+  expect(reroute).toContain('resource-facts-missing')
+  expect(reroute).toContain('worker 上限 0')
+  await run('clear')
+  expect(await run('')).toContain('尚無')
+  await ui.unmount()
 })

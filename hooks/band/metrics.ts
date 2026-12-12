@@ -90,7 +90,7 @@ export function duplicateOf(name: string, file: string, known: Map<string, strin
   return undefined
 }
 
-const TEST_CMD = /\b(npm (run )?test|pnpm (run )?test|yarn test|bun test|npx (jest|vitest)|jest|vitest|pytest|python3? -m pytest|go test|cargo test|mvn test|gradle test|rspec|phpunit|dotnet test|node --test|deno test|make test)\b/
+const TEST_CMD = /^\s*(?:cd\s+[^;&|\n]+\s*&&\s*)?(npm (run )?test|pnpm (run )?test|yarn test|bun test|npx (jest|vitest)|jest|vitest|pytest|python3? -m pytest|go test|cargo test|mvn test|gradle test|rspec|phpunit|dotnet test|node --test|deno test|make test)\b/
 
 export const isTestCommand = (command: string) => TEST_CMD.test(command)
 
@@ -104,6 +104,12 @@ export function testCounts(output: string): { passed?: number; failed?: number }
     passed: num(/(\d+) (?:passed|passing)\b/) ?? num(/(?:ℹ |# )pass (\d+)/),
     failed: num(/(\d+) (?:failed|failing)\b/) ?? num(/(?:ℹ |# )fail (\d+)/),
   }
+}
+
+export function testResult(text: string, error: boolean): Band['tests'] {
+  const counts = testCounts(text)
+  const failure = error || (counts.failed ?? 0) > 0 || /\b[1-9]\d* (failed|failing|errors?)\b|(?:ℹ |# )fail [1-9]|^FAIL\b/m.test(text)
+  return { ...counts, state: failure ? 'fail' : counts.passed ? 'pass' : 'unknown' }
 }
 
 // Status lights: the task board's glowing dot, in the official palette.
@@ -137,10 +143,10 @@ export const stamp = (ms: number) => {
 
 // The ledger keeps these English words (the board's pill reads them); people see testsZh.
 export const testsLabel = (t: Band['tests']) =>
-  t.state === 'pass' ? `${t.passed ?? ''} passed`.trim() : t.state === 'fail' ? `${t.failed ?? ''} failed`.trim() : t.state === 'stale' ? 'stale' : 'not run'
+  t.state === 'unknown' ? 'unknown' : t.state === 'pass' ? `${t.passed ?? ''} passed`.trim() : t.state === 'fail' ? `${t.failed ?? ''} failed`.trim() : t.state === 'stale' ? 'stale' : 'not run'
 
 export const testsZh = (label: string) =>
-  label.replace('passed', '通過').replace('failed', '失敗').replace('not run', '未執行').replace('stale', '過期')
+  label.replace('unknown', '未確認').replace('passed', '通過').replace('failed', '失敗').replace('not run', '未執行').replace('stale', '過期')
 
 // Claude Code writes the session's sidebar name into its transcript on every rename.
 export const TITLE_RECORD = '"type":"custom-title"'
@@ -179,7 +185,7 @@ export type Snapshot = {
   session: string
   level: string
   model: string
-  cost: number
+  cost: number | null
   lastTurn: number | null
   turns: number
   agentMs: number
@@ -222,7 +228,7 @@ export function snapshot(b: Band, startedAt: number, level = ''): Snapshot {
     level,
     model: b.model,
     // The session's cost as /cost totals it, since its start or the last /clear.
-    cost: +b.spent.toFixed(4),
+    cost: b.spent == null ? null : +b.spent.toFixed(4),
     lastTurn: b.turnCosts[b.turnCosts.length - 1] ?? null,
     turns: b.turns,
     agentMs: b.busyMs,
@@ -243,7 +249,7 @@ export function markdown(s: Snapshot): string {
     ['專案', s.project],
     ['開始', s.started],
     ['模型', s.model || '–'],
-    ['花費', `$${s.cost.toFixed(2)}${s.lastTurn === null ? '' : ` · 上一回合 $${s.lastTurn.toFixed(2)}`} · 平均 $${per(s.cost, s.turns).toFixed(2)} / 回合`],
+    ['花費', s.cost === null ? '未知' : `$${s.cost.toFixed(2)}${s.lastTurn === null ? '' : ` · 上一回合 $${s.lastTurn.toFixed(2)}`} · 平均 $${per(s.cost, s.turns).toFixed(2)} / 回合`],
     ['回合', `${s.turns}`],
     ['執行時間', `${elapsed(s.agentMs)} · 平均 ${elapsed(per(s.agentMs, s.turns))} / 回合`],
     ['Token', `${fmtTokens(totalTokens(t))}（輸入 ${fmtTokens(t.input)}、輸出 ${fmtTokens(t.output)}、快取讀取 ${fmtTokens(t.cacheRead)}、快取寫入 ${fmtTokens(t.cacheWrite)}）`],
@@ -262,17 +268,23 @@ export const CSV_HEADER = 'key,started,project,name,cost_usd,turns,agent_minutes
 
 const csvField = (v: string | number | null) => {
   const s = v === null ? '' : String(v)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 export const csvRow = (s: Snapshot) =>
-  [s.key, s.started, s.project, s.name, s.cost.toFixed(2), s.turns, (s.agentMs / 60000).toFixed(1), totalTokens(s.tokens), s.tokens.output, s.reuse, s.reused, s.created, s.callersOpen, s.tests, s.level, s.model]
+  [s.key, s.started, s.project, s.name, s.cost?.toFixed(2) ?? null, s.turns, (s.agentMs / 60000).toFixed(1), totalTokens(s.tokens), s.tokens.output, s.reuse, s.reused, s.created, s.callersOpen, s.tests, s.level, s.model]
     .map(csvField)
     .join(',')
 
 // One row per session, replaced on every turn, so the file stays a table of tasks.
 export function upsertCsv(existing: string, s: Snapshot): string {
-  const rows = existing.split('\n').filter(line => line !== '' && !line.startsWith('key,') && !line.startsWith(`${s.key},`))
+  const [header, ...records] = parseCsv(existing)
+  const columns = CSV_HEADER.split(',')
+  if (existing && (!header || !header.includes('key') || header.some(c => !columns.includes(c)))) throw new Error('Unknown ledger format')
+  if (header && (new Set(header).size !== header.length || records.some(row => !row[header.indexOf('key')] || row.length > header.length)))
+    throw new Error('Invalid ledger record')
+  const rows = records.filter(row => row[header!.indexOf('key')] !== s.key)
+    .map(row => columns.map(c => csvField(row[header!.indexOf(c)] ?? '')).join(','))
   return [CSV_HEADER, ...rows, csvRow(s)].join('\n') + '\n'
 }
 
