@@ -2,6 +2,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 
 import { boardHtml, parseCsv, tasksFrom } from '../hooks/band/board'
+import { CATALOG } from '../hooks/band/catalog'
 import { changeLevel } from '../hooks/band/register'
 import type { Band } from '../hooks/band/types'
 import {
@@ -887,7 +888,8 @@ test('every button is plain: what is in force is bold with a check, not a fill t
       // Each cell is a card: a faint round frame that lights under the pointer, its title the one button, the hint text.
       const card = (await ui.find({ key: 'skill-design-and-plan' })) as Node
       // (The test tree leaves hover styles out, so the lit frame is not asserted here.)
-      expect(card.props).toMatchObject({ borderStyle: 'round', borderDimColor: true, paddingX: 1, flexGrow: 1 })
+      expect(card.props).toMatchObject({ borderStyle: 'round', borderDimColor: true, paddingX: 1 })
+      expect(card.props.flexGrow).toBeUndefined()
       expect(((await ui.find({ key: 'skill-list' })) as Node).props).toMatchObject({ alignItems: 'stretch' })
       expect(JSON.stringify(card).match(/"type":"Button"/g)).toHaveLength(1)
     }
@@ -899,8 +901,12 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan'])
       widths.add(((await ui.find({ key: desktop ? `run-${id}` : `skill-${id}` })) as Node).props?.width)
-    expect([...widths]).toEqual([Math.max(14, Math.floor(100 / 3) - 2)])
-    expect(await ui.find({ type: 'Text', text: /點一格把指令填入輸入框/ })).toBeDefined()
+    expect([...widths]).toEqual([Math.max(14, Math.floor(100 / 5) - 2)])
+    // Above the skills only what is pressed: back and the category; the tools card already says what a press does.
+    expect(await ui.find({ type: 'Text', text: /點一格把指令填入輸入框/ })).toBeUndefined()
+    for (const key of ['back', 'category']) expect(await ui.find({ key })).toBeDefined()
+    // Nothing but the two controls: no stray text node between them when there is no search.
+    expect(JSON.stringify(await ui.find({ key: 'skills-head' }))).not.toMatch(/"children":\[[^\]]*""/)
     await tap(ui, 'details')
     await ui.unmount()
   }
@@ -929,7 +935,8 @@ test('panels open above the line, so the line and the button just pressed stay p
     expect(keys(tools)).toEqual(['catalog', 'copy', 'board', 'update'])
     expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
     const cell = (tools.children[0] as unknown as Node).props
-    expect(cell).toMatchObject({ width: Math.max(14, Math.floor(width / 4) - 2), flexGrow: 1 })
+    expect(cell).toMatchObject({ width: Math.max(14, Math.floor(width / 5) - 2) })
+    expect(cell.flexGrow).toBeUndefined()
     await tap(ui, 'catalog')
     expect(keys(await band())).toEqual(['skills', 'band-line'])
     expect(keys((await ui.find({ key: 'skill-list' })) as Node)).toEqual(['run-agent-router', 'run-design-and-plan', 'run-execute-plan'])
@@ -1115,4 +1122,40 @@ test('sidebars, rotation and external display keep the current menu usable', asy
     await tap(ui,'mode')
     await ui.unmount()
   }
+})
+
+// Changing panels or skill categories never changes the cards' size: every card is a fifth of the band, from the left,
+// however many the panel holds; more than five go on to a second line of the same cards.
+test('every panel and every skill category draws one card size', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  type Card = { type?: string; props: { width?: number; flexGrow?: number; props?: { lines: string[] } }; children?: Card[] }
+  const cards = (n: Card | undefined, out: Card[] = []): Card[] => {
+    if (!n) return out
+    if (n.type === 'Client') out.push(n)
+    for (const c of n.children ?? []) cards(c, out)
+    return out
+  }
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: 140, maxRows: 20 } })
+  const widths = new Set<number | undefined>()
+  const look = async (key: string, at?: number) => {
+    const found = cards((await ui.find({ key })) as Card)
+    expect(found.length).toBe(at ?? found.length)
+    expect(found.length).toBeGreaterThan(0)
+    for (const c of found) {
+      widths.add(c.props.width)
+      expect(c.props.flexGrow).toBeUndefined()
+    }
+  }
+  await tap(ui, 'mode')
+  await look('levels', 5)
+  await tap(ui, 'details')
+  await look('tools', 4)
+  await tap(ui, 'catalog')
+  for (const category of new Set(CATALOG.map(s => s.category))) {
+    await ui.select({ key: 'category', value: category })
+    await look('skill-list', CATALOG.filter(s => s.category === category).length)
+  }
+  expect([...widths]).toEqual([Math.floor(140 / 5) - 2])
+  await ui.unmount()
 })
