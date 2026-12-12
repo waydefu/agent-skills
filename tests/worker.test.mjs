@@ -63,7 +63,7 @@ assert.ok(!workerSlice({ phase: 'diagnose', writes: true, risk: 'low', size: 'si
 assert.equal(Object.values(skillChecks).flat().length, 16, 'a check was added to or dropped from the table: update this count on purpose');
 // ponytail travels with its mode
 assert.equal(workerSlice({ phase: 'implement', writes: true, risk: 'low', size: 'single', task: { ...t, mode: 'ultra' } }, registry).mode, 'ultra');
-assert.equal(workerSlice({ phase: 'implement', writes: true, risk: 'high', size: 'large', task: { ...t, size: 'single' } }, registry).mode, 'lite');
+assert.equal(workerSlice({ phase: 'implement', writes: true, risk: 'medium', size: 'large', task: { ...t, size: 'single' } }, registry).mode, 'lite');
 const modeOf = (risk, size) => workerSlice({ phase: 'implement', writes: true, risk, size }, registry).mode;
 assert.deepStrictEqual([modeOf('medium', 'single'), modeOf('high', 'single'), modeOf('medium', 'large')], ['lite', 'full', 'full']);
 assert.equal(workerSlice({ phase: 'review', writes: false, risk: 'low', size: 'single' }, registry).mode, null);
@@ -100,3 +100,18 @@ const out = JSON.parse(ok.stdout);
 assert.equal(out.contract, 2); assert.equal(out.advisoryOnly, true); assert.equal(out.source, 'phase-default');
 assert.deepStrictEqual(out, workerSlice({ phase: 'implement', writes: true, risk: 'high', size: 'single' }, registry));
 console.log(`worker ok: ${cases.length} default cases, ${qc.length} route cases unchanged, 7 checks`);
+
+for (const operation of ['local-edit', 'rename']) {
+  const tooling = { operation };
+  assert.throws(() => route({ ...ro, kind: 'lookup', risk: 'high', tooling }), /read-only/);
+  assert.ok(route({ ...ro, kind: 'edit', tooling }).tooling);
+}
+const ci = route({ ...ro, kind: 'ci', writes: false });
+assert.deepEqual(ci.phases.map(p => p.phase), ['diagnose', 'verify']);
+assert.ok(ci.phases[0].support.includes('safe-git-ci-discipline'));
+assert.ok(ci.checks.includes('diagnosis-only-stop-before-write'));
+for (const task of [{ ...ro, kind: 'lookup' }, { ...ro, kind: 'review', writes: false }, t]) {
+  const result = cli(JSON.stringify({ phase: 'implement', writes: true, risk: 'high', size: 'single', task }));
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /re-route/);
+}

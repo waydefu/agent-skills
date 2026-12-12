@@ -2,6 +2,7 @@ import { phasePlan } from './phases.mjs';
 import { modelPlan } from './model-plan.mjs';
 import { toolPlan } from './tool-plan.mjs';
 // Pure advisory routing. No file, network, shell or host side effects.
+export const legacyWriteKind = kind => ["edit","feature","bug","refactor","release","skill","migration"].includes(kind);
 export function route(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Expected task facts object");
   const kinds=["lookup","edit","feature","bug","refactor","review","audit","ci","release","gate","skill","session","help","metrics","debt","gain","feedback","migration","governance","markdown","collaboration","web-design","fiction","repository-scout"];
@@ -30,7 +31,7 @@ export function route(input) {
   }
   const proseOnly=scope==="fiction", proseReview=proseOnly||scope==="mixed";
   if(k==="repository-scout"&&f.writes)throw new TypeError("repository scout is read-only");
-  const legacyWrites=["edit","feature","bug","refactor","release","skill","migration"].includes(k);
+  const legacyWrites=legacyWriteKind(k);
   const readOnly=f.writes===false;
   const writes=f.writes??legacyWrites;
   // Read-only engineering still has the same risk and independent-review requirements.
@@ -92,9 +93,9 @@ export function route(input) {
   if(k==="metrics"){if(f.bandAvailable)add("ponytail-band");else blockers.add("compatible-band-unavailable");}
   if(f.approvalPending||k==="release")checks.add("verify-required-authorization");
   if(f.approvalPending)blockers.add("approval-pending");
-  const decision={mode,workflow,skills:[...skills],phases:phasePlan([...skills],{fictionReview:proseReview}),checks:[...checks],blockers:[...blockers],independentReview:mandatoryReview?"required":planned?"recommended":"conditional",advisoryOnly:true};
+  const decision={mode,workflow,skills:[...skills],phases:phasePlan([...skills],{fictionReview:proseReview,ciDiagnosis:k==="ci"&&readOnly}),checks:[...checks],blockers:[...blockers],independentReview:mandatoryReview?"required":planned?"recommended":"conditional",advisoryOnly:true};
   if(scoped)decision.reviewScope=scope;
   if(Object.hasOwn(input,"execution")){decision.execution=modelPlan(input,decision,input.execution);decision.blockers=decision.execution.blockers;}
-  if(Object.hasOwn(input,"tooling")){decision.tooling=toolPlan(scoped||exhaustive?{...input,writes:false}:input,input.tooling);decision.checks=[...new Set([...decision.checks,...decision.tooling.checks])];}
+  if(Object.hasOwn(input,"tooling")){decision.tooling=toolPlan({...input,writes},input.tooling);decision.checks=[...new Set([...decision.checks,...decision.tooling.checks])];}
   return decision;
 }
