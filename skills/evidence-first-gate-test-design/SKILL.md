@@ -8,7 +8,7 @@ metadata:
   platforms: "linux, macos, windows"
   related_skills: "verification-integrity, evidence-first-debugging"
   zh: "關卡測試設計"
-  zh-hint: "設計不會假綠也不會假紅的關卡測試"
+  zh-hint: "設計不假綠也不假紅的關卡"
   category: "審查與驗證"
 ---
 

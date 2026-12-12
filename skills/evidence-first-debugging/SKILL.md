@@ -7,7 +7,7 @@ metadata:
   author: "waydefu, Hermes Agent"
   platforms: "linux, macos, windows"
   zh: "先取證再除錯"
-  zh-hint: "先拿到可重現的證據，再動程式"
+  zh-hint: "先拿到可重現證據再動程式"
   category: "除錯"
 ---
 

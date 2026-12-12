@@ -41,12 +41,19 @@ import {
 // so an existing Ponytail board keeps its history.
 const MODES = ['auto', 'off', 'lite', 'full', 'ultra']
 // What each level does, beside its button in the level menu.
-const MODE_HINTS: Record<string, string> = {
-  auto: '讓 Claude 看每件工作自己決定要寫多精簡。不確定就選這個。',
-  off: '不刻意精簡，照平常的方式寫。',
-  lite: '照你說的做完，另外告訴你有沒有更省事的做法。',
-  full: '只寫做完這件事需要的程式，不多加你沒要的東西；測試和防錯照樣保留。',
-  ultra: '先問這件事是不是真的需要，能不做的就不做，剩下的才寫。',
+// Every hint fits a card's two lines (seven Chinese characters a line); tests/band-core checks them.
+export const MODE_HINTS: Record<string, string> = {
+  auto: '自動決定精簡程度，不確定選它',
+  off: '不刻意精簡，照平常方式寫',
+  lite: '照做完，再提醒更省事的做法',
+  full: '只寫必要的程式，測試照留',
+  ultra: '先問需不需要，能不做就不做',
+}
+export const TOOL_HINTS = {
+  copy: '複製花費、時間與測試結果',
+  board: '在瀏覽器看所有工作的紀錄',
+  update: '先檢查新版，再按一次才安裝',
+  apply: '有新版，再按一次就安裝',
 }
 // Each level's own color, a theme key so it follows the person's theme; red stays for errors.
 const MODE_COLORS: Record<string, string> = { auto: 'suggestion', off: 'inactive', lite: 'success', full: 'claude', ultra: 'merged' }
@@ -615,21 +622,21 @@ export const register: Register = (on, options) => {
           <Button key="mode" label={`精簡：${shown}`} plain onPress={() => openPanel('levels')}>
             {!tiny && <Text color={MODE_COLORS[shown]}>● 精簡：</Text>}{shown} {b.panel === 'levels' ? '▴' : '▾'}
           </Button>
-          {button('skills-direct', '技能', () => b.panel === 'skills' ? closePanel() : openPanel('skills'))}
-          <Button key="details" label="⋯" plain onPress={() => (b.panel === 'tools' || b.panel === 'skills' ? closePanel() : openPanel('tools'))} />
+          {button('skills-direct', '技能', () => openPanel('skills'))}
+          <Button key="details" label="⋯" plain onPress={() => openPanel('tools')} />
         </Box>
       </Box>
     )
 
-    // A panel is a row of equal cells, a fifth of the band each, from the left, each a button over what it does; more
-    // than five wrap onto the next line. The hint comes cut into lines here: left to wrap
+    // A panel is one line of equal cells from the left, each a button over what it does. The hint comes cut into
+    // lines here: left to wrap
     // by itself, a short Chinese hint, which the desktop draws wider than it measures, stayed on one line and ran into
     // the next cell.
     // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8); two columns
     // to spare keep a line the font draws a little wider, or one ending in kept punctuation, inside its cell.
     const wide = e.surface === 'desktop' ? 1.7 : 2
     const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
-    // At most five cells a line; more wrap onto the next. Each cell is a card: a faint frame, the name, what it does
+    // At most five cells a line. Each cell is a card: a faint frame, the name, what it does
     // below in plain text; the frame takes the accent color under the pointer (a fill washed the text out).
     // On the desktop a card is a Client (./card.tsx), so a click anywhere on it presses it: a desktop Button holds one
     // line and a Box takes no press. The terminal keeps the name as the card's button, which the keyboard reaches.
@@ -642,183 +649,218 @@ export const register: Register = (on, options) => {
         </Text>
       </Text>
     )
+    // One card in every panel: a title over two lines of hint, so a panel is the same height whatever it holds, and
+    // nothing about it is estimated. Hints are written to fit two lines (tests/band-core checks each one); one that
+    // still runs over is cut with an ellipsis. Cards per line follow the band's width (five where a card holds seven
+    // Chinese characters a line), never the panel, so every panel and every skill category draws the same card;
+    // more cards than a line holds turn pages, still as cards.
+    const HINT_LINES = 2
+    const perLine = Math.max(1, Math.min(5, Math.floor(width / (Math.ceil(7 * wide) + 8))))
+    const w = cellW(perLine)
+    // A card line is 5 rows; with the skill header, a pager, the gap and a line that may wrap, 10 rows always hold
+    // it. Below that, or in a narrow band, every panel is the plain paged list.
+    const plain = narrow || e.props.maxRows < 10
+    const go = (to: number) => update($, band, x => ({ ...x, page: to }))
+    const pagerOf = (key: string, page: number, pages: number) => (
+      <Box key={`${key}-pager`} flexDirection="row" gap={1}>
+        {button('prev-page', '上一頁', () => go((page + pages - 1) % pages))}
+        <Text>{page + 1}/{pages}</Text>
+        {button('next-page', '下一頁', () => go((page + 1) % pages))}
+      </Box>
+    )
+    // The cells of a panel, and its pager when it has more than one page of cards (the caller places it).
     const cells = (key: string, items: Cell[]) => {
-      // One card size in every panel and every skill category: a fifth of the band, from the left. A panel of two
-      // leaves the rest of its line empty rather than stretching two cards across it, so changing panels or
-      // categories never changes the cards' size.
-      const w = cellW(5)
-      // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
-      const lines = (x: Cell) => wrapText(x.hint, w - 6, wide)
-      // The cards of a panel share one height: each hint is padded to the longest. (A height in rows drew a line
-      // taller on the desktop.)
-      const most = Math.max(0, ...items.map(x => lines(x).length))
-      const rows = Math.ceil(items.length / Math.max(1, Math.floor((width + 1) / (w + 1))))
-      const reserve = (key === 'skill-list' ? 2 : 0) + (narrow || alerts.length || preview ? 4 : 2)
-      const available = Math.max(1, e.props.maxRows - reserve)
-      if (!items.length) return <Text dimColor>沒有符合的技能</Text>
-      if (narrow || rows * (most + 3) + rows - 1 > available) {
+      if (!items.length) return { view: <Text key={key} dimColor>沒有符合的技能</Text>, pager: undefined }
+      if (plain) {
+        const reserve = (key === 'skill-list' ? 2 : 0) + (narrow || alerts.length || preview ? 4 : 2)
+        const available = Math.max(1, e.props.maxRows - reserve)
         // In a short split pane a separate pager would consume the last row.
         const inline = available < 2 && items.length > 1
         const count = Math.max(1, available - 1)
         const pages = Math.ceil(items.length / count)
         const page = Math.min(b.page ?? 0, pages - 1)
-        const go = (to: number) => update($, band, x => ({ ...x, page: to }))
         if (inline) {
           const x = items[page]!
-          return (
-            <Box key={key} width={width} flexDirection="row" gap={1}>
-              {button('prev-page', '‹', () => go((page + pages - 1) % pages))}
-              {x.onPress ? button(x.button ?? x.key, x.label, x.onPress) : <Text dimColor>{x.label}</Text>}
-              {button('next-page', '›', () => go((page + 1) % pages))}
-            </Box>
-          )
+          return {
+            pager: undefined,
+            view: (
+              <Box key={key} width={width} flexDirection="row" gap={1}>
+                {button('prev-page', '‹', () => go((page + pages - 1) % pages))}
+                {x.onPress ? button(x.button ?? x.key, x.label, x.onPress) : <Text dimColor>{x.label}</Text>}
+                {button('next-page', '›', () => go((page + 1) % pages))}
+              </Box>
+            ),
+          }
         }
-        const short: Record<string,string> = { auto:'依任務決定', off:'不刻意精簡', lite:'提供精簡建議', full:'最小必要實作', ultra:'先評估必要性' }
-        return (
-          <Box key={key} width={width} flexDirection="column">
-            {items.slice(page * count, (page + 1) * count).map(x => x.onPress
-              ? button(x.button ?? x.key, !tiny && short[x.label] ? x.text + ' · ' + short[x.label] : x.text, x.onPress, x.dim)
-              : <Text key={x.key} dimColor>{tiny ? x.label + '（說明）' : x.text + '（不能直接執行）'}</Text>)}
-            {pages > 1 && <Box flexDirection="row" gap={1}>
-              {button('prev-page', '上一頁', () => go((page + pages - 1) % pages))}
-              <Text>{page + 1}/{pages}</Text>
-              {button('next-page', '下一頁', () => go((page + 1) % pages))}
-            </Box>}
-          </Box>
-        )
+        return {
+          pager: undefined,
+          view: (
+            <Box key={key} width={width} flexDirection="column">
+              {items.slice(page * count, (page + 1) * count).map(x => x.onPress
+                ? button(x.button ?? x.key, x.text, x.onPress, x.dim)
+                : <Text key={x.key} dimColor>{x.text}</Text>)}
+              {pages > 1 && pagerOf(key, page, pages)}
+            </Box>
+          ),
+        }
       }
-      const padded = (x: Cell) => [...lines(x), ...Array<string>(most - lines(x).length).fill('')]
+      const pages = Math.ceil(items.length / perLine)
+      const page = Math.min(b.page ?? 0, pages - 1)
+      const shownCells = items.slice(page * perLine, (page + 1) * perLine)
+      // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
+      const hintOf = (x: Cell) => {
+        const all = wrapText(x.hint, w - 6, wide)
+        const cut = all.length > HINT_LINES ? [...all.slice(0, HINT_LINES - 1), all[HINT_LINES - 1]!.slice(0, -1) + '…'] : all
+        return [...cut, ...Array<string>(HINT_LINES - cut.length).fill('')]
+      }
+      const pager = pages > 1 ? pagerOf(key, page, pages) : undefined
       if (e.surface === 'desktop' && 'Client' in els) {
         const { Client } = els
-        for (const x of items) if (x.onPress) cardActions.set(`${e.requestId}:${x.button ?? x.key}`, x.onPress)
-        return (
-          <Box key={key} {...line} alignItems="flex-start" gap={1} width={width}>
-            {items.map(x => (
-              <Client
-                key={x.button ?? x.key}
-                module="./card.tsx"
-                width={w}
-                props={{
-                  id: x.button ?? x.key,
-                  text: x.text,
-                  ...(x.dot ? { dot: x.dot } : {}),
-                  ...(x.color ? { color: x.color } : {}),
-                  ...(x.bold ? { bold: true } : {}),
-                  ...(x.dim ? { dim: true } : {}),
-                  lines: padded(x),
-                  pressable: !!x.onPress,
-                }}
-              />
-            ))}
-          </Box>
-        )
-      }
-      return (
-        // stretch: the cards of a line share one height; each keeps its fifth of the band.
-        <Box key={key} {...line} alignItems="stretch" gap={1} width={width}>
-          {items.map(x => (
-            <Box
-              key={x.key}
-              flexDirection="column"
-              alignItems="flex-start"
-              width={w}
-              borderStyle="round"
-              borderDimColor
-              paddingX={1}
-              {...(x.onPress ? { hover: { borderColor: 'suggestion' } } : {})}
-            >
-              {x.onPress ? (
-                <Button key={x.button ?? x.key} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>
-                  {titleOf(x)}
-                </Button>
-              ) : (
-                <Text dimColor>{x.text}</Text>
-              )}
-              {lines(x).map((l, i) => (
-                <Text key={`${x.key}-hint-${i}`} dimColor>
-                  {l}
-                </Text>
+        for (const x of shownCells) if (x.onPress) cardActions.set(`${e.requestId}:${x.button ?? x.key}`, x.onPress)
+        return {
+          pager,
+          view: (
+            <Box key={key} {...line} alignItems="flex-start" gap={1} width={width}>
+              {shownCells.map(x => (
+                <Client
+                  key={x.button ?? x.key}
+                  module="./card.tsx"
+                  width={w}
+                  props={{
+                    id: x.button ?? x.key,
+                    text: x.text,
+                    ...(x.dot ? { dot: x.dot } : {}),
+                    ...(x.color ? { color: x.color } : {}),
+                    ...(x.bold ? { bold: true } : {}),
+                    ...(x.dim ? { dim: true } : {}),
+                    lines: hintOf(x),
+                    pressable: !!x.onPress,
+                  }}
+                />
               ))}
             </Box>
-          ))}
-        </Box>
-      )
+          ),
+        }
+      }
+      return {
+        pager,
+        view: (
+          <Box key={key} {...line} alignItems="stretch" gap={1} width={width}>
+            {shownCells.map(x => (
+              <Box
+                key={x.key}
+                flexDirection="column"
+                alignItems="flex-start"
+                width={w}
+                borderStyle="round"
+                borderDimColor
+                paddingX={1}
+                {...(x.onPress ? { hover: { borderColor: 'suggestion' } } : {})}
+              >
+                {x.onPress ? (
+                  <Button key={x.button ?? x.key} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress}>
+                    {titleOf(x)}
+                  </Button>
+                ) : (
+                  <Text dimColor>{x.text}</Text>
+                )}
+                {hintOf(x).map((l, i) => (
+                  <Text key={`${x.key}-hint-${i}`} dimColor>
+                    {l || ' '}
+                  </Text>
+                ))}
+              </Box>
+            ))}
+          </Box>
+        ),
+      }
     }
+    // A panel whose pager, if any, sits under its cards.
+    const withPager = (key: string, c: ReturnType<typeof cells>) =>
+      c.pager ? (
+        <Box key={`${key}-panel`} flexDirection="column" width={width}>
+          {c.view}
+          {c.pager}
+        </Box>
+      ) : (
+        c.view
+      )
     // No filled buttons in the band: a desktop draws one taller than its line, over the hint below it. What is in
     // force is bold with a check instead. Only the open panel is built.
     const panel = (() => {
       if (b.panel === 'levels') {
         // The level menu; picking a level closes it.
-        return cells(
+        return withPager(
           'levels',
-          MODES.map(m => ({
-            key: `level-${m}`,
-            button: `mode-${m}`,
-            label: m,
-            dot: MODE_COLORS[m],
-            text: m === shown ? `${m} ✓` : m,
-            bold: m === shown,
-            hint: MODE_HINTS[m] ?? '',
-            onPress: async () => {
-              await setMode(m)
-              await closePanel()
-            },
-          })),
+          cells(
+            'levels',
+            MODES.map(m => ({
+              key: `level-${m}`,
+              button: `mode-${m}`,
+              label: m,
+              dot: MODE_COLORS[m],
+              text: m === shown ? `${m} ✓` : m,
+              bold: m === shown,
+              hint: MODE_HINTS[m] ?? '',
+              onPress: async () => {
+                await setMode(m)
+                await closePanel()
+              },
+            })),
+          ),
         )
       }
       if (b.panel === 'tools') {
         const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
-        const updateLabel = previewSha(updateState, now) ? '套用更新' : busy ? '更新中…' : '更新技能'
-        // The tools, used a few times a week: the skill list, copy, the board, and the rarely needed update, dim, last.
-        return cells('tools', [
-          {
-            key: 'tool-catalog',
-            button: 'catalog',
-            label: '技能目錄',
-            text: '技能目錄',
-            bold: true,
-            color: 'suggestion',
-            hint: '看有哪些技能可以用。點一格會把指令放進輸入框，不會自己送出。',
-            onPress: () => openPanel('skills'),
-          },
-          { key: 'tool-copy', button: 'copy', label: '複製任務摘要', text: '複製任務摘要', bold: true, color: 'suggestion', hint: '把這次工作花了多少錢、多久、測試過沒過複製下來，可以直接貼到文件裡。', onPress: copy },
-          { key: 'tool-board', button: 'board', label: '任務看板', text: '任務看板', bold: true, color: 'suggestion', hint: '在瀏覽器打開所有工作的紀錄，看哪件花最多錢和時間。紀錄只存在這台電腦。', onPress: board },
-          {
-            key: 'tool-update',
-            button: 'update',
-            label: updateLabel,
-            text: updateLabel,
-            bold: true,
-            color: 'suggestion',
-            hint: previewSha(updateState, now) ? '有新版本了，再按一次就安裝；裝好後開新的對話才會用到。' : '先檢查有沒有新版本、會改到哪些技能；要再按一次才真的安裝。',
-            onPress: () => updateSkills().catch(() => update($, updating, () => '')),
-            dim: !previewSha(updateState, now),
-          },
-        ])
+        const ready = !!previewSha(updateState, now)
+        const updateLabel = ready ? '套用更新' : busy ? '更新中…' : '更新技能'
+        // The tools, used a few times a week: copy, the board, and the rarely needed update, dim, last. The skill
+        // list has its own button on the line.
+        return withPager(
+          'tools',
+          cells('tools', [
+            { key: 'tool-copy', button: 'copy', label: '複製任務摘要', text: '複製任務摘要', bold: true, color: 'suggestion', hint: TOOL_HINTS.copy, onPress: copy },
+            { key: 'tool-board', button: 'board', label: '任務看板', text: '任務看板', bold: true, color: 'suggestion', hint: TOOL_HINTS.board, onPress: board },
+            {
+              key: 'tool-update',
+              button: 'update',
+              label: updateLabel,
+              text: updateLabel,
+              bold: true,
+              color: 'suggestion',
+              hint: ready ? TOOL_HINTS.apply : TOOL_HINTS.update,
+              onPress: () => updateSkills().catch(() => update($, updating, () => '')),
+              dim: !ready,
+            },
+          ]),
+        )
       }
       if (b.panel === 'skills') {
-        // The skill list, one category at a time, in the same cells; a cell puts its command in the prompt box.
+        // The skill list, one category at a time, in the same cards; a card puts its command in the prompt box.
         const open = b.category || CATEGORIES[0] || ''
-        const skillList = cells(
+        const list = cells(
           'skill-list',
           (b.query ? findSkills(b.query) : CATALOG.filter(s => s.category === open)).map(sk => ({
             key: `skill-${sk.id}`,
             button: `run-${sk.id}`,
             label: sk.zh,
-            text: preview?.skills.includes(sk.id) ? '建議 · ' + sk.zh : sk.zh,
+            // A skill the route preview suggests gets a dot, not a prefix: a longer title wrapped and made its card taller.
+            text: sk.zh,
+            ...(preview?.skills.includes(sk.id) ? { dot: 'warning' } : {}),
             ...(sk.runnable ? { bold: true, color: 'suggestion' } : { dim: true }),
-            hint: sk.runnable ? sk.hint : `${sk.hint}（不能直接執行）`,
+            hint: sk.hint,
             ...(sk.runnable ? { onPress: () => fillSkill(sk.id) } : {}),
           })),
         )
+        // The pager sits in the header, so a category of seven is as tall as one of two.
         return (
           <Box key="skills" flexDirection="column" width={width}>
             <Box key="skills-head" {...right} gap={2}>
-              {button('back', '返回', () => openPanel('tools'))}
               {b.query && !narrow ? <Text dimColor>搜尋結果</Text> : null}
+              {list.pager ?? null}
               <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
             </Box>
-            {skillList}
+            {list.view}
           </Box>
         )
       }

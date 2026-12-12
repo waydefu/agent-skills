@@ -8,7 +8,7 @@ description: >
   "find bloat", "what can I delete", /ponytail-audit.
 metadata:
   zh: "稽核整個倉庫"
-  zh-hint: "稽核整個倉庫並排序問題，不改任何檔案"
+  zh-hint: "稽核整個倉庫並排序，不改檔"
   category: "精簡模式"
 ---
 

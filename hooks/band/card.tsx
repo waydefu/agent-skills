@@ -53,7 +53,8 @@ const Card: ClientModule<CardProps, CardState> = (p, surface) => {
         </Text>
       </Text>
       {p.lines.map(l => (
-        <Text dimColor>{l}</Text>
+        // An empty line still takes its row, so a one-line hint's card is as tall as the others.
+        <Text dimColor>{l || ' '}</Text>
       ))}
     </Box>
   )

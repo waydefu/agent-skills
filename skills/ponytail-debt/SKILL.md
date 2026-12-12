@@ -6,7 +6,7 @@ description: >
   shortcuts", /ponytail-debt.
 metadata:
   zh: "列出技術債"
-  zh-hint: "列出所有 shortcut 註解，當作技術債清單"
+  zh-hint: "把 shortcut 註解列成清單"
   category: "精簡模式"
 ---
 

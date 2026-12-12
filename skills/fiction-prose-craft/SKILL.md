@@ -4,7 +4,7 @@ description: Improve Chinese fiction prose, diagnose formulaic language, build a
 license: MIT
 metadata:
   zh: "小說文筆修改"
-  zh-hint: "改善中文小說文筆，保護情節、角色與視角"
+  zh-hint: "改善小說文筆，保護情節角色"
   category: "網頁與寫作"
 ---
 

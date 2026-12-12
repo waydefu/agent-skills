@@ -10,7 +10,7 @@ description: >-
   不要瞎猜, 規劃前, 新標準, 官方, 權威, 過時, look up, search the web.
 metadata:
   zh: "先查官方文件"
-  zh-hint: "依賴外部事實或卡住時，先查官方現行文件"
+  zh-hint: "卡住或靠外部事實時先查官方"
   category: "查資料與偵查"
 ---
 

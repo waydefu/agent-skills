@@ -8,7 +8,7 @@ description: >
   the last commit", "review my PR", "is this over-engineered", /ponytail-review.
 metadata:
   zh: "審查變更"
-  zh-hint: "審查一次變更：邏輯、安全、負載、測試、效能、是否多寫"
+  zh-hint: "審查變更：邏輯、安全與測試"
   category: "精簡模式"
 ---
 
