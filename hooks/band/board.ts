@@ -145,7 +145,7 @@ h1{margin:2px 0 0;font-size:26px;font-weight:650;letter-spacing:-.02em}.top p{ma
 .chip{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--track);border:1px solid var(--line);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
 .chip .x{color:var(--faint)}.chip[aria-pressed=false]{opacity:.45}
 .grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
-.list{padding:20px 0 6px}
+.list{padding:20px 0 6px;container-type:inline-size;min-width:0}
 .list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 22px 14px}
 h3{margin:0;font-size:15px;font-weight:600}h3 .n{color:var(--faint);font-weight:400;margin-left:4px}
 .search{display:flex;align-items:center;gap:8px;background:var(--track);border:1px solid var(--line);border-radius:10px;padding:6px 10px;width:220px;color:var(--faint)}
@@ -186,13 +186,16 @@ main{display:flex;flex-direction:column}.grid2{display:contents}.list{margin-bot
 .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .kpi{padding:12px}.kpi-value{font-size:19px;white-space:normal;overflow-wrap:anywhere}.delta{display:block;margin:0}.spark{display:none}
 .chart-card{padding:14px}.seg button{padding:6px 8px}
+.top .actions{width:100%;justify-content:space-between}}
+/* The task table can also be narrow in a two-column external display. */
+@container (max-width:540px){
 table,tbody{display:block}thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
 tbody tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;border-top:1px solid var(--line);padding:12px;gap:8px}
 tbody tr td,tbody tr td:first-child,tbody tr td:last-child{white-space:normal;overflow-wrap:anywhere;padding:0;border:0;text-align:left}
 tbody tr td.name{grid-column:1/4;min-width:0;max-width:none}.task{white-space:normal}
 td:last-child{grid-area:1/4;justify-self:end}td.empty:last-child{grid-column:1/-1}
 td.num:before{display:block;content:attr(data-label);font-size:11px;color:var(--faint)}
-.top .actions{width:100%;justify-content:space-between}.list-head{flex-wrap:wrap}.search{width:100%}}`
+ .list-head{flex-wrap:wrap}.search{width:100%}}`
 
 // The page draws itself from the JSON block: project picker, period, charts and table need no reload.
 // Names only ever reach the page as text (textContent), never as HTML.

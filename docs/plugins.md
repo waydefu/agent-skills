@@ -40,7 +40,10 @@ It is a port of Ponytail 5.3.2's band (MIT). Differences: levels default to the 
 
 ### Compact controls and local routing preview
 
-Short or narrow panels switch to plain buttons and pagination. Select 技能 for the catalog or use `/task-skill 除錯` or `/task-skill review` to search names and IDs. Returning to the category picker clears search. The alert count opens details. Unknown costs and inconclusive test runs are marked separately. Chart legend filters affect the chart alone. Sharing follows project and period.
+The band uses the body columns and maximum rows supplied by the host after sidebars and keyboard layout. Short or narrow panels switch to plain buttons and pagination. A single remaining menu row uses inline previous/next controls. The browser board switches table layout using the list container width, even on a large display.
+
+The plugin fixture redraws one open menu in both terminal and desktop, across portrait (48 columns, 16 rows), landscape (108, 6) and external (200, 24) with neither, left, right and both sidebars. The browser fixture varies the remaining viewport on 430×932, 932×430, 1920×1080 and 2560×1440 screens. These are synthetic dimensions. Device qualification must separately check actual host resizing, text scaling, focus and pointer targets when moving a window between displays.
+Select 技能 for the catalog or use `/task-skill 除錯` or `/task-skill review` to search names and IDs. Returning to the category picker clears search. The alert count opens details. Unknown costs and inconclusive test runs are marked separately. Chart legend filters affect the chart alone. Sharing follows project and period.
 
 Use `/task-route {"kind":"ci","writes":false,"risk":"high","size":"single","budget":"normal"}` to run the local advisory router on explicit facts. Use no argument to inspect the current suggestion or `clear` to discard it. The preview is scoped to the current session and turn, replaced on re-route and cleared on a new task, level change or session switch. The level preference applies to the preview. A recommendation never confirms execution or grants dispatch. Only provide non-sensitive facts. The band does not monitor other CLI calls.
 

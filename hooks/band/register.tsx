@@ -587,22 +587,25 @@ export const register: Register = (on, options) => {
 
     // The line: the cost, the work light (yellow while Claude works on a turn, gray when it waits for you) and what
     // needs a look; on the right the level, which opens its menu, and ⋯, which opens the tools.
-    const narrow = width < 64
+    // Use the host's remaining area after sidebars and keyboard, never screen pixels.
+    const shortPanel = e.props.maxRows <= 7
+    const narrow = width < 76 || shortPanel
+    const tiny = width < 32
     const alertDetails = () => $.ui.toast([
       ...alerts.map(a => a.text),
       ...b.dupes.map(d => `${d.file || ''} ${d.name} → ${d.like}`),
       ...b.openCallers,
     ].join('\n'))
     const bandLine = (
-      <Box key="band-line" {...line} gap={2} width={width}>
+      <Box key="band-line" {...line} gap={tiny ? 1 : 2} width={width}>
         {!narrow && <Text key="spent">{named('本次花費', b.spent == null ? '未知' : `$${b.spent.toFixed(2)}`)}</Text>}
         {light('busy', e.props.isWorking ? 'warning' : 'inactive', narrow ? (e.props.isWorking ? '工作中' : '閒置') : elapsed(b.busyMs) + (e.props.isWorking ? ' · 工作中' : ' · 閒置'), narrow ? '' : 'Claude 已工作')}
         {alerts.length === 1 && !narrow && light(alerts[0]!.key, alerts[0]!.tone, alerts[0]!.text)}
         {alerts.length > 0 && button('alerts', `⚠ ${alerts.length} 項`, alertDetails)}
         {preview && button('route-preview', `建議 ${preview.mode}`, () => $.ui.toast(preview.summary))}
-        <Box key="controls" {...right} gap={2}>
+        <Box key="controls" {...right} gap={tiny ? 1 : 2}>
           <Button key="mode" label={`精簡：${shown}`} plain onPress={() => openPanel('levels')}>
-            <Text color={MODE_COLORS[shown]}>●</Text> 精簡：{shown} {b.panel === 'levels' ? '▴' : '▾'}
+            {!tiny && <Text color={MODE_COLORS[shown]}>● 精簡：</Text>}{shown} {b.panel === 'levels' ? '▴' : '▾'}
           </Button>
           {button('skills-direct', '技能', () => b.panel === 'skills' ? closePanel() : openPanel('skills'))}
           <Button key="details" label="⋯" plain onPress={() => (b.panel === 'tools' || b.panel === 'skills' ? closePanel() : openPanel('tools'))} />
@@ -643,16 +646,28 @@ export const register: Register = (on, options) => {
       const available = Math.max(1, e.props.maxRows - reserve)
       if (!items.length) return <Text dimColor>沒有符合的技能</Text>
       if (narrow || rows * (most + 3) + rows - 1 > available) {
+        // In a short split pane a separate pager would consume the last row.
+        const inline = available < 2 && items.length > 1
         const count = Math.max(1, available - 1)
         const pages = Math.ceil(items.length / count)
         const page = Math.min(b.page ?? 0, pages - 1)
         const go = (to: number) => update($, band, x => ({ ...x, page: to }))
+        if (inline) {
+          const x = items[page]!
+          return (
+            <Box key={key} width={width} flexDirection="row" gap={1}>
+              {button('prev-page', '‹', () => go((page + pages - 1) % pages))}
+              {x.onPress ? button(x.button ?? x.key, x.label, x.onPress) : <Text dimColor>{x.label}</Text>}
+              {button('next-page', '›', () => go((page + 1) % pages))}
+            </Box>
+          )
+        }
         const short: Record<string,string> = { auto:'依任務決定', off:'不刻意精簡', lite:'提供精簡建議', full:'最小必要實作', ultra:'先評估必要性' }
         return (
           <Box key={key} width={width} flexDirection="column">
             {items.slice(page * count, (page + 1) * count).map(x => x.onPress
-              ? button(x.button ?? x.key, short[x.label] ? x.text + ' · ' + short[x.label] : x.text, x.onPress, x.dim)
-              : <Text key={x.key} dimColor>{x.text}（不能直接執行）</Text>)}
+              ? button(x.button ?? x.key, !tiny && short[x.label] ? x.text + ' · ' + short[x.label] : x.text, x.onPress, x.dim)
+              : <Text key={x.key} dimColor>{tiny ? x.label + '（說明）' : x.text + '（不能直接執行）'}</Text>)}
             {pages > 1 && <Box flexDirection="row" gap={1}>
               {button('prev-page', '上一頁', () => go((page + pages - 1) % pages))}
               <Text>{page + 1}/{pages}</Text>
@@ -804,7 +819,7 @@ export const register: Register = (on, options) => {
     // One panel at a time: with the skills over the tools the band outgrew its rows and scrolled the line away.
     if (!panel) return stack(bandLine)
     return stack(
-      <Box flexDirection="column" gap={1} width={width}>
+      <Box flexDirection="column" gap={shortPanel ? 0 : 1} width={width}>
         {panel}
         {bandLine}
       </Box>,

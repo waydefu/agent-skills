@@ -1063,3 +1063,52 @@ test('explicit route preview is advisory, scoped and searchable', async ($,on) =
   expect(await run('')).toContain('尚無')
   await ui.unmount()
 })
+
+// The host owns both sidebars. Redraw the same mounted panel with the remaining
+// content area, including a move between displays while the menu stays open.
+test('sidebars, rotation and external display keep the current menu usable', async ($,on) => {
+  mock.clock(on)
+  mock.store(on)
+  const displays = [
+    { name:'portrait', columns:48, rows:16, left:12, right:12 },
+    { name:'landscape', columns:108, rows:6, left:24, right:28 },
+    { name:'external', columns:200, rows:24, left:36, right:44 },
+  ]
+  for (const surface of ['desktop','terminal'] as const) {
+    const ui = await $.ui.mount({ plugin:'agent-skills',surface,...BAND })
+    await tap(ui,'skills-direct')
+    await ui.select({key:'category',value:'規劃'})
+    for (const d of displays) {
+      for (const [left,right] of [[0,0],[d.left,0],[0,d.right],[d.left,d.right]]) {
+        const width = d.columns - left - right
+        await ui.redraw({...BAND.props,bodyColumns:width,maxRows:d.rows,scroll:{offset:0,bodyRows:d.rows}})
+        expect(await ui.find({key:'band-line'})).toMatchObject({props:{width}})
+        expect(await ui.find({key:'category'})).toMatchObject({props:{value:'規劃'}})
+        const list = await ui.find({key:'skill-list'}) as {props:{flexDirection:string};children:unknown[]}
+        if (d.rows <= 6 || width < 64) {
+          if (d.rows <= 6) {
+            expect(list.props.flexDirection).toBe('row')
+            expect(await ui.find({key:'next-page'})).toBeDefined()
+          } else {
+            expect(list.props.flexDirection).toBe('column')
+            expect(list.children.length).toBeLessThanOrEqual(d.rows - 4)
+          }
+        }
+        expect(await ui.find({key:'back'})).toBeDefined()
+        expect(await ui.find({key:'skills-direct'})).toBeDefined()
+      }
+    }
+    await ui.redraw({...BAND.props,bodyColumns:36,maxRows:6})
+    await tap(ui,'next-page')
+    expect(await ui.find({key:'run-design-and-plan'})).toBeDefined()
+    await ui.redraw({...BAND.props,bodyColumns:180,maxRows:24})
+    expect(await ui.find({key:'run-execute-plan'})).toBeDefined()
+    await tap(ui,'back')
+    await ui.redraw({...BAND.props,bodyColumns:24,maxRows:6})
+    expect(await ui.find({key:'catalog'})).toBeDefined()
+    await tap(ui,'mode')
+    expect(await ui.find({key:'mode-auto'})).toBeDefined()
+    await tap(ui,'mode')
+    await ui.unmount()
+  }
+})
