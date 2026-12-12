@@ -812,10 +812,16 @@ test('a portrait-narrow band keeps every tool and every level on screen', async 
   mock.store(on)
   for (const width of [36, 50, 160]) {
     const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
+    // In a narrow band a panel is fewer cards a page; every one is still reached by turning pages.
+    const reach = async (key: string) => {
+      for (let i = 0; i < 6 && !(await ui.find({ key })) && (await ui.find({ key: 'next-page' })); i++) await ui.press({ key: 'next-page' })
+      expect(await ui.find({ key }), `${key} at ${width}`).toBeDefined()
+    }
     await tap(ui, 'details')
-    for (const key of ['details', 'board', 'update', 'copy']) expect(await ui.find({ key })).toBeDefined()
+    expect(await ui.find({ key: 'details' })).toBeDefined()
+    for (const key of ['board', 'update', 'copy']) await reach(key)
     await tap(ui, 'mode')
-    for (const key of ['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra']) expect(await ui.find({ key })).toBeDefined()
+    for (const key of ['mode-auto', 'mode-off', 'mode-lite', 'mode-full', 'mode-ultra']) await reach(key)
     await tap(ui, 'mode')
     expect(await ui.find({ key: 'copy' })).toBeUndefined()
     await ui.unmount()
@@ -886,8 +892,8 @@ test('every button is plain: what is in force is bold with a check, not a fill t
       // The whole card is the target, so it has no button inside; the cards of a panel share one height.
       const rows = new Set<unknown>()
       for (const id of ['agent-router', 'design-and-plan', 'execute-plan']) rows.add(((await ui.find({ key: `run-${id}` })) as Node).props?.props)
-      // Every card has exactly two hint lines, whatever its hint.
-      expect([...rows].map(p => (p as { lines: string[] }).lines.length)).toEqual([2, 2, 2])
+      // The cards of a panel have the same number of hint lines, whatever their hints: one where the cards are wide.
+      expect([...rows].map(p => (p as { lines: string[] }).lines.length)).toEqual([1, 1, 1])
     } else {
       // Each cell is a card: a faint round frame that lights under the pointer, its title the one button, the hint text.
       const card = (await ui.find({ key: 'skill-design-and-plan' })) as Node
@@ -905,7 +911,8 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     const widths = new Set<unknown>()
     for (const id of ['agent-router', 'design-and-plan', 'execute-plan'])
       widths.add(((await ui.find({ key: desktop ? `run-${id}` : `skill-${id}` })) as Node).props?.width)
-    expect([...widths]).toEqual([Math.floor(120 / 5) - 2])
+    // Three cards share the whole line.
+    expect([...widths]).toEqual([Math.floor((120 - 2) / 3)])
     // Above the skills only the category (and a pager when the category has more than a line of cards).
     expect(await ui.find({ type: 'Text', text: /點一格把指令填入輸入框/ })).toBeUndefined()
     expect(await ui.find({ key: 'category' })).toBeDefined()
@@ -923,7 +930,8 @@ test('panels open above the line, so the line and the button just pressed stay p
   type Node = { props: Record<string, unknown>; children: { props: { key?: string } }[] }
   const keys = (n: Node) => n.children.map(c => c.props.key)
   for (const width of [40, 200]) {
-    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width } })
+    // 40 columns and 9 rows: too short for cards, so the plain list.
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: width, ...(width === 40 ? { maxRows: 9 } : {}) } })
     // The band's own column, inside the slot's.
     const band = async () => ((await ui.find({ type: 'Box' })) as { children: Node[] }).children[0] as Node
     await tap(ui, 'details')
@@ -938,9 +946,9 @@ test('panels open above the line, so the line and the button just pressed stay p
     }
     // Equal cells across the band, a button over what it does.
     expect(keys(tools)).toEqual(['copy', 'board', 'update'])
-    expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', width })
+    expect(tools.props).toMatchObject({ flexDirection: 'row', flexWrap: 'nowrap', width })
     const cell = (tools.children[0] as unknown as Node).props
-    expect(cell).toMatchObject({ width: Math.max(14, Math.floor(width / 5) - 2) })
+    expect(cell).toMatchObject({ width: Math.floor((width - 2) / 3) })
     expect(cell.flexGrow).toBeUndefined()
     await tap(ui, 'skills-direct')
     expect(keys(await band())).toEqual(['skills', 'band-line'])
@@ -1101,15 +1109,8 @@ test('sidebars, rotation and external display keep the current menu usable', asy
         expect(await ui.find({key:'band-line'})).toMatchObject({props:{width}})
         expect(await ui.find({key:'category'})).toMatchObject({props:{value:'規劃'}})
         const list = await ui.find({key:'skill-list'}) as {props:{flexDirection:string};children:unknown[]}
-        if (d.rows <= 6 || width < 64) {
-          if (d.rows <= 6) {
-            expect(list.props.flexDirection).toBe('row')
-            expect(await ui.find({key:'next-page'})).toBeDefined()
-          } else {
-            expect(list.props.flexDirection).toBe('column')
-            expect(list.children.length).toBeLessThanOrEqual(d.rows - 4)
-          }
-        }
+        expect(list.props.flexDirection).toBe('row')
+        if (d.rows <= 6) expect(await ui.find({key:'next-page'})).toBeDefined()
         expect(await ui.find({key:'skills-direct'})).toBeDefined()
       }
     }
@@ -1129,126 +1130,122 @@ test('sidebars, rotation and external display keep the current menu usable', asy
   }
 })
 
-// One card in every panel and every skill category: the same width, a title over exactly two hint lines, one line of
-// cards a page. A category with more cards than a line turns pages, still as cards, with its pager in the header, so
-// the panel is as tall as any other. Nothing here depends on alerts or on how long a hint is.
-test('every panel and every skill category draws one card size, one line a page', async ($, on) => {
-  mock.clock(on)
-  mock.store(on)
-  type Card = { type?: string; props: { key?: string; width?: number; flexGrow?: number; props?: { lines: string[] } }; children?: Card[] }
-  const cards = (n: Card | undefined, out: Card[] = []): Card[] => {
-    if (!n) return out
-    if (n.type === 'Client') out.push(n)
-    for (const c of n.children ?? []) cards(c, out)
-    return out
-  }
-  // The person's desktop: about 110 columns and 12 rows.
-  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND, props: { ...BAND.props, bodyColumns: 110, maxRows: 12 } })
-  const sizes = new Set<string>()
-  const look = async (key: string, count: number) => {
-    const found = cards((await ui.find({ key })) as Card)
-    expect(found.length).toBe(count)
-    for (const c of found) {
-      sizes.add(`${c.props.width}x${c.props.props!.lines.length}`)
-      expect(c.props.flexGrow).toBeUndefined()
-    }
-    return found.map(c => c.props.key)
-  }
-  await tap(ui, 'mode')
-  await look('levels', 5)
-  expect(await ui.find({ key: 'next-page' })).toBeUndefined()
-  await tap(ui, 'details')
-  await look('tools', 3)
-  await tap(ui, 'skills-direct')
-  for (const category of new Set(CATALOG.map(s => s.category))) {
-    await ui.select({ key: 'category', value: category })
-    const all = CATALOG.filter(s => s.category === category)
-    const first = await look('skill-list', Math.min(5, all.length))
-    const head = JSON.stringify(await ui.find({ key: 'skills-head' }))
-    expect(head.includes('next-page')).toBe(all.length > 5)
-    if (all.length > 5) {
-      // The second page: the rest, the same cards, and back round to the first.
-      await ui.press({ key: 'next-page' })
-      const second = await look('skill-list', all.length - 5)
-      expect([...first, ...second]).toEqual(all.map(s => `run-${s.id}`))
-      await ui.press({ key: 'next-page' })
-      expect(await look('skill-list', 5)).toEqual(first)
-    }
-  }
-  expect([...sizes]).toEqual([`${Math.floor(110 / 5) - 2}x2`])
-  await ui.unmount()
-})
-
-// Portrait, landscape and an external display, each with no sidebar, the left one, the right one and both: in every
-// one of them every panel and every skill category keeps the rule. Where cards fit (76 columns and 10 rows) they are
-// one size with two hint lines on one line a page; elsewhere every panel is the plain list. Either way every level,
-// tool and skill can be reached by turning pages.
+// The sizes the F8 really gives the band, read with /task-band size on 2026-12-12: 30 to 162 columns across portrait,
+// landscape and either or both sidebars, always 12 rows. At every one of them every panel and every skill category
+// is cards: as many a line as fit (five at most), sharing the whole width, pages of equal size, one number of hint
+// lines in a panel, and every level, tool and skill reached by turning pages.
 {
-  type N = { type?: string; props: { key?: string; width?: number; props?: { lines: string[] } }; children?: N[] }
+  type N = { type?: string; props: { key?: string; width?: number; borderStyle?: string; props?: { lines: string[] } }; children?: N[] }
   const walk = (n: N | undefined, hit: (n: N) => void) => {
     if (!n || typeof n !== 'object') return
     hit(n)
     for (const c of n.children ?? []) walk(c, hit)
   }
-  const displays = [
-    { name: 'portrait', columns: 48, rows: 16, left: 12, right: 12 },
-    { name: 'landscape', columns: 108, rows: 6, left: 24, right: 28 },
-    { name: 'landscape, keyboard hidden', columns: 150, rows: 12, left: 28, right: 40 },
-    { name: 'external', columns: 200, rows: 24, left: 36, right: 44 },
-  ]
-  const panels: { open: string; key: string; category?: string; want: string[] }[] = [
-    { open: 'mode', key: 'levels', want: ['auto', 'off', 'lite', 'full', 'ultra'].map(m => `mode-${m}`) },
-    { open: 'details', key: 'tools', want: ['copy', 'board', 'update'] },
+  const panels: { open: string; key: string; category?: string; want: string[]; all: number }[] = [
+    { open: 'mode', key: 'levels', want: ['auto', 'off', 'lite', 'full', 'ultra'].map(m => `mode-${m}`), all: 5 },
+    { open: 'details', key: 'tools', want: ['copy', 'board', 'update'], all: 3 },
     ...[...new Set(CATALOG.map(s => s.category))].map(category => ({
       open: 'skills-direct',
       key: 'skill-list',
       category,
       want: CATALOG.filter(s => s.category === category && s.runnable).map(s => `run-${s.id}`),
+      all: CATALOG.filter(s => s.category === category).length,
     })),
   ]
+  const MEASURED = [30, 60, 72, 102, 128, 149, 162]
   for (const surface of ['desktop', 'terminal'] as const)
-    for (const d of displays)
-      test(`${d.name} on the ${surface}, with either or both sidebars: one rule for every panel`, async ($, on) => {
-        mock.clock(on)
-        mock.store(on)
-        const wide = surface === 'desktop' ? 1.7 : 2
-        const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
-        for (const [left, right] of [[0, 0], [d.left, 0], [0, d.right], [d.left, d.right]] as const) {
-          const width = d.columns - left - right
-          const where = `${surface} ${d.name} ${width}x${d.rows}`
-          await ui.redraw({ ...BAND.props, bodyColumns: width, maxRows: d.rows, scroll: { offset: 0, bodyRows: d.rows } })
-          const cardsFit = width >= 76 && d.rows >= 10
-          const perLine = Math.max(1, Math.min(5, Math.floor(width / (Math.ceil(7 * wide) + 8))))
-          const sizes = new Set<string>()
-          for (const p of panels) {
-            if (!(await ui.find({ key: p.key }))) await tap(ui, p.open)
-            if (p.category) await ui.select({ key: 'category', value: p.category })
-            const seen = new Set<string>()
-            // Turn every page once; a panel has at most as many pages as it has cells.
-            for (let i = 0; i < 12; i++) {
-              const cards: N[] = []
-              walk((await ui.find({ key: p.key })) as N, n => {
-                if (n.props?.key && p.want.includes(n.props.key)) seen.add(n.props.key)
-                if (n.type === 'Client' || n.props?.borderStyle === 'round') cards.push(n)
-              })
-              if (cardsFit) {
-                expect(cards.length, where + ' ' + (p.category ?? p.key)).toBeGreaterThan(0)
-                expect(cards.length).toBeLessThanOrEqual(perLine)
-                for (const c of cards) sizes.add(`${c.props.width}`)
-                if (surface === 'desktop') for (const c of cards) expect(c.props.props!.lines.length).toBe(2)
-              } else expect(cards.length, where + ' ' + (p.category ?? p.key)).toBe(0)
-              if (!(await ui.find({ key: 'next-page' }))) break
-              await ui.press({ key: 'next-page' })
-            }
-            expect([...seen].sort(), where + ' ' + (p.category ?? p.key)).toEqual([...p.want].sort())
+    test(`the cards adapt to every width measured on the F8 (${surface}): full width, equal pages, nothing unreachable`, async ($, on) => {
+      mock.clock(on)
+      mock.store(on)
+      const minCard = surface === 'desktop' ? 19 : 20
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+      for (const width of MEASURED) {
+        await ui.redraw({ ...BAND.props, bodyColumns: width, maxRows: 12, scroll: { offset: 0, bodyRows: 12 } })
+        const perLine = Math.max(1, Math.min(5, Math.floor((width + 1) / (minCard + 1))))
+        // What the device showed: one card a line with both sidebars open in portrait, five with none in landscape.
+        if (surface === 'desktop') expect(perLine).toBe({ 30: 1, 60: 3, 72: 3, 102: 5, 128: 5, 149: 5, 162: 5 }[width]!)
+        for (const p of panels) {
+          const where = `${surface} ${width} ${p.category ?? p.key}`
+          if (!(await ui.find({ key: p.key }))) await tap(ui, p.open)
+          if (p.category) await ui.select({ key: 'category', value: p.category })
+          const seen = new Set<string>()
+          const pageSizes: number[] = []
+          const hintLines = new Set<number>()
+          const firsts = new Set<string>()
+          for (let i = 0; i < 12; i++) {
+            const cards: N[] = []
+            walk((await ui.find({ key: p.key })) as N, n => {
+              if (n.props?.key && p.want.includes(n.props.key)) seen.add(n.props.key)
+              if (n.type === 'Client' || n.props?.borderStyle === 'round') cards.push(n)
+            })
+            expect(cards.length, where).toBeGreaterThan(0)
+            // The pager goes round: back at the first page, every page has been seen.
+            if (firsts.has(cards[0]!.props.key!)) break
+            firsts.add(cards[0]!.props.key!)
+            expect(cards.length, where).toBeLessThanOrEqual(perLine)
+            pageSizes.push(cards.length)
+            // One width on the line, no narrower than a card can be, and the line is the band's whole width: what is
+            // left over is less than a column a card.
+            const widths = new Set(cards.map(c => c.props.width!))
+            expect(widths.size, where).toBe(1)
+            const w = [...widths][0]!
+            expect(w, where).toBeGreaterThanOrEqual(minCard)
+            const used = cards.length * w + cards.length - 1
+            expect(used, where).toBeLessThanOrEqual(width)
+            expect(width - used, where).toBeLessThan(cards.length)
+            if (surface === 'desktop') for (const c of cards) hintLines.add(c.props.props!.lines.length)
+            if (!(await ui.find({ key: 'next-page' }))) break
+            await ui.press({ key: 'next-page' })
           }
-          // One card width across the levels, the tools and all eight categories.
-          if (cardsFit) expect([...sizes], where).toEqual([`${Math.max(14, Math.floor(width / perLine) - 2)}`])
-          // The line and its three buttons are always there.
-          for (const key of ['band-line', 'mode', 'skills-direct', 'details']) expect(await ui.find({ key }), where).toBeDefined()
+          expect([...seen].sort(), where).toEqual([...p.want].sort())
+          // Every card of the panel is on exactly one page, and the pages are of equal size (seven: four and three).
+          expect(pageSizes.reduce((a, c) => a + c, 0), where).toBe(p.all)
+          expect(Math.max(...pageSizes) - Math.min(...pageSizes), where).toBeLessThanOrEqual(1)
+          expect(pageSizes.length, where).toBe(Math.ceil(p.all / perLine))
+          if (surface === 'desktop') {
+            expect(hintLines.size, where).toBe(1)
+            expect([1, 2], where).toContain([...hintLines][0]!)
+          }
         }
-        await ui.unmount()
-      })
+        for (const key of ['band-line', 'mode', 'skills-direct', 'details']) expect(await ui.find({ key }), `${surface} ${width}`).toBeDefined()
+      }
+      await ui.unmount()
+    })
+
+  // Cards need a card's width and the rows to hold one: 10, or 12 where the narrow band's line wraps. Under either,
+  // every panel is the plain list, and everything is still reached.
+  test('too narrow for one card, or too short, every panel is the plain list', async ($, on) => {
+    mock.clock(on)
+    mock.store(on)
+    const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...BAND })
+    const cases: [number, number, boolean][] = [
+      [18, 12, false], [19, 12, true],
+      [75, 11, false], [75, 12, true],
+      [76, 9, false], [76, 10, true],
+      [162, 9, false], [162, 10, true],
+    ]
+    for (const [width, rows, cardsFit] of cases) {
+      await ui.redraw({ ...BAND.props, bodyColumns: width, maxRows: rows, scroll: { offset: 0, bodyRows: rows } })
+      for (const p of panels) {
+        const where = `${width}x${rows} ${p.category ?? p.key}`
+        if (!(await ui.find({ key: p.key }))) await tap(ui, p.open)
+        if (p.category) await ui.select({ key: 'category', value: p.category })
+        const seen = new Set<string>()
+        for (let i = 0; i < 12; i++) {
+          let cards = 0
+          walk((await ui.find({ key: p.key })) as N, n => {
+            if (n.props?.key && p.want.includes(n.props.key)) seen.add(n.props.key)
+            if (n.type === 'Client') cards++
+          })
+          expect(cards > 0, where).toBe(cardsFit)
+          if (!(await ui.find({ key: 'next-page' }))) break
+          await ui.press({ key: 'next-page' })
+        }
+        expect([...seen].sort(), where).toEqual([...p.want].sort())
+      }
+    }
+    await ui.unmount()
+  })
 }
 
 test('/task-band size reports the space the host gave the band, at each change', async ($, on) => {
