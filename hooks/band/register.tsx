@@ -844,7 +844,9 @@ export const register: Register = (on, options) => {
             key: `skill-${sk.id}`,
             button: `run-${sk.id}`,
             label: sk.zh,
-            text: preview?.skills.includes(sk.id) ? '建議 · ' + sk.zh : sk.zh,
+            // A skill the route preview suggests gets a dot, not a prefix: a longer title wrapped and made its card taller.
+            text: sk.zh,
+            ...(preview?.skills.includes(sk.id) ? { dot: 'warning' } : {}),
             ...(sk.runnable ? { bold: true, color: 'suggestion' } : { dim: true }),
             hint: sk.hint,
             ...(sk.runnable ? { onPress: () => fillSkill(sk.id) } : {}),

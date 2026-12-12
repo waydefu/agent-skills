@@ -46,6 +46,9 @@ assert.equal(tasksFrom(m.upsertCsv('\n',row)).length,1)
   assert.equal(hints.length, CATALOG.length + 5 + 4)
   for (const hint of hints) for (const wide of [1.7, 2])
     assert.ok(m.wrapText(hint, Math.ceil(7 * wide), wide).length <= 2, 'hint too long for two lines: ' + hint)
+  // A title, with the dot a suggested skill gets, stays on one line of the narrowest card (its hint columns and two more).
+  for (const s of CATALOG) for (const wide of [1.7, 2])
+    assert.equal(m.wrapText('● ' + s.zh, Math.ceil(7 * wide) + 2, wide).length, 1, 'title too long for a card: ' + s.zh)
 }
 console.log('Band metrics OK')
 
