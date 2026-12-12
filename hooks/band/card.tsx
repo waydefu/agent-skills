@@ -40,8 +40,10 @@ const Card: ClientModule<CardProps, CardState> = (p, surface) => {
   return (
     <Box
       flexDirection="column"
-      // As wide as the region laid out for it: left to grow, the frame ran past the region and lost its right edge.
-      {...(surface.columns > 0 ? { width: surface.columns } : { flexGrow: 1 })}
+      // One column narrower than the region laid out for it: left to grow, or as wide as the region, the frame's
+      // right side was drawn past the region's edge and cut off (seen on the F8 desktop, 2026-12-12: the corners
+      // showed and the line between them did not).
+      {...(surface.columns > 1 ? { width: surface.columns - 1 } : { flexGrow: 1 })}
       borderStyle="round"
       {...(lit ? { borderColor: 'suggestion' } : { borderDimColor: true })}
       paddingX={1}
