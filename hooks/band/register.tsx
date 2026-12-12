@@ -638,14 +638,13 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
-    // A panel is one line of equal cells from the left, each a button over what it does. The hint comes cut into
+    // A panel is one line of equal cells across the band, each a button over what it does. The hint comes cut into
     // lines here: left to wrap
     // by itself, a short Chinese hint, which the desktop draws wider than it measures, stayed on one line and ran into
     // the next cell.
     // shortcut: a Chinese character is two terminal columns and about 1.7 of a desktop's (measured on F8); two columns
     // to spare keep a line the font draws a little wider, or one ending in kept punctuation, inside its cell.
     const wide = e.surface === 'desktop' ? 1.7 : 2
-    const cellW = (n: number) => Math.max(14, Math.floor(width / n) - 2)
     // At most five cells a line. Each cell is a card: a faint frame, the name, what it does
     // below in plain text; the frame takes the accent color under the pointer (a fill washed the text out).
     // On the desktop a card is a Client (./card.tsx), so a click anywhere on it presses it: a desktop Button holds one
@@ -659,23 +658,28 @@ export const register: Register = (on, options) => {
         </Text>
       </Text>
     )
-    // One card in every panel: a title over two lines of hint, so a panel is the same height whatever it holds, and
-    // nothing about it is estimated. Hints are written to fit two lines (tests/band-core checks each one); one that
-    // still runs over is cut with an ellipsis. Cards per line follow the band's width (five where a card holds seven
-    // Chinese characters a line), never the panel, so every panel and every skill category draws the same card;
-    // more cards than a line holds turn pages, still as cards.
+    // The cards follow the width the host gives, the one thing that changes on a device: measured on the F8 with
+    // /task-band size (2026-12-12), 30 to 162 columns across portrait, landscape and either or both sidebars, always
+    // 12 rows. As many cards a line as fit at the narrowest a card can be (seven Chinese characters of hint a line),
+    // five at most; the cards of a line share its whole width, so nothing is left empty on the right. More cards
+    // than a line holds turn pages, in pages of equal size (seven are four and three). A hint takes one line or two,
+    // whichever the panel's narrowest card needs; hints are written to fit two (tests/band-core checks each one).
     const HINT_LINES = 2
-    const perLine = Math.max(1, Math.min(5, Math.floor(width / (Math.ceil(7 * wide) + 8))))
-    const w = cellW(perLine)
-    // A card line is 5 rows; with the skill header, a pager, the gap and a line that may wrap, 10 rows always hold
-    // it. Below that, or in a narrow band, every panel is the plain paged list.
-    const plain = narrow || e.props.maxRows < 10
+    // A desktop card's frame is a column narrower than its region (see card.tsx), so its hint has a column less.
+    const cardPad = e.surface === 'desktop' ? 7 : 6
+    const minCard = Math.ceil(7 * wide) + cardPad
+    const perLine = Math.max(1, Math.min(5, Math.floor((width + 1) / (minCard + 1))))
+    const cardW = (count: number) => Math.floor((width - (count - 1)) / count)
+    // A card line is at most 5 rows; with the skill header, a pager, the gap and the line, 10 rows hold it, and 12
+    // where a narrow band wraps its line. Below that, or narrower than one card, every panel is the plain paged list.
+    const plain = width < minCard || e.props.maxRows < (narrow ? 12 : 10)
     const go = (to: number) => update($, band, x => ({ ...x, page: to }))
+    // In a narrow band the pager is arrows, so it shares the skill header's line with the category.
     const pagerOf = (key: string, page: number, pages: number) => (
       <Box key={`${key}-pager`} flexDirection="row" gap={1}>
-        {button('prev-page', '上一頁', () => go((page + pages - 1) % pages))}
+        {button('prev-page', narrow && !plain ? '‹' : '上一頁', () => go((page + pages - 1) % pages))}
         <Text>{page + 1}/{pages}</Text>
-        {button('next-page', '下一頁', () => go((page + 1) % pages))}
+        {button('next-page', narrow && !plain ? '›' : '下一頁', () => go((page + 1) % pages))}
       </Box>
     )
     // The cells of a panel, and its pager when it has more than one page of cards (the caller places it).
@@ -715,13 +719,23 @@ export const register: Register = (on, options) => {
         }
       }
       const pages = Math.ceil(items.length / perLine)
+      // Pages of equal size, so a panel's cards are about one width on every page: the first pages hold one more
+      // when the cards do not divide evenly (seven in threes are three, two and two).
+      const per = Math.ceil(items.length / pages)
       const page = Math.min(b.page ?? 0, pages - 1)
-      const shownCells = items.slice(page * perLine, (page + 1) * perLine)
-      // The frame and its padding take four columns of the cell; two more to spare for the hint (see wide).
+      const full = items.length % pages || pages
+      const start = page * per - Math.max(0, page - full)
+      const shownCells = items.slice(start, start + (page < full ? per : per - 1))
+      const w = cardW(shownCells.length)
+      // The frame and its padding take four columns of the cell (five on the desktop); two more to spare for the
+      // hint (see wide).
+      const wrapped = (x: Cell, cell: number) => wrapText(x.hint, cell - cardPad, wide)
+      // Every card of the panel, on every page, has as many hint lines as its fullest page's longest hint needs.
+      const hintLines = Math.min(HINT_LINES, Math.max(1, ...items.map(x => wrapped(x, cardW(per)).length)))
       const hintOf = (x: Cell) => {
-        const all = wrapText(x.hint, w - 6, wide)
-        const cut = all.length > HINT_LINES ? [...all.slice(0, HINT_LINES - 1), all[HINT_LINES - 1]!.slice(0, -1) + '…'] : all
-        return [...cut, ...Array<string>(HINT_LINES - cut.length).fill('')]
+        const all = wrapped(x, w)
+        const cut = all.length > hintLines ? [...all.slice(0, hintLines - 1), all[hintLines - 1]!.slice(0, -1) + '…'] : all
+        return [...cut, ...Array<string>(hintLines - cut.length).fill('')]
       }
       const pager = pages > 1 ? pagerOf(key, page, pages) : undefined
       if (e.surface === 'desktop' && 'Client' in els) {
@@ -730,7 +744,7 @@ export const register: Register = (on, options) => {
         return {
           pager,
           view: (
-            <Box key={key} {...line} alignItems="flex-start" gap={1} width={width}>
+            <Box key={key} {...line} flexWrap="nowrap" alignItems="flex-start" gap={1} width={width}>
               {shownCells.map(x => (
                 <Client
                   key={x.button ?? x.key}
@@ -755,7 +769,7 @@ export const register: Register = (on, options) => {
       return {
         pager,
         view: (
-          <Box key={key} {...line} alignItems="stretch" gap={1} width={width}>
+          <Box key={key} {...line} flexWrap="nowrap" alignItems="stretch" gap={1} width={width}>
             {shownCells.map(x => (
               <Box
                 key={x.key}
