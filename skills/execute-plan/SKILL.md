@@ -4,7 +4,7 @@ description: Execute approved plans with a bounded progress ledger and risk-base
 license: MIT
 metadata:
   zh: "照計畫執行"
-  zh-hint: "照已核准的計畫執行，記錄進度並依風險分派代理"
+  zh-hint: "照核准的計畫執行並記錄進度"
   category: "規劃"
 ---
 

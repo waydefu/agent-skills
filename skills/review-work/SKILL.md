@@ -4,7 +4,7 @@ description: Coordinate one spec-and-quality review and evaluate reviewer feedba
 license: MIT
 metadata:
   zh: "規格品質審查"
-  zh-hint: "安排一次規格與品質審查，並評估審查意見"
+  zh-hint: "安排規格與品質審查並評估意見"
   category: "審查與驗證"
 ---
 

@@ -4,7 +4,7 @@ description: After a root cause is confirmed, investigate related defects withou
 license: MIT
 metadata:
   zh: "找同類缺陷"
-  zh-hint: "確認根因後，找出同一類的其他缺陷"
+  zh-hint: "確認根因後找同類的其他缺陷"
   category: "除錯"
 ---
 

@@ -4,7 +4,7 @@ description: Initialize, audit, upgrade, reconcile or simplify governance for a 
 license: MIT
 metadata:
   zh: "倉庫治理設定"
-  zh-hint: "建立、稽核或簡化個人公開倉庫的治理"
+  zh-hint: "建立、稽核或簡化倉庫治理"
   category: "倉庫治理"
 ---
 

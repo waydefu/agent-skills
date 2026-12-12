@@ -4,7 +4,7 @@ description: Design, redesign, polish or critique web visual identity, typograph
 license: MIT
 metadata:
   zh: "網頁設計"
-  zh-hint: "網頁介面的視覺、排版、響應式與無障礙"
+  zh-hint: "網頁視覺、排版、響應與無障礙"
   category: "網頁與寫作"
 ---
 

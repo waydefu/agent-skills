@@ -4,7 +4,7 @@ description: Plan and verify compatibility-preserving contract, schema or data m
 license: MIT
 metadata:
   zh: "安全遷移"
-  zh-hint: "規劃並驗證不破壞相容性的介面、結構或資料遷移"
+  zh-hint: "規劃並驗證不破壞相容的遷移"
   category: "Git 與 CI"
 ---
 

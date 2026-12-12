@@ -6,7 +6,7 @@ description: >
   "ponytail impact".
 metadata:
   zh: "精簡省了多少"
-  zh-hint: "顯示精簡模式實測省下的程式碼、花費與時間"
+  zh-hint: "實測省下多少程式、花費與時間"
   category: "精簡模式"
 ---
 
