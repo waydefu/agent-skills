@@ -1044,7 +1044,6 @@ test('short desktop and terminal use operable compact controls and return to too
     expect(await ui.find({key:'run-ponytail'})).toBeUndefined()
     expect(await ui.find({type:'Text',text:/精簡程度/})).toBeDefined()
     await tap(ui,'next-page')
-    await tap(ui,'next-page')
     expect(await ui.find({key:'run-ponytail-review'})).toBeDefined()
     await tap(ui,'prev-page')
     await tap(ui,'details')

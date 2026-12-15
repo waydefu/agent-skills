@@ -1,6 +1,6 @@
 ---
 name: design-and-plan
-description: "Resolve material design decisions and plan nontrivial engineering work before writing code: state the understanding, options with trade-offs, a recommendation and the plan. Use when the user asks how something should be done or wants a plan first. Trigger on 規劃, 計畫, 方案, 怎麼做, 你打算, 先說你的理解, 先不要動手."
+description: "Resolve material design decisions and plan nontrivial engineering work before writing code: read existing authority, explain options and trade-offs, confirm decisions that need approval, then record scope, acceptance criteria and verifiable tasks. Use when the user asks how something should be done or wants a plan first. Trigger on 規劃, 計畫, 方案, 怎麼做, 你打算, 先說你的理解, 先不要動手."
 license: MIT
 metadata:
   zh: "設計與規劃"
