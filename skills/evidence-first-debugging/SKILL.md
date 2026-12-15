@@ -1,6 +1,6 @@
 ---
 name: evidence-first-debugging
-description: Debug from reproducible evidence before changing code.
+description: "Debug from reproducible evidence before changing code: trace the failing path, treat any proposed cause as a hypothesis to check, then fix. Use for bugs, crashes, regressions, timeouts and anything that stopped working. Trigger on 壞了, 錯誤, 報錯, 閃退, 當掉, 黑屏, 卡住, 沒反應, 不能用, 跑不起來, 失敗, 為什麼不行."
 license: MIT
 metadata:
   version: "0.1.1"

@@ -1,6 +1,6 @@
 ---
 name: review-work
-description: Coordinate one spec-and-quality review and evaluate reviewer feedback.
+description: "Coordinate one spec-and-quality review and evaluate reviewer feedback before acting on it. Use when a change needs an independent reviewer or review comments must be judged. Trigger on 審查, 找人審, 審查意見, 審查結果."
 license: MIT
 metadata:
   zh: "規格品質審查"

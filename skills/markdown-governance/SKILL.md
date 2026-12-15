@@ -1,6 +1,6 @@
 ---
 name: markdown-governance
-description: Maintain Markdown authority, scoped agent rules, indexes, lifecycle, provenance and context budgets without duplicate instructions.
+description: "Maintain Markdown authority, scoped agent rules, indexes, lifecycle, provenance and context budgets without duplicate instructions. Use when documents pile up, disagree or repeat rules. Trigger on 文件太多, 整合文件, 哪份是正本, 舊文件刪掉, 規則重複, 索引."
 license: MIT
 metadata:
   zh: "文件治理"

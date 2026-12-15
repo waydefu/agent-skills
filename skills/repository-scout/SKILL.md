@@ -1,6 +1,6 @@
 ---
 name: repository-scout
-description: Quickly evaluate an unfamiliar external repository, trace core implementation and judge technical adoption value using pinned source, licensing, evidence and risk. Read-only by default.
+description: "Quickly evaluate an unfamiliar external repository, trace core implementation and judge technical adoption value using pinned source, licensing, evidence and risk. Read-only by default. Trigger on 這個 repo 值得用嗎, 開源專案, 參考實作, 評估外部專案."
 license: MIT
 metadata:
   zh: "評估外部倉庫"

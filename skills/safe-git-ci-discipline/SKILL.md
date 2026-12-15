@@ -1,6 +1,6 @@
 ---
 name: safe-git-ci-discipline
-description: Change Git and CI safely without weakening gates.
+description: "Change Git and CI safely without weakening gates: commits, branches, pushes, pull requests, merges and failing CI. Trigger on commit, 推送, 分支, 合併, 衝突, PR, CI 失敗."
 license: MIT
 metadata:
   version: "0.1.0"
