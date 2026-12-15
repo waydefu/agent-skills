@@ -1,6 +1,6 @@
 ---
 name: verification-integrity
-description: Prove every green signal ran on the intended inputs.
+description: "Prove every green signal ran on the intended inputs: tests, CI, builds, deploys and benchmarks checked against the exact commit, not a stale or partial run. Use before reporting something as passed, verified, deployed or done. Trigger on 驗收, 真的過了嗎, CI 綠了, 測試通過, 部署好了嗎, 結案前確認."
 license: MIT
 metadata:
   version: "0.1.1"

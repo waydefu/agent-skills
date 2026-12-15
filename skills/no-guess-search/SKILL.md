@@ -7,7 +7,8 @@ description: >-
   tool behaviour, version or model; when stuck, unknown, unsure about an API,
   compile flags, headers, ABI, SCM_RIGHTS, host tests, missing includes, or
   any next step that would be invented rather than read. Trigger on 卡住,
-  不要瞎猜, 規劃前, 新標準, 官方, 權威, 過時, look up, search the web.
+  不要瞎猜, 規劃前, 新標準, 官方, 權威, 過時, 上網查, 最新, 最優解,
+  亂試, 只靠記憶, look up, search the web.
 metadata:
   zh: "先查官方文件"
   zh-hint: "卡住或靠外部事實時先查官方"

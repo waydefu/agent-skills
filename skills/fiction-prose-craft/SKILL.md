@@ -1,6 +1,6 @@
 ---
 name: fiction-prose-craft
-description: Improve Chinese fiction prose, diagnose formulaic language, build approved author voice profiles, review style drift and protect plot, character voice, POV and continuity.
+description: "Improve Chinese fiction prose, diagnose formulaic language, build approved author voice profiles, review style drift and protect plot, character voice, POV and continuity. Trigger on 小說, 文筆, 潤稿, 人物口吻, 視角, AI 味."
 license: MIT
 metadata:
   zh: "小說文筆修改"
