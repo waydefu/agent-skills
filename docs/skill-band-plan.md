@@ -18,7 +18,7 @@
 | 介面語言 | 任務列、回覆、看板都是繁體中文；指令名與等級名維持英文 | [`plugins.md`](plugins.md) Task band |
 | 按鈕怎麼執行技能 | 呼叫和使用者打字相同的指令（`$.command.run`），所以技能本身是唯一的邏輯 | `register.tsx` 的 `run` |
 | 指令 | `/task-mode <等級>`、`/task-band [on\|off\|size]` | 同上 |
-| 已註冊的技能 | `skills/` 下 27 個，路由資料在 `router/registry.json`（以技能 id 為鍵） | 目錄與檔案 |
+| 已註冊的技能 | `skills/` 下 24 個（2026-12-15 刪掉三個沒人用的 ponytail 技能），路由資料在 `router/registry.json`（以技能 id 為鍵） | 目錄與檔案 |
 | 資料庫技能 | `library/` 下 33 個，依設計**不安裝、不列出、不路由**，只在需要時依路徑讀 | [`../library/INDEX.md`](../library/INDEX.md) |
 | Claude Code 安裝 | 有 marketplace 與 plugin 的 manifest（`.claude-plugin/`）；實機安裝的資格驗證尚未完成 | [`plugins.md`](plugins.md)、[`references/claude-install-qualification.md`](references/claude-install-qualification.md) |
 | 與上游 Ponytail 並存 | 上游啟用時，本任務列不畫、不寫帳本，`/task-mode` 不生效並會說明 | [`plugins.md`](plugins.md) |
@@ -43,7 +43,7 @@
 | 規劃 | `design-and-plan`、`execute-plan`、`agent-router` |
 | 除錯 | `evidence-first-debugging`、`diagnose-session`、`variant-analysis` |
 | 審查與驗證 | `review-work`、`verification-integrity`、`evidence-first-gate-test-design`、`exhaustive-audit`、`evaluate-skill` |
-| Ponytail | `ponytail`、`ponytail-review`、`ponytail-audit`、`ponytail-debt`、`ponytail-gain`、`ponytail-help`、`ponytail-band` |
+| Ponytail | `ponytail`、`ponytail-review`、`ponytail-audit`、`ponytail-debt` |
 | Git 與 CI | `safe-git-ci-discipline`、`safe-migration` |
 | 倉庫治理 | `repository-governance-bootstrap`、`repository-agent-collaboration`、`markdown-governance` |
 | 搜尋與偵查 | `no-guess-search`、`repository-scout` |
@@ -126,4 +126,4 @@ S1 到 S3 只動本倉庫，可以直接做。S4、S5 會碰使用者的 Claude 
 - `claude plugin` 安裝本機 marketplace 的確切指令與互動行為。
 - plugin 介面能不能把文字填進輸入框而不送出。
 - plugin 能不能安全地更新自己，以及更新後是否要重開會話。
-- 27 個技能各自能不能直接當指令執行（`invoke` 欄位要逐一確認）。
+- 24 個技能各自能不能直接當指令執行（`invoke` 欄位要逐一確認）。

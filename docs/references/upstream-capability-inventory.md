@@ -4,7 +4,7 @@ Static review at Agent Skills `21504f9` for [#18](https://github.com/waydefu/age
 
 | Source capability | Local disposition | Acceptance / limit |
 | --- | --- | --- |
-| Ponytail core, review, audit, debt, gain, help | Six local instruction equivalents | Match scoped outputs; no native command or performance parity claimed. |
+| Ponytail core, review, audit, debt | Four local instruction equivalents; gain, help and band removed 2026-12-15 (unused) | Match scoped outputs; no native command or performance parity claimed. |
 | Ponytail Band and statusline | Reporting guidance; interactive UI deferred | First compare synthetic local totals and distinguish unknown from zero. Then verify a supported interactive host; headless is not equivalent. |
 | Ponytail Board and session import | Deferred | Separate permission for local storage and each export; synthetic UI fixtures, no automatic import. |
 | Ponytail repo map | Not adopted; Serena and text search on demand | A session-start map is truncated to a few names per directory on repositories of 800+ files and missed the files a task touched; see [code graph tools](#code-graph-tools-2026-12-08). |

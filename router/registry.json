@@ -89,21 +89,6 @@
     "path": "skills/ponytail-debt/SKILL.md",
     "audience": "controller"
   },
-  "ponytail-gain": {
-    "source": "Ponytail adaptation",
-    "path": "skills/ponytail-gain/SKILL.md",
-    "audience": "controller"
-  },
-  "ponytail-help": {
-    "source": "Ponytail adaptation",
-    "path": "skills/ponytail-help/SKILL.md",
-    "audience": "controller"
-  },
-  "ponytail-band": {
-    "source": "Ponytail adaptation",
-    "path": "skills/ponytail-band/SKILL.md",
-    "audience": "controller"
-  },
   "variant-analysis": {
     "source": "DMI-derived adaptation",
     "path": "skills/variant-analysis/SKILL.md",

@@ -36,7 +36,7 @@ These are local adaptations, not verbatim upstream skills. [MIT notice](LICENSE-
 
 ## Unified plugin catalog
 
-Six Ponytail command skills plus metrics guidance are local canonical entries. agent-router is the single bootstrap entry, not a task-route capability. ../router/upstream-map.json maps all 15 upstream Superpowers skills and both source pins. Upstream helpers remain references, not duplicate runtime registrations.
+Four Ponytail command skills are local canonical entries; `ponytail-gain`, `ponytail-help` and `ponytail-band` were removed on 2026-12-15 after no session loaded them in a month (the task band shows usage itself). agent-router is the single bootstrap entry, not a task-route capability. ../router/upstream-map.json maps all 15 upstream Superpowers skills and both source pins. Upstream helpers remain references, not duplicate runtime registrations.
 
 ## Peer additions
 

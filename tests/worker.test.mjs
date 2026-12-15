@@ -70,8 +70,8 @@ assert.equal(workerSlice({ phase: 'review', writes: false, risk: 'low', size: 's
 
 // (4) a registry entry without audience fails
 for (const id of Object.keys(registry)) assert.ok(['controller', 'worker', 'both'].includes(registry[id].audience), 'audience missing: ' + id);
-const broken = structuredClone(registry); delete broken['ponytail-gain'].audience;
-assert.throws(() => workerSlice(cases[0], broken), /without valid audience: ponytail-gain/);
+const broken = structuredClone(registry); delete broken['ponytail-debt'].audience;
+assert.throws(() => workerSlice(cases[0], broken), /without valid audience: ponytail-debt/);
 
 for (const bad of [{}, [], null]) assert.throws(() => workerSlice(cases[0], bad), /Expected registry/);
 const short = structuredClone(registry); delete short.ponytail;

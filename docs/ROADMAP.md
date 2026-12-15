@@ -68,7 +68,7 @@ On Linux x86_64/glibc 2.41, 40 fresh processes per candidate with warm OS cache 
 
 - Preview: pinned package and one actual host/version/environment passes install, ordinary prompt routing, task quality, permission denial, second-project rules, update, uninstall and rollback. Verify controller/worker/compaction where applicable. Other hosts remain candidates.
 - Broader release: each advertised host/platform passes applicable checks; provenance, security, reproducible package and release instructions reviewed. Record PASS/FAIL/NOT_RUN/N/A with evidence. No mock-only support claims.
-- Preserve five GPU skills, seven Ponytail entries, five Superpowers adaptations and other local skills. Maintain [source map](../router/upstream-map.json); runtime parity is separate.
+- Preserve five GPU skills, four Ponytail entries (gain, help and band removed 2026-12-15), five Superpowers adaptations and other local skills. Maintain [source map](../router/upstream-map.json); runtime parity is separate.
 - Required CI, CodeQL, independent review and approvals remain binding. Plans grant no dispatch, device, install, publish or premium authorization. No automatic MCP, upstream bootstrap, telemetry, network scan or settings change. Optional tools on demand.
 - GPU owns F8 device rules. The [four-file allowlist](references/poco-f8-ultra.md#gpu-參考資料的讀取範圍) governs external GPU reads; no log/evidence crawl. All devices are in scope; F8 is qualified first.
 - Optimize against comparable correctness and measured cost. No token-to-billing extrapolation; native C/C++/Rust Hook adoption requires evidence and fallback.

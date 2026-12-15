@@ -18,15 +18,9 @@
         "ponytail-debt": [
           "ponytail-debt"
         ],
-        "ponytail-gain": [
-          "ponytail-gain"
-        ],
-        "ponytail-help": [
-          "ponytail-help"
-        ],
-        "ponytail-band": [
-          "ponytail-band"
-        ]
+        "ponytail-gain": [],
+        "ponytail-help": [],
+        "ponytail-band": []
       }
     },
     "superpowers": {
