@@ -379,42 +379,6 @@
     }
   },
   {
-    "name": "help default",
-    "output": {
-      "mode": "off",
-      "workflow": "direct",
-      "skills": [
-        "ponytail-help"
-      ],
-      "phases": [
-        {
-          "phase": "report",
-          "primary": "ponytail-help",
-          "support": []
-        }
-      ],
-      "checks": [],
-      "blockers": [],
-      "independentReview": "conditional",
-      "advisoryOnly": true
-    }
-  },
-  {
-    "name": "metrics default",
-    "output": {
-      "mode": "off",
-      "workflow": "direct",
-      "skills": [],
-      "phases": [],
-      "checks": [],
-      "blockers": [
-        "compatible-band-unavailable"
-      ],
-      "independentReview": "conditional",
-      "advisoryOnly": true
-    }
-  },
-  {
     "name": "debt default",
     "output": {
       "mode": "off",
@@ -426,27 +390,6 @@
         {
           "phase": "report",
           "primary": "ponytail-debt",
-          "support": []
-        }
-      ],
-      "checks": [],
-      "blockers": [],
-      "independentReview": "conditional",
-      "advisoryOnly": true
-    }
-  },
-  {
-    "name": "gain default",
-    "output": {
-      "mode": "off",
-      "workflow": "direct",
-      "skills": [
-        "ponytail-gain"
-      ],
-      "phases": [
-        {
-          "phase": "report",
-          "primary": "ponytail-gain",
           "support": []
         }
       ],

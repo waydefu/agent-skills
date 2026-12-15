@@ -43,7 +43,7 @@
 | 規劃 | `design-and-plan`、`execute-plan`、`agent-router` |
 | 除錯 | `evidence-first-debugging`、`diagnose-session`、`variant-analysis` |
 | 審查與驗證 | `review-work`、`verification-integrity`、`evidence-first-gate-test-design`、`exhaustive-audit`、`evaluate-skill` |
-| Ponytail | `ponytail`、`ponytail-review`、`ponytail-audit`、`ponytail-debt`、`ponytail-gain`、`ponytail-help`、`ponytail-band` |
+| Ponytail | `ponytail`、`ponytail-review`、`ponytail-audit`、`ponytail-debt` |
 | Git 與 CI | `safe-git-ci-discipline`、`safe-migration` |
 | 倉庫治理 | `repository-governance-bootstrap`、`repository-agent-collaboration`、`markdown-governance` |
 | 搜尋與偵查 | `no-guess-search`、`repository-scout` |

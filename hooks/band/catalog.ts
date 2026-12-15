@@ -93,30 +93,9 @@ export const CATALOG: readonly Skill[] = [
     "runnable": true
   },
   {
-    "id": "ponytail-band",
-    "zh": "用量指標",
-    "hint": "用量已直接顯示在任務列",
-    "category": "精簡模式",
-    "runnable": false
-  },
-  {
     "id": "ponytail-debt",
     "zh": "列出技術債",
     "hint": "把 shortcut 註解列成清單",
-    "category": "精簡模式",
-    "runnable": true
-  },
-  {
-    "id": "ponytail-gain",
-    "zh": "精簡省了多少",
-    "hint": "實測省下多少程式、花費與時間",
-    "category": "精簡模式",
-    "runnable": true
-  },
-  {
-    "id": "ponytail-help",
-    "zh": "精簡模式說明",
-    "hint": "說明各等級、技能與可用功能",
     "category": "精簡模式",
     "runnable": true
   },

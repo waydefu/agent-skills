@@ -108,39 +108,12 @@
     }
   },
   {
-    "name": "help default",
-    "facts": {
-      "risk": "low",
-      "size": "single",
-      "budget": "normal",
-      "kind": "help"
-    }
-  },
-  {
-    "name": "metrics default",
-    "facts": {
-      "risk": "low",
-      "size": "single",
-      "budget": "normal",
-      "kind": "metrics"
-    }
-  },
-  {
     "name": "debt default",
     "facts": {
       "risk": "low",
       "size": "single",
       "budget": "normal",
       "kind": "debt"
-    }
-  },
-  {
-    "name": "gain default",
-    "facts": {
-      "risk": "low",
-      "size": "single",
-      "budget": "normal",
-      "kind": "gain"
     }
   },
   {

@@ -26,18 +26,14 @@ function runCases(route,registry) {
     ["skill eval",{kind:"skill"},x=>x.skills.includes("evaluate-skill")],
     ["session privacy",{kind:"session"},x=>x.blockers.includes("session-read-authorization-required")],
     ["session authorized",{kind:"session",readAuthorized:true},x=>x.blockers.length===0&&x.skills.includes("diagnose-session")],
-    ["unsupported metrics",{kind:"metrics"},x=>x.blockers.includes("compatible-band-unavailable")&&!x.skills.includes("ponytail-band")],
-    ["supported metrics",{kind:"metrics",bandAvailable:true},x=>x.skills.includes("ponytail-band")],
-    ["help",{kind:"help"},x=>x.skills.join()==="ponytail-help"],
     ["debt",{kind:"debt"},x=>x.skills.join()==="ponytail-debt"],
-    ["gain",{kind:"gain"},x=>x.skills.join()==="ponytail-gain"],
     ["review feedback",{kind:"feedback"},x=>x.skills.join()==="review-work"],
     ["release approval",{kind:"release",approvalPending:true},x=>x.blockers.includes("approval-pending")&&x.checks.includes("verify-required-authorization")],
     ["review unavailable on subagent route",{kind:"feature",size:"large",budget:"ample",independentTasks:true,agentsAvailable:true},x=>x.workflow==="inline"&&x.blockers.includes("subagent-review-unavailable")]
   ];
   let count=0;
   for(const [name,facts,check] of cases){const out=route({...base,...facts});if(!check(out)||!out.advisoryOnly||out.skills.length!==new Set(out.skills).size||out.skills.some(id=>!Object.hasOwn(registry,id)))throw Error(name+" failed");count++;}
-  for(const input of [null,{}, {...base,risk:"unknown"}, {...base,writes:"true"}, {...base,mode:"fast"}, {...base,unknown:true}]){let rejected=false;try{route(input)}catch(e){rejected=e instanceof TypeError}if(!rejected)throw Error("invalid input accepted");count++;}
+  for(const input of [null,{}, {...base,risk:"unknown"}, {...base,writes:"true"}, {...base,mode:"fast"}, {...base,unknown:true}, {...base,kind:"help"}, {...base,kind:"gain"}, {...base,kind:"metrics"}, {...base,bandAvailable:true}]){let rejected=false;try{route(input)}catch(e){rejected=e instanceof TypeError}if(!rejected)throw Error("invalid input accepted");count++;}
   return count;
 }
 console.log('PASS: '+runCases(route,registry)+' routing cases');
