@@ -109,4 +109,4 @@ Lists findings, changes no code.
 
 ## Local integration
 
-Source Ponytail ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10; MIT notice ../LICENSE-Ponytail. Use within agent-router policy; no implied merge, publication or host command availability. Report in user language. A ship recommendation is not authorization or proof of all required gates.
+Source Ponytail ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10, plus the limit-values sentence of section 2 from c11c373e05; MIT notice ../LICENSE-Ponytail. Use within agent-router policy; no implied merge, publication or host command availability. Report in user language. A ship recommendation is not authorization or proof of all required gates.
