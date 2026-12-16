@@ -25,7 +25,7 @@ A PASS is only meaningful when its inputs, artifact, environment, and acceptance
 
 1. **Name the claim.** State exactly what the check is supposed to prove and what it does not prove.
 2. **Bind source.** Record repository, branch, full HEAD, dirty state, submodule pins, and relevant configuration.
-3. **Bind the command.** Preserve the exact command and real exit status. For piped commands, use the producer's status (`pipefail`/equivalent), not the logger's success.
+3. **Bind the command.** Preserve the exact command and real exit status. For piped commands, use the producer's status (`pipefail`/equivalent), not the logger's success. Under `pipefail` a consumer that exits early (`head`, `grep -q`) can end the producer with SIGPIPE (status 141), which is not a producer failure: capture the output first when the status matters.
 4. **Bind environment.** Record relevant OS, architecture, runtime/toolchain versions, and feature flags. Confirm flags reached the process that matters.
 5. **Bind CI.** Require local HEAD = remote HEAD = workflow head SHA. A successful run on another commit is not evidence.
 6. **Bind artifacts.** Download from the exact run; verify identity, size/hash where required, package/version, signer, archive integrity, expected binaries, and build IDs/symbol provenance.
