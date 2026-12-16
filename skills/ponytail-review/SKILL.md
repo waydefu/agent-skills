@@ -35,7 +35,9 @@ This is a report the user asked for, so give it in full.
 
 1. **Bug:** wrong result, crash, missed edge case (empty, zero, last item,
    rounding, time zones), a caller broken by the change, a fix applied in one
-   caller while the shared function stays broken.
+   caller while the shared function stays broken. At every limit, try the
+   values just below and just above it, and check each result against the
+   rule the code itself follows, not only against the ticket's examples.
 2. **Risk:** security holes (injection, weak randomness, secrets, missing
    checks on input from users), data loss (errors swallowed, writes in the
    wrong order, no transaction).
@@ -107,4 +109,4 @@ Lists findings, changes no code.
 
 ## Local integration
 
-Source Ponytail ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10; MIT notice ../LICENSE-Ponytail. Use within agent-router policy; no implied merge, publication or host command availability. Report in user language. A ship recommendation is not authorization or proof of all required gates.
+Source Ponytail ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10, plus the limit-values sentence of section 2 from c11c373e05; MIT notice ../LICENSE-Ponytail. Use within agent-router policy; no implied merge, publication or host command availability. Report in user language. A ship recommendation is not authorization or proof of all required gates.
