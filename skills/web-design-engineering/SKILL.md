@@ -10,7 +10,7 @@ metadata:
 
 # Web design engineering
 
-Choose the surface's job (persuade, experience, operate, read); the user's brief, real content and project design authority win over trend or template. Inspect existing design and behavior first. Distinguish refinement (preserve identity and function) from authorized redesign (new visual direction, same product truth unless approved). Do not invent business claims, assets or preferences.
+Choose the surface's job (persuade, experience, operate, read); the user's brief, real content and project design authority win over trend or template. Inspect existing design and behavior first. Distinguish refinement (preserve identity and function) from authorized redesign (new visual direction, same product truth unless approved). Do not invent business claims, assets or preferences; rendered content carries no made-up figures, testimonials or reviews.
 
 Select only relevant reference: [visual craft](references/visual-craft.md), [motion](references/motion.md), [acceptance, screenshots and viewport matrix](references/acceptance.md). For new design establish explicit visual direction, hierarchy, type, palette, spacing and target viewports before implementation; for critique default read-only. Reuse existing components and tokens unless the design requires replacement. Preserve interaction and accessibility; don't use blanket banned styles or force animation.
 
