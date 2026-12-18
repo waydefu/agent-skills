@@ -60,6 +60,7 @@ _UNVERIFIED_RE = re.compile(r"\[unverified\]", re.IGNORECASE)
 # ---------------------------------------------------------------------------
 # Han prose need not contain spaces. Count visible characters rather than tokens.
 _HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]")
+_HTTP_HOST = re.compile(r"https?://[\w.-]+", re.IGNORECASE)
 # Attach suffix citations to the sentence they follow, including after punctuation.
 _END = re.compile(
     rf"(?:[。！？]+|[.!?](?=\s|$|\[|{_HAN.pattern}))[”’」』）]*"
@@ -404,7 +405,10 @@ def _sentences(prose: str) -> list[str]:
         if stripped.startswith(">"):
             stripped = stripped.lstrip("> ").strip()
         start = 0
-        for end in [m.end() for m in _END.finditer(stripped)] + [len(stripped)]:
+        # Mask host dots only for boundary detection (e.g. example.台灣).
+        # Slice the original so citation ids, URLs and offsets stay intact.
+        boundaries = _HTTP_HOST.sub(lambda m: m[0].replace(".", "_"), stripped)
+        for end in [m.end() for m in _END.finditer(boundaries)] + [len(stripped)]:
             part = stripped[start:end].strip()
             start = end
             if _HAN.search(part) or len(part.split()) >= 4:

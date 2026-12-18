@@ -39,6 +39,12 @@ class CoverageTest(unittest.TestCase):
             self.assertEqual(self.verify(draft, 1, [ENTRY])[0], 1)
         self.assertEqual(len(ledger._sentences("連結 https://example.org/ 與 2.5 版可用。")), 1)
 
+    def test_han_domain_is_not_a_sentence_boundary(self):
+        draft = "查詢 https://example.台灣/服務 可申請。[1]" + SOURCE
+        self.assertEqual(self.verify(draft, 1, [ENTRY])[0], 0)
+        missing = "查詢 https://example.台灣/服務。第二句有來源[1]。" + SOURCE
+        self.assertEqual(self.verify(missing, 1, [ENTRY])[0], 1)
+
     def test_empty_scope(self):
         for draft in ["", "# 測試標題", "| 樣本 | 次數 |", "```\n內文只有程式碼。\n```"]:
             self.assertEqual(self.verify(draft)[0], 1)
