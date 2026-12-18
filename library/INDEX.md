@@ -60,7 +60,7 @@ Origin: `video-agent` skills are maintained in `/root/projects/video-agent/.clau
 
 ## Reports, slides and speaking notes
 
-Original workflows · repository MIT · 按任務讀取。只改講稿就從講稿開始。多種成品共用同一份題目、來源與版本清單，最後合併檢查一次。
+Original workflows · repository MIT · 按任務讀取。只改講稿就從講稿開始。多種成品共用題目、原始數值、限制、版本與必交清單。依需求將報告證據轉成投影片，再按實際放映路徑配稿，最後統一檢查。僅核對時直接讀 submission-check，不啟動製作。
 
 | 入口 | 使用時機 | 產出 |
 |---|---|---|
