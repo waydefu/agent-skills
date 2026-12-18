@@ -185,3 +185,13 @@ for (const risk of ['low', 'high']) {
   assert.ok(!write.checks.includes('diagnosis-only-stop-before-write'));
   assert.ok(write.checks.includes('regression-or-behavior-test'));
 }
+for (const kind of ['ci', 'bug']) {
+  const facts = {kind, crossModelCollaboration:true};
+  const read = fromCli({...facts, writes:false});
+  if (kind === 'ci') assert.deepStrictEqual(fromCli(facts), read);
+  assert.ok(!read.phases.some(p => p.phase === 'implement'));
+  assert.ok(read.phases.find(p => p.phase === 'diagnose').support.includes('repository-agent-collaboration'));
+  assert.ok(read.checks.includes('bind-task-owner-worktree-and-evidence'));
+  assert.ok(fromCli({...facts, writes:true}).phases.some(p => p.phase === 'implement'));
+}
+console.log("PASS: CI defaults and collaborative diagnosis");
