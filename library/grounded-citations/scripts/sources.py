@@ -58,6 +58,16 @@ _UNVERIFIED_RE = re.compile(r"\[unverified\]", re.IGNORECASE)
 
 
 # ---------------------------------------------------------------------------
+# Han prose need not contain spaces. Count visible characters rather than tokens.
+_HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]")
+# Attach suffix citations to the sentence they follow, including after punctuation.
+_END = re.compile(
+    rf"(?:[。！？]+|[.!?](?=\s|$|\[|{_HAN.pattern}))[”’」』）]*"
+    rf"(?:\s*(?:{_CITE_RE.pattern}|{_UNVERIFIED_RE.pattern}))*",
+    re.IGNORECASE,
+)
+
+
 # Ledger I/O
 # ---------------------------------------------------------------------------
 
@@ -269,8 +279,9 @@ def attach_quote(path: Path, source_id: int, quote: str, evidence: str) -> dict[
     a quote the page does not contain is exactly the fabrication this guards
     against."""
     quote = (quote or "").strip()
-    if len(_normalize_ws(quote).split()) < 3:
-        raise SystemExit("error: quote too short — use at least 3 words of verbatim text")
+    visible = _match_key(quote)
+    if len(visible.split()) < 3 and len(_HAN.findall(visible)) < 6:
+        raise SystemExit("error: quote too short — use at least 3 words or 6 Han characters of verbatim text")
     if not quote_in_evidence(quote, evidence):
         raise SystemExit(
             "error: quote not found verbatim in the evidence text — "
@@ -392,9 +403,11 @@ def _sentences(prose: str) -> list[str]:
             continue
         if stripped.startswith(">"):
             stripped = stripped.lstrip("> ").strip()
-        for part in re.split(r"(?<=[.!?])\s+", stripped):
-            part = part.strip()
-            if len(part.split()) >= 4:
+        start = 0
+        for end in [m.end() for m in _END.finditer(stripped)] + [len(stripped)]:
+            part = stripped[start:end].strip()
+            start = end
+            if _HAN.search(part) or len(part.split()) >= 4:
                 out.append(part)
     return out
 
@@ -464,7 +477,11 @@ def verify_draft(
     unverified_sentences = [s for s in sentences if _UNVERIFIED_RE.search(s)]
     covered = [s for s in sentences if _CITE_RE.search(s) or _UNVERIFIED_RE.search(s)]
     coverage = (len(covered) / len(sentences)) if sentences else 0.0
-    if min_coverage is not None and sentences and coverage < min_coverage:
+    if min_coverage is not None and not 0 <= min_coverage <= 1:
+        errors.append("minimum coverage must be between 0 and 1")
+    elif min_coverage and not sentences:
+        errors.append("cannot evaluate coverage: no eligible prose sentences")
+    elif min_coverage is not None and coverage < min_coverage:
         errors.append(
             f"citation coverage {coverage:.0%} is below the required {min_coverage:.0%} "
             f"({len(covered)}/{len(sentences)} sentences cited or marked [unverified])"
@@ -562,7 +579,7 @@ def main(argv: list[str] | None = None) -> int:
     p_ver = sub.add_parser("verify", help="check a draft's citations against the ledger")
     p_ver.add_argument("draft")
     p_ver.add_argument("--strict", action="store_true", help="treat warnings as failures")
-    p_ver.add_argument("--min-coverage", type=float, help="required cited-sentence share, e.g. 0.5")
+    p_ver.add_argument("--min-coverage", type=float, help="required declared-provenance share, e.g. 0.5")
     p_ver.add_argument(
         "--evidence",
         action="store_true",

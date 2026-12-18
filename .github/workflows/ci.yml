@@ -34,3 +34,5 @@ jobs:
           python3 -c "import ast,pathlib; ast.parse(pathlib.Path('__init__.py').read_text())"
       - name: Test Hermes adapter with a mock host
         run: python3 -B tests/hermes-adapter.test.py
+      - name: Check offline citation coverage and evidence
+        run: python3 -IB tests/citations.test.py

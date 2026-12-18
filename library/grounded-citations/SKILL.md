@@ -12,6 +12,10 @@ metadata:
 
 # Grounded Citations
 
+Local adaptation of the Hermes copy. Keep the original hash for provenance.
+Verbatim quotes need three whitespace-separated words or six Han characters.
+The original evidence must still contain the quote.
+
 Every claim taken from an outside source gets an inline numbered citation and a
 `Sources:` list, Perplexity-style. A ledger script owns the `url → [n]` mapping
 so the numbers and URLs come from retrieval, never from memory — the model only
@@ -180,8 +184,12 @@ to stdout instead. Both emit the heading `## Sources` (`--style plain` emits
 
 **What `--min-coverage` counts.** Coverage is
 `sentences with declared provenance / prose sentences`. A prose sentence is a
-non-empty line fragment of 4+ words after the Sources block, headings (`#`),
-table rows (`|`), and fenced code are dropped; blockquote markers are stripped.
+line fragment containing Han text or at least four whitespace-separated tokens.
+Split at 。！？ even without spaces. Put a citation immediately before or after
+the closing punctuation of its own claim. The Sources block, headings (`#`),
+table rows (`|`), and fenced code are excluded. Check table claims separately.
+A positive threshold fails if no eligible prose remains. Omit the threshold
+to check only citation consistency on a table-only draft.
 Provenance is declared by either a `[n]` citation or an `[unverified]` marker,
 so a sentence carrying both counts once. Run `verify` without a threshold first
 and read the `info: stats:` line to see the counts before picking a number.
@@ -224,7 +232,7 @@ python "$S" verify report.md --strict --min-coverage 0.5
 ```
 
 Green means: every `[n]` in the draft exists in the ledger, the Sources block
-lists exactly the cited ids with the ledger's URLs, and the cited share of
-source-bearing sentences meets the threshold. Read the warnings even when the
+lists exactly the cited ids with the ledger's URLs, and the declared-provenance share of
+eligible prose sentences meets the threshold. Read the warnings even when the
 exit code is 0 — uncited registered sources usually mean a claim lost its
 attribution during editing.
