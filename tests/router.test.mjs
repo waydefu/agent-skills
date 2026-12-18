@@ -169,3 +169,19 @@ assert.deepEqual(scopedReview("fiction",{webDesign:false}).skills,prose.skills);
 assert.ok(scopedReview("mixed",{webDesign:true}).skills.includes("web-design-engineering"));
 assert.ok(scopedReview("technical",{webDesign:true}).skills.includes("web-design-engineering"));
 console.log("PASS: scoped prose, technical and mixed review CLI contract");
+
+// #90: omitted CI writes must agree with the tool and worker checks.
+for (const risk of ['low', 'high']) {
+  const facts = {kind:'ci', risk, behaviorChange:true};
+  const implied = fromCli(facts);
+  assert.deepStrictEqual(implied, fromCli({...facts, writes:false}));
+  assert.ok(implied.checks.includes('diagnosis-only-stop-before-write'));
+  assert.ok(!implied.phases.some(p => p.phase === 'implement'));
+  assert.ok(implied.phases.find(p => p.phase === 'diagnose').support.includes('safe-git-ci-discipline'));
+  assert.ok(implied.checks.includes('claim-bound-evidence'));
+  if (risk === 'high') assert.ok(implied.blockers.includes('independent-review-unavailable'));
+  const write = fromCli({...facts, writes:true});
+  assert.ok(write.phases.some(p => p.phase === 'implement'));
+  assert.ok(!write.checks.includes('diagnosis-only-stop-before-write'));
+  assert.ok(write.checks.includes('regression-or-behavior-test'));
+}

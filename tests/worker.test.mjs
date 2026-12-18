@@ -1,3 +1,4 @@
+import { expectedRoute } from './q4-expected.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -77,13 +78,11 @@ for (const bad of [{}, [], null]) assert.throws(() => workerSlice(cases[0], bad)
 const short = structuredClone(registry); delete short.ponytail;
 assert.throws(() => workerSlice({ phase: 'implement', writes: true, risk: 'low', size: 'single' }, short), /Skill not in registry: ponytail/);
 
-// (5) route() is unchanged on the Q4 fixture cases (same-case comparison; the slice adds a function and a field only)
+// (5) Compare the entire route against the frozen corpus plus explicit deltas.
 const q = new URL('./fixtures/q4-unchecked-scope/', import.meta.url);
 const qc = JSON.parse(readFileSync(new URL('cases.json', q), 'utf8')), qb = JSON.parse(readFileSync(new URL('before.json', q), 'utf8'));
-const added = new Set(['review', 'audit', 'feedback', 'repository-scout']);
 qc.forEach((c, i) => {
-  const expect = structuredClone(qb[i].output);
-  if (added.has(c.facts.kind) && c.facts.exhaustiveAudit !== true) expect.checks.push('report-unchecked-scope');
+  const expect = expectedRoute(c, qb[i].output);
   assert.equal(JSON.stringify(route(c.facts)), JSON.stringify(expect), c.name);
 });
 
@@ -99,7 +98,6 @@ assert.equal(ok.status, 0);
 const out = JSON.parse(ok.stdout);
 assert.equal(out.contract, 2); assert.equal(out.advisoryOnly, true); assert.equal(out.source, 'phase-default');
 assert.deepStrictEqual(out, workerSlice({ phase: 'implement', writes: true, risk: 'high', size: 'single' }, registry));
-console.log(`worker ok: ${cases.length} default cases, ${qc.length} route cases unchanged, 7 checks`);
 
 for (const operation of ['local-edit', 'rename']) {
   const tooling = { operation };
@@ -115,3 +113,9 @@ for (const task of [{ ...ro, kind: 'lookup' }, { ...ro, kind: 'review', writes: 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /re-route/);
 }
+const ciTask = {...ro, kind:'ci'};
+const diagnosticWorker = workerSlice({risk:'low', size:'single', phase:'diagnose', writes:false, task:ciTask}, registry);
+assert.ok(diagnosticWorker.skills.includes('safe-git-ci-discipline'));
+assert.ok(diagnosticWorker.checks.includes('diagnosis-only-stop-before-write'));
+assert.throws(() => workerSlice({risk:'low', size:'single', phase:'implement', writes:true, task:ciTask}, registry), /read-only/);
+console.log(`worker ok: ${cases.length} default cases, ${qc.length} route contracts, CI boundaries`);

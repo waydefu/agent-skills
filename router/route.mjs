@@ -32,8 +32,9 @@ export function route(input) {
   const proseOnly=scope==="fiction", proseReview=proseOnly||scope==="mixed";
   if(k==="repository-scout"&&f.writes)throw new TypeError("repository scout is read-only");
   const legacyWrites=legacyWriteKind(k);
-  const readOnly=f.writes===false;
   const writes=f.writes??legacyWrites;
+  // CI defaults to diagnosis, matching tooling and worker authorization checks.
+  const readOnly=f.writes===false||(k==="ci"&&!writes);
   // Read-only engineering still has the same risk and independent-review requirements.
   const engineering=writes||legacyWrites||["ci","gate","review","audit","feedback","governance","markdown","collaboration"].includes(k);
   const high=f.risk==="high";
