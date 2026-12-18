@@ -44,6 +44,8 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(self.verify(draft, 1, [ENTRY])[0], 0)
         missing = "查詢 https://example.台灣/服務。第二句有來源[1]。" + SOURCE
         self.assertEqual(self.verify(missing, 1, [ENTRY])[0], 1)
+        after_host = "請參閱 https://example.org. 第二句有來源[1]。" + SOURCE
+        self.assertEqual(self.verify(after_host, 1, [ENTRY])[0], 1)
 
     def test_empty_scope(self):
         for draft in ["", "# 測試標題", "| 樣本 | 次數 |", "```\n內文只有程式碼。\n```"]:

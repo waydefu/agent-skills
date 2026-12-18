@@ -60,7 +60,7 @@ _UNVERIFIED_RE = re.compile(r"\[unverified\]", re.IGNORECASE)
 # ---------------------------------------------------------------------------
 # Han prose need not contain spaces. Count visible characters rather than tokens.
 _HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]")
-_HTTP_HOST = re.compile(r"https?://[\w.-]+", re.IGNORECASE)
+_HTTP_HOST = re.compile(r"https?://[\w-]+(?:\.[\w-]+)*", re.IGNORECASE)
 # Attach suffix citations to the sentence they follow, including after punctuation.
 _END = re.compile(
     rf"(?:[。！？]+|[.!?](?=\s|$|\[|{_HAN.pattern}))[”’」』）]*"
