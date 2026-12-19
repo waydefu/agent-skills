@@ -798,9 +798,9 @@ test('update skills: no script says how to install; a check shows the change, a 
   // The install runs detached, so it outlives the band when the host unloads the plugin being replaced.
   const detached = ran.at(-1) ?? []
   expect(detached.slice(0, 2)).toEqual(['sh', '-c'])
-  expect(detached[2]).toContain('setsid -f bash')
-  expect(detached[2]).toContain('bash "$0" --ref "$2"')
-  expect(detached.slice(3)).toEqual(['/home/u/.local/state/agent-skills/install-claude.sh', '/home/u/.local/state/agent-skills/last-update.log', 'b'.repeat(40)])
+  expect(detached[2]).toContain('setsid -f sh -c "$3"')
+  expect(detached[6]).toContain('bash "$0" --ref "$2"')
+  expect(detached.slice(3, 6)).toEqual(['/home/u/.local/state/agent-skills/install-claude.sh', '/home/u/.local/state/agent-skills/last-update.log', 'b'.repeat(40)])
   expect(ran.filter(a => a[0] === 'bash' && !a.includes('--check'))).toEqual([])
   expect(toasts.at(-1)).toContain('開新的工作階段')
   expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
