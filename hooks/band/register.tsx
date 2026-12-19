@@ -5,6 +5,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { boardHtml, tasksFrom } from './board'
 import { replaceLedger } from './ledger'
 import { CATALOG } from './catalog'
+import type { Skill } from './catalog'
 import type { Band } from './types'
 import type { Tone } from './metrics'
 import {
@@ -49,16 +50,26 @@ export const MODE_HINTS: Record<string, string> = {
   full: '只寫必要的程式，測試照留',
   ultra: '先問需不需要，能不做就不做',
 }
+// The Chinese name each level is shown under, always with its code (the code is what /task-mode takes).
+export const MODE_NAMES: Record<string, string> = { auto: '自動', off: '關閉', lite: '輕度', full: '標準', ultra: '極致' }
 export const TOOL_HINTS = {
   copy: '複製花費、時間與測試結果',
   board: '在瀏覽器看所有工作的紀錄',
-  update: '先檢查新版，再按一次才安裝',
-  apply: '有新版，再按一次就安裝',
+  update: '第一次只檢查版本，不安裝',
+  apply: '下一步：再按一次才安裝',
 }
 // Each level's own color, a theme key so it follows the person's theme; red stays for errors.
 const MODE_COLORS: Record<string, string> = { auto: 'suggestion', off: 'inactive', lite: 'success', full: 'claude', ultra: 'merged' }
-const findSkills = (query: string) => CATALOG.filter(s => s.id.includes(query) || s.zh.includes(query))
-const CATEGORIES = [...new Set(CATALOG.map(s => s.category))]
+// The three Ponytail commands are filed by what they do (the catalog, generated from SKILL.md, keeps them under
+// 精簡模式); the level skill itself has no list: the level menu is its panel. A search still finds it, dimmed.
+const MOVED: Record<string, string> = { 'ponytail-audit': '倉庫治理', 'ponytail-debt': '倉庫治理', 'ponytail-review': '審查與驗證' }
+export const categoryOf = (s: Skill) => MOVED[s.id] ?? s.category
+const LISTED = CATALOG.filter(s => categoryOf(s) !== '精簡模式')
+// What runs comes first, so a search's first screen is not spent on a card that cannot be pressed.
+const findSkills = (query: string) => CATALOG.filter(s => s.id.includes(query) || s.zh.includes(query)).sort((a, b) => Number(b.runnable) - Number(a.runnable))
+export const CATEGORIES = [...new Set(LISTED.map(categoryOf))]
+// The button that opens each panel: where the focus goes back to when the panel closes.
+const ENTRY = { levels: 'mode', tools: 'details', skills: 'skills-direct' } as const
 const EMPTY: Band = {
   model: '',
   cost: 0,
@@ -532,13 +543,17 @@ export const register: Register = (on, options) => {
     const preview = b.preview && b.preview.session === b.session && b.preview.turn === b.turns ? b.preview : undefined
     const shown = level || 'auto'
     // One panel at a time opens above the line, so the line, and the button just pressed, stay where they were.
+    // A closed panel hands the keyboard back to the button that opened it (refused where the band holds no keyboard).
+    const focusEntry = (entry: string) => $.ui.focus({ requestId: e.requestId, key: entry }).catch(() => undefined)
     const openPanel = async (panel: Band['panel']) => {
       if (b.panel === 'tools') await update($, updating, value => value.startsWith('ready:') ? '' : value)
-      await update($, band, x => ({ ...EMPTY, ...x, query: '', page: 0, panel: x.panel === panel ? '' : panel }))
+      const now = await update($, band, x => ({ ...EMPTY, ...x, query: '', page: 0, panel: x.panel === panel ? '' : panel }))
+      if (now.panel === '' && panel !== '') await focusEntry(ENTRY[panel])
     }
-    const closePanel = async () => {
+    const closePanel = async (entry?: string) => {
       await update($, updating, value => value.startsWith('ready:') ? '' : value)
       await update($, band, x => ({ ...EMPTY, ...x, panel: '' }))
+      if (entry) await focusEntry(entry)
     }
     // A skill button writes the command a person would type into the prompt box and leaves Enter to them: a stray
     // click or touch next to the box sends nothing, and a task already typed there stays, behind the command.
@@ -657,23 +672,6 @@ export const register: Register = (on, options) => {
       ...b.dupes.map(d => `${d.file || ''} ${d.name} → ${d.like}`),
       ...b.openCallers,
     ].join('\n'))
-    const bandLine = (
-      <Box key="band-line" {...line} gap={tiny ? 1 : 2} width={width}>
-        {!narrow && <Text key="spent">{named('本次花費', b.spent == null ? '未知' : `$${b.spent.toFixed(2)}`)}</Text>}
-        {light('busy', e.props.isWorking ? 'warning' : 'inactive', narrow ? (e.props.isWorking ? '工作中' : '閒置') : elapsed(b.busyMs) + (e.props.isWorking ? ' · 工作中' : ' · 閒置'), narrow ? '' : 'Claude 已工作')}
-        {alerts.length === 1 && !narrow && light(alerts[0]!.key, alerts[0]!.tone, alerts[0]!.text)}
-        {alerts.length > 0 && button('alerts', `⚠ ${alerts.length} 項`, alertDetails)}
-        {preview && button('route-preview', `建議 ${preview.mode}`, () => $.ui.toast(preview.summary))}
-        <Box key="controls" {...right} gap={tiny ? 1 : 2}>
-          <Button key="mode" label={`精簡：${shown}`} plain onPress={() => openPanel('levels')}>
-            {!tiny && <Text color={MODE_COLORS[shown]}>● 精簡：</Text>}{shown} {b.panel === 'levels' ? '▴' : '▾'}
-          </Button>
-          {button('skills-direct', '技能', () => openPanel('skills'))}
-          <Button key="details" label="⋯" plain onPress={() => openPanel('tools')} />
-        </Box>
-      </Box>
-    )
-
     // A panel is one line of equal cells across the band, each a button over what it does. The hint comes cut into
     // lines here: left to wrap
     // by itself, a short Chinese hint, which the desktop draws wider than it measures, stayed on one line and ran into
@@ -685,7 +683,8 @@ export const register: Register = (on, options) => {
     // below in plain text; the frame takes the accent color under the pointer (a fill washed the text out).
     // On the desktop a card is a Client (./card.tsx), so a click anywhere on it presses it: a desktop Button holds one
     // line and a Box takes no press. The terminal keeps the name as the card's button, which the keyboard reaches.
-    type Cell = { key: string; button?: string; label: string; text: string; dot?: string; color?: string; bold?: boolean; hint: string; onPress?: () => unknown; dim?: boolean }
+    // `row` is the text of its line where the panel is a plain list; `selected` marks the one in force.
+    type Cell = { key: string; button?: string; label: string; text: string; row?: string; dot?: string; color?: string; bold?: boolean; hint: string; onPress?: () => unknown; dim?: boolean; selected?: boolean }
     const titleOf = (x: Cell) => (
       <Text>
         {x.dot ? <Text color={x.dot}>● </Text> : ''}
@@ -718,9 +717,22 @@ export const register: Register = (on, options) => {
         {button('next-page', narrow && !plain ? '›' : '下一頁', () => go((page + 1) % pages))}
       </Box>
     )
-    // The cells of a panel, and its pager when it has more than one page of cards (the caller places it).
-    const cells = (key: string, items: Cell[]) => {
+    // The cells of a panel, and its pager when it has more than one page of cards (the caller places it). The levels
+    // and the tools never turn pages: all of them are cards in one line where they fit, else one list, one row each,
+    // that the band's own scrolling reaches however few rows the host gives; `note` is the one line under that list.
+    const cells = (key: string, items: Cell[], note = '') => {
       if (!items.length) return { view: <Text key={key} dimColor>沒有符合的技能</Text>, pager: undefined }
+      if (key !== 'skill-list' && (plain || perLine < items.length)) {
+        return {
+          pager: undefined,
+          view: (
+            <Box key={key} width={width} flexDirection="column">
+              {items.map(x => button(x.button ?? x.key, x.row ?? x.text, x.onPress ?? (() => undefined), x.dim))}
+              {note ? <Text key={`${key}-note`} dimColor>{note}</Text> : null}
+            </Box>
+          ),
+        }
+      }
       if (plain) {
         const reserve = (key === 'skill-list' ? 2 : 0) + (narrow || alerts.length || preview ? 4 : 2)
         const available = Math.max(1, e.props.maxRows - reserve)
@@ -793,6 +805,7 @@ export const register: Register = (on, options) => {
                     ...(x.color ? { color: x.color } : {}),
                     ...(x.bold ? { bold: true } : {}),
                     ...(x.dim ? { dim: true } : {}),
+                    ...(x.selected ? { selected: true } : {}),
                     lines: hintOf(x),
                     pressable: !!x.onPress,
                   }}
@@ -813,7 +826,7 @@ export const register: Register = (on, options) => {
                 alignItems="flex-start"
                 width={w}
                 borderStyle="round"
-                borderDimColor
+                {...(x.selected ? { borderColor: 'success' } : { borderDimColor: true })}
                 paddingX={1}
                 {...(x.onPress ? { hover: { borderColor: 'suggestion' } } : {})}
               >
@@ -847,6 +860,7 @@ export const register: Register = (on, options) => {
       )
     // No filled buttons in the band: a desktop draws one taller than its line, over the hint below it. What is in
     // force is bold with a check instead. Only the open panel is built.
+    let head: (NonNullable<typeof below> | null)[] = []
     const panel = (() => {
       if (b.panel === 'levels') {
         // The level menu; picking a level closes it.
@@ -859,14 +873,18 @@ export const register: Register = (on, options) => {
               button: `mode-${m}`,
               label: m,
               dot: MODE_COLORS[m],
-              text: m === shown ? `${m} ✓` : m,
+              text: `${MODE_NAMES[m]} ${m}${m === shown ? ' ✓' : ''}`,
+              row: `${MODE_NAMES[m]} ${m}${m === shown ? ' ✓（目前）' : ''}`,
               bold: m === shown,
+              selected: m === shown,
               hint: MODE_HINTS[m] ?? '',
               onPress: async () => {
                 await setMode(m)
-                await closePanel()
+                await closePanel(ENTRY.levels)
               },
             })),
+            // Narrow, the list names the chosen level's hint only.
+            `目前：${MODE_NAMES[shown]} ${shown}，${MODE_HINTS[shown]}`,
           ),
         )
       }
@@ -874,12 +892,13 @@ export const register: Register = (on, options) => {
         const busy = updateState.startsWith('busy:') && now - Number(updateState.slice(5)) < UPDATE_STALE_MS
         const ready = !!previewSha(updateState, now)
         const updateLabel = ready ? '套用更新' : busy ? '更新中…' : '更新技能'
-        // The tools, used a few times a week: copy, the board, and the rarely needed update, dim, last. The skill
-        // list has its own button on the line.
+        // The tools, used a few times a week: copy, the board and the update; one line of cards or one short list, never
+        // pages. The skill list has its own button on the line. The update is dim only while it runs: a dim card used
+        // to look like one that cannot be pressed.
         return withPager(
           'tools',
           cells('tools', [
-            { key: 'tool-copy', button: 'copy', label: '複製任務摘要', text: '複製任務摘要', bold: true, color: 'suggestion', hint: TOOL_HINTS.copy, onPress: copy },
+            { key: 'tool-copy', button: 'copy', label: '複製任務摘要', text: '複製任務摘要', row: '複製摘要', bold: true, color: 'suggestion', hint: TOOL_HINTS.copy, onPress: copy },
             { key: 'tool-board', button: 'board', label: '任務看板', text: '任務看板', bold: true, color: 'suggestion', hint: TOOL_HINTS.board, onPress: board },
             {
               key: 'tool-update',
@@ -890,17 +909,18 @@ export const register: Register = (on, options) => {
               color: 'suggestion',
               hint: ready ? TOOL_HINTS.apply : TOOL_HINTS.update,
               onPress: () => updateSkills().catch(() => update($, updating, () => '')),
-              dim: !ready,
+              dim: busy,
             },
-          ]),
+          ], `${updateLabel}：${ready ? TOOL_HINTS.apply : TOOL_HINTS.update}`),
         )
       }
       if (b.panel === 'skills') {
         // The skill list, one category at a time, in the same cards; a card puts its command in the prompt box.
-        const open = b.category || CATEGORIES[0] || ''
+        // A category kept from an older band that no longer exists opens the first one.
+        const open = CATEGORIES.includes(b.category) ? b.category : CATEGORIES[0] || ''
         const list = cells(
           'skill-list',
-          (b.query ? findSkills(b.query) : CATALOG.filter(s => s.category === open)).map(sk => ({
+          (b.query ? findSkills(b.query) : LISTED.filter(s => categoryOf(s) === open)).map(sk => ({
             key: `skill-${sk.id}`,
             button: `run-${sk.id}`,
             label: sk.zh,
@@ -912,13 +932,18 @@ export const register: Register = (on, options) => {
             ...(sk.runnable ? { onPress: () => fillSkill(sk.id) } : {}),
           })),
         )
-        // The pager sits in the header, so a category of seven is as tall as one of two.
+        const picker = <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
+        // The pager sits with the picker, so a category of seven is as tall as one of two. Where the band does not
+        // wrap, they join the buttons on the line: the picker no longer takes a row of its own.
+        if (!narrow) {
+          head = [b.query ? <Text key="found" dimColor>搜尋結果</Text> : null, list.pager ?? null, picker]
+          return <Box key="skills" flexDirection="column" width={width}>{list.view}</Box>
+        }
         return (
           <Box key="skills" flexDirection="column" width={width}>
             <Box key="skills-head" {...right} gap={2}>
-              {b.query && !narrow ? <Text dimColor>搜尋結果</Text> : null}
               {list.pager ?? null}
-              <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
+              {picker}
             </Box>
             {list.view}
           </Box>
@@ -926,6 +951,24 @@ export const register: Register = (on, options) => {
       }
       return undefined
     })()
+
+    const bandLine = (
+      <Box key="band-line" {...line} gap={tiny ? 1 : 2} width={width}>
+        {!narrow && <Text key="spent">{named('本次花費', b.spent == null ? '未知' : `$${b.spent.toFixed(2)}`)}</Text>}
+        {light('busy', e.props.isWorking ? 'warning' : 'inactive', narrow ? (e.props.isWorking ? '工作中' : '閒置') : elapsed(b.busyMs) + (e.props.isWorking ? ' · 工作中' : ' · 閒置'), narrow ? '' : 'Claude 已工作')}
+        {alerts.length === 1 && !narrow && light(alerts[0]!.key, alerts[0]!.tone, alerts[0]!.text)}
+        {alerts.length > 0 && button('alerts', `⚠ ${alerts.length} 項`, alertDetails)}
+        {preview && button('route-preview', `建議 ${preview.mode}`, () => $.ui.toast(preview.summary))}
+        <Box key="controls" {...right} gap={tiny ? 1 : 2}>
+          {head}
+          <Button key="mode" label={`精簡：${shown}`} plain onPress={() => openPanel('levels')}>
+            {!tiny && <Text color={MODE_COLORS[shown]}>● 精簡：</Text>}{shown} {b.panel === 'levels' ? '▴' : '▾'}
+          </Button>
+          {button('skills-direct', '技能', () => openPanel('skills'))}
+          <Button key="details" label="⋯" plain onPress={() => openPanel('tools')} />
+        </Box>
+      </Box>
+    )
 
     // An open panel sits above the line: the band grows upward, so the line and the button just pressed stay put.
     // One panel at a time: with the skills over the tools the band outgrew its rows and scrolled the line away.
