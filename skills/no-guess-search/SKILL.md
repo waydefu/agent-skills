@@ -17,17 +17,8 @@ metadata:
 
 # No Guess Search
 
-只要一卡住就上網查不要瞎猜
-The moment you get stuck, look it up. Do not guess.
-
-卡住一次才查，一定要官方或權威文件，不可過時
-Search only after getting stuck once. Use current official or authoritative
-documents only. Do not use outdated sources.
-
-規劃前不要只靠記憶認知要照新標準，卡住重試一次無果立即上網查詢官方或權威資料最優解
-Before planning, do not rely on model memory alone; follow the current
-standard. When stuck, retry once; if that fails, look up official or
-authoritative sources at once.
+規劃依賴外部規格或版本時，先查適用的官方或權威文件。本機與倉庫事實先查本地證據。
+若仍卡住，換一種有依據的方法重試一次；仍無解就查權威資料，不重複猜測。
 
 ## When
 
