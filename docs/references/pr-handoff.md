@@ -1,0 +1,3 @@
+# PR handoff (on demand)
+
+Respect existing templates. Lead with the user-visible problem and outcome; follow with developer summary, design rationale, verification (exact head, command, outcome and evidence), remaining risks, rollback where relevant and required approvals. Include source/license links for adopted work. Do not create or publish issues/PRs in an upstream repository or another project without authorization. Source: [DMI creating-a-pull-request](https://github.com/HundredBillion/dmi_superpowers/blob/f1a0c48ffbf9bbfeb9abf30144064ae1cb74afc7/skills/creating-a-pull-request/SKILL.md).
