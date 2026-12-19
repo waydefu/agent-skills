@@ -377,7 +377,7 @@ const APP = `(function () {
   }
 
   function legend(shown) {
-    var box = byId('legend'); box.textContent = ''
+    var box = byId('legend'), at = Array.prototype.indexOf.call(box.children, document.activeElement); box.textContent = ''
     if (shown.length < 2) return
     shown.forEach(function (p, index) {
       var b = h('button', 'chip'), d = h('span', 'dot'); b.type = 'button'; b.setAttribute('aria-pressed', String(!state.hidden[p])); d.style.setProperty('--c', colorOf(p))
@@ -385,6 +385,8 @@ const APP = `(function () {
       b.addEventListener('click', function () { state.hidden[p] = !state.hidden[p]; chart(); box.children[index].focus({preventScroll:true}) })
       box.append(b)
     })
+    // Any redraw (resize, period) keeps keyboard focus on the same chip.
+    if (at >= 0 && box.children[at]) box.children[at].focus({preventScroll:true})
   }
 
   function pill(text) {
