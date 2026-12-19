@@ -51,7 +51,9 @@ When the caller supplies [execution resources](model-orchestration.md), the summ
 
 `npm test` includes pure metrics and concurrent ledger tests on Node 22.13+. With Playwright and Chromium already available, run `node tests/board.browser.cjs` on Node 22.18+ (set CHROMIUM for a system executable).
 
-`claude plugin test .` runs `tests/band.test.tsx`; CI does not run it, since it needs the Claude Code CLI.
+`npm test` fails, instead of skipping, when `CI` is set and Node is older than 22.13, so the helper tests cannot pass without running.
+
+`claude plugin test .` runs `tests/band.test.tsx` and `tests/band-reliability.test.tsx`; CI does not run them, since they need the Claude Code CLI. A duplicate-function alert is re-checked against the file at every turn end.
 
 ## Recording requests
 

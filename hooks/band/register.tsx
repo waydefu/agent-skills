@@ -236,6 +236,17 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   return grep?.exitCode === 0 ? parseDefs(grep.stdout) : new Map()
 }
 
+// Whether a file still defines a name. A file that cannot be read stays "defined" unless it is no longer in its folder.
+async function stillDefined($: EngineInterface, file: string, name: string): Promise<boolean> {
+  try {
+    return defsIn(file, await $.fs.read(file)).includes(name)
+  } catch {
+    const slash = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\'))
+    const entries = await $.fs.list(file.slice(0, slash)).catch(() => undefined)
+    return !entries || entries.some(f => f.name === file.slice(slash + 1))
+  }
+}
+
 export const register: Register = (on, options) => {
   // Definitions that existed when the session started: what new code can reuse.
   let known = new Map<string, string>()
@@ -457,6 +468,10 @@ export const register: Register = (on, options) => {
       }
     }
 
+    // A duplicate warning stands only while its file still defines the name: a fix by sed, mv or rm clears it too.
+    const dupes = []
+    for (const d of (await load($)).dupes) if (await stillDefined($, d.file, d.name)) dupes.push(d)
+
     const b = await update($, band, x => {
       const b = { ...EMPTY, ...x }
       const cost = usage.cost?.usd ?? b.cost
@@ -476,6 +491,7 @@ export const register: Register = (on, options) => {
         model: model || b.model,
         removed: stillRemoved,
         openCallers: open,
+        dupes: b.dupes.filter(d => dupes.some(x => x.name === d.name && x.file === d.file && x.like === d.like)),
       }
     })
     if (!(await upstreamBand($))) await record($, b, options).catch(() => $.ui.status('任務列：無法寫入任務紀錄'))

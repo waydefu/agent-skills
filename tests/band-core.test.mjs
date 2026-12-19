@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as mod from 'node:module'
 import { readFileSync } from 'node:fs'
 if (!mod.stripTypeScriptTypes) {
+  // Skipping is for an older host only: in CI it would be a green check that ran nothing.
+  if (process.env.CI) throw new Error('Band helper tests need Node 22.13+; refusing to pass without running')
   console.log('Band helper tests need Node 22.13+')
   process.exit(0)
 }
@@ -36,6 +38,28 @@ assert.throws(()=>m.upsertCsv('malformed',row))
 // A BOM or a lone newline is not a broken ledger.
 assert.equal(tasksFrom(m.upsertCsv('\uFEFF' + csv,{...row,key:'b'})).length,2)
 assert.equal(tasksFrom(m.upsertCsv('\n',row)).length,1)
+// An unknown cost is not a free one: the summary, the ledger and the board say the same.
+{
+  const band = { model: '', cost: 0, spent: null, turns: 2, turnCosts: [], tokens: m.NO_TOKENS, busyMs: 60000, name: 'n', project: 'p', session: 'abcdefgh1', transcript: '', reused: [], created: [], dupes: [], removed: [], openCallers: [], tests: { state: 'none' }, panel: '', hidden: false }
+  for (const [spent, field, say, cost] of [[null, '', '花費 | 未知', null], [0, '0.00', '$0.00', 0]]) {
+    const snap = m.snapshot({ ...band, spent }, 0)
+    assert.equal(m.csvRow(snap).split(',')[4], field)
+    assert.ok(m.markdown(snap).includes(say), say)
+    assert.equal(tasksFrom(m.upsertCsv('', snap))[0].cost, cost)
+  }
+}
+// A failed run with a passing count is a failure; a run with nothing countable is unknown, never a pass.
+assert.equal(m.testResult('1 failed, 8 passed', false).state, 'fail')
+assert.equal(m.testResult('Ran 3 tests\nOK', false).state, 'unknown')
+assert.equal(m.testResult('', false).state, 'unknown')
+// A ledger written with the columns it had then keeps its rows, multi-line names included.
+{
+  const legacy = 'key,started,project,name,cost_usd,turns\nold,2026-01-01 00:00,p,"a\nb, ""c""",1.50,3\n'
+  const merged = tasksFrom(m.upsertCsv(legacy, { ...row, key: 'new' }))
+  assert.equal(merged.length, 2)
+  assert.equal(merged[0].name, 'a\nb, "c"')
+  assert.equal(merged[0].cost, 1.5)
+}
 // Every card hint fits the card's two lines at seven Chinese characters a line, on the desktop (a wide character
 // counts 1.7 columns) and in a terminal (2), so no card is cut and every panel is the same height.
 {
@@ -68,6 +92,10 @@ try {
   await Promise.all(['one','two'].map(key=>replaceLedger(host,file,old=>m.upsertCsv(old,{...row,key}))))
   const both = await host.fs.read(file)
   assert.equal(tasksFrom(both).length,2)
+  // Many sessions at once: every row survives.
+  await Promise.all([...Array(8).keys()].map(i => replaceLedger(host,file,old=>m.upsertCsv(old,{...row,key:'k'+i,name:'line\nbreak '+i}))))
+  assert.equal(tasksFrom(await host.fs.read(file)).length,10)
+  await writeFile(file,both)
   for (const op of ['read','write']) {
     const broken = {...host,fs:{...host.fs,[op]:async()=>{throw Error('I/O error')}}}
     await assert.rejects(replaceLedger(broken,file,()=>''),/I\/O error/)
@@ -96,3 +124,4 @@ try {
   await assert.rejects(replaceLedger(unreadable,file,()=>''),/EACCES/)
   assert.equal(tasksFrom(await host.fs.read(file)).length,4)
 } finally { await rm(dir,{recursive:true,force:true}) }
+
