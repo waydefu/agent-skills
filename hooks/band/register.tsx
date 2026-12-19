@@ -684,7 +684,7 @@ export const register: Register = (on, options) => {
     // On the desktop a card is a Client (./card.tsx), so a click anywhere on it presses it: a desktop Button holds one
     // line and a Box takes no press. The terminal keeps the name as the card's button, which the keyboard reaches.
     // `row` is the text of its line where the panel is a plain list; `selected` marks the one in force.
-    type Cell = { key: string; button?: string; label: string; text: string; row?: string; dot?: string; color?: string; bold?: boolean; hint: string; onPress?: () => unknown; dim?: boolean; selected?: boolean }
+    type Cell = { key: string; button?: string; label: string; text: string; row?: string; chip?: string; dot?: string; color?: string; bold?: boolean; hint: string; onPress?: () => unknown; dim?: boolean; selected?: boolean }
     const titleOf = (x: Cell) => (
       <Text>
         {x.dot ? <Text color={x.dot}>● </Text> : ''}
@@ -723,6 +723,27 @@ export const register: Register = (on, options) => {
     const cells = (key: string, items: Cell[], note = '') => {
       if (!items.length) return { view: <Text key={key} dimColor>沒有符合的技能</Text>, pager: undefined }
       if (key !== 'skill-list' && (plain || perLine < items.length)) {
+        // Between the cards and the list: one line of small buttons (`chip`, or the text), when the rows are not short
+        // and the line fits whole at the drawn width of its text; it never wraps, a line that would is the list.
+        const chipOf = (x: Cell) => `${x.dot ? '● ' : ''}${x.chip ?? x.text}`
+        const chipGap = 2
+        if (e.props.maxRows >= (narrow ? 12 : 10) && wrapText(items.map(chipOf).join(' '.repeat(chipGap)), width, wide).length === 1) {
+          return {
+            pager: undefined,
+            view: (
+              <Box key={key} width={width} flexDirection="column">
+                <Box key={`${key}-chips`} flexDirection="row" flexWrap="nowrap" gap={chipGap}>
+                  {items.map(x => (
+                    <Button key={x.button ?? x.key} plain label={x.label} {...(x.dim ? { dimColor: true } : {})} onPress={x.onPress ?? (() => undefined)}>
+                      {titleOf({ ...x, text: x.chip ?? x.text })}
+                    </Button>
+                  ))}
+                </Box>
+                {note ? <Text key={`${key}-note`} dimColor>{note}</Text> : null}
+              </Box>
+            ),
+          }
+        }
         return {
           pager: undefined,
           view: (
@@ -898,7 +919,7 @@ export const register: Register = (on, options) => {
         return withPager(
           'tools',
           cells('tools', [
-            { key: 'tool-copy', button: 'copy', label: '複製任務摘要', text: '複製任務摘要', row: '複製摘要', bold: true, color: 'suggestion', hint: TOOL_HINTS.copy, onPress: copy },
+            { key: 'tool-copy', button: 'copy', label: '複製任務摘要', text: '複製任務摘要', row: '複製摘要', chip: '複製摘要', bold: true, color: 'suggestion', hint: TOOL_HINTS.copy, onPress: copy },
             { key: 'tool-board', button: 'board', label: '任務看板', text: '任務看板', bold: true, color: 'suggestion', hint: TOOL_HINTS.board, onPress: board },
             {
               key: 'tool-update',

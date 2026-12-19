@@ -1411,12 +1411,13 @@ test('/task-band size reports the space the host gave the band, at each change',
           expect(text, where).toContain(NAMES[m]!)
           expect(text, where).toContain(m)
           expect(text.includes('✓'), `${where} ${m} check`).toBe(m === current)
-          // The word 目前 in a list's row, the bold name on a card: each says it without the check.
-          if (width < 99) expect(text.includes('目前'), `${where} ${m} word`).toBe(m === current)
+          // The word 目前 in a list's row, the bold name on a button or card: each says it without the check. The list is
+          // the narrowest layout only (60 and below on both surfaces); 90 is now one line of buttons, not the list.
+          if (width <= 60) expect(text.includes('目前'), `${where} ${m} word`).toBe(m === current)
           else expect(text.includes('"bold":true'), `${where} ${m} bold`).toBe(m === current)
         }
         const panel = JSON.stringify(await ui.find({ key: 'levels' }))
-        if (width < 99) {
+        if (width <= 60) {
           // Narrow: the list carries the hint of the chosen one only.
           expect(panel, where).toContain(MODE_HINTS[current]!)
           for (const m of MODE_CODES) if (m !== current) expect(panel, where).not.toContain(MODE_HINTS[m]!)
@@ -1683,4 +1684,113 @@ test('/task-band size reports the space the host gave the band, at each change',
       await ui.unmount()
     }
   })
+  // ---- the third layout: one line of small buttons between the cards and the list ----
+  type Layout = 'cards' | 'row' | 'list'
+  const layoutOf = (panel: unknown, key: string): Layout => {
+    let row = false
+    let cards = false
+    walk(panel, x => {
+      if (x.props?.key === `${key}-chips`) row = true
+      if (x.type === 'Client' || x.props?.borderStyle) cards = true
+    })
+    return row ? 'row' : cards ? 'cards' : 'list'
+  }
+  const PANELS = [
+    { name: 'levels', open: 'mode', keys: MODE_CODES.map(m => `mode-${m}`) },
+    { name: 'tools', open: 'details', keys: ['copy', 'board', 'update'] },
+  ] as const
+  type Redrawable = Mounted & { redraw: (p: unknown) => Promise<unknown> }
+  // The width range of each layout at 12 rows, read off the tree; the order must be list, row, cards with no gaps.
+  const rangesOf = async (ui: Redrawable, panel: (typeof PANELS)[number]) => {
+    const found: Record<Layout, number[]> = { list: [], row: [], cards: [] }
+    for (let w = 20; w <= 230; w++) {
+      await ui.redraw(at(w, 12).props)
+      found[layoutOf(await ui.find({ key: panel.name }), panel.name)].push(w)
+    }
+    const r = (l: Layout) => [found[l][0]!, found[l].at(-1)!] as const
+    expect(found.list.length > 0 && found.row.length > 0 && found.cards.length > 0, `${panel.name} has all three layouts`).toBe(true)
+    expect(found.list.at(-1)! + 1, `${panel.name} list then row`).toBe(found.row[0])
+    expect(found.row.at(-1)! + 1, `${panel.name} row then cards`).toBe(found.cards[0])
+    return { list: r('list'), row: r('row'), cards: r('cards') }
+  }
+
+  for (const panel of PANELS)
+    for (const surface of SURFACES)
+      test(`#115 row layout (${panel.name}, ${surface}): list, one line of buttons, cards by width; the row is two lines high and every button works`, async ($, on) => {
+        const { ran } = toolMocks(on)
+        mock.session(on)
+        on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+        const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(120, 12) })
+        await tap(ui, panel.open)
+        const rg = await rangesOf(ui, panel)
+        console.log(`RANGES ${surface} ${panel.name} ${JSON.stringify(rg)}`)
+        const width = Math.floor((rg.row[0] + rg.row[1]) / 2)
+        await ui.redraw(at(rg.list[1], 12).props)
+        const listRows = rowsOf((await ui.find({ key: panel.name })) as N)
+        for (const w of [rg.row[0], width, rg.row[1]]) {
+          await ui.redraw(at(w, 12).props)
+          const tree = (await ui.find({ key: panel.name })) as N
+          const where = `${surface} ${panel.name} ${w}`
+          expect(layoutOf(tree, panel.name), where).toBe('row')
+          for (const key of ['next-page', 'prev-page']) expect(await ui.find({ key }), where).toBeUndefined()
+          const chips = (await ui.find({ key: `${panel.name}-chips` })) as N
+          expect(chips.props?.flexDirection, where).toBe('row')
+          const inChips: string[] = []
+          walk(chips, x => x.type === 'Button' && x.props?.key && inChips.push(x.props.key))
+          expect(inChips, where).toEqual([...panel.keys])
+          expect(rowsOf(tree), `${where}: ${rowsOf(tree)} rows against ${listRows} as a list`).toBeLessThan(listRows)
+          expect(rowsOf(tree), where).toBe(2)
+        }
+        // Cut by one column from the narrowest row, it is the list; one past the widest, the cards.
+        await ui.redraw(at(rg.row[0] - 1, 12).props)
+        expect(layoutOf(await ui.find({ key: panel.name }), panel.name), `${surface} ${panel.name} one short`).toBe('list')
+        await ui.redraw(at(rg.row[1] + 1, 12).props)
+        expect(layoutOf(await ui.find({ key: panel.name }), panel.name), `${surface} ${panel.name} cards`).toBe('cards')
+        // The row layout does what the cards and the list do.
+        await ui.redraw(at(width, 12).props)
+        if (panel.name === 'levels') {
+          const text = async (m: string) => JSON.stringify(await ui.find({ key: `mode-${m}` }))
+          for (const m of MODE_CODES) expect((await text(m)).includes('✓'), `${surface} ${m}`).toBe(m === 'auto')
+          await tap(ui, 'mode-lite')
+          expect(await modeText($)).toContain('mode "lite"')
+          expect(await ui.find({ key: 'mode-auto' })).toBeUndefined()
+          await tap(ui, 'mode')
+          expect((await text('lite')).includes('✓')).toBe(true)
+          expect((await text('auto')).includes('✓')).toBe(false)
+          await tap(ui, 'mode-auto')
+        } else {
+          ran.length = 0
+          await tap(ui, 'update')
+          expect(ran.filter(a => a[0] === 'bash' || a[0] === 'sh'), 'first press only checks').toEqual([['bash', '/home/u/.local/state/agent-skills/install-claude.sh', '--check']])
+          expect(JSON.stringify(await ui.find({ key: 'update' }))).toContain('套用更新')
+          expect(layoutOf(await ui.find({ key: 'tools' }), 'tools')).toBe('row')
+          await tap(ui, 'details')
+        }
+        await ui.unmount()
+      })
+
+  for (const surface of SURFACES)
+    test(`#115 row layout (${surface}): with ultra chosen (the check added) the edges hold; a panel left open across the three layouts keeps its choice`, async ($, on) => {
+      mock.clock(on)
+      mock.store(on)
+      mock.session(on)
+      on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(120, 12) })
+      await tap(ui, 'mode')
+      await tap(ui, 'mode-ultra')
+      await tap(ui, 'mode')
+      // The ✓ is on one button whichever is chosen, so the edges are the same with ultra as with auto.
+      const rg = await rangesOf(ui, PANELS[0])
+      const sweep = [rg.list[1], rg.row[1], rg.cards[0], rg.row[0], rg.list[0], rg.row[0], rg.cards[1]]
+      const expected: Layout[] = ['list', 'row', 'cards', 'row', 'list', 'row', 'cards']
+      for (const [i, w] of sweep.entries()) {
+        const where = `${surface} ${w} ${expected[i]}`
+        await ui.redraw(at(w, 12).props)
+        expect(layoutOf(await ui.find({ key: 'levels' }), 'levels'), where).toBe(expected[i])
+        expect(await ui.find({ key: 'next-page' }), where).toBeUndefined()
+        for (const m of MODE_CODES) expect((await shows(ui, `mode-${m}`)).includes('✓'), `${where} ${m}`).toBe(m === 'ultra')
+      }
+      await tap(ui, 'mode-auto')
+      await ui.unmount()
+    })
 }
