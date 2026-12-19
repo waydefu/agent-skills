@@ -1,6 +1,8 @@
-// Host-level regressions for #89 (warnings, tests, ledger).
+// Host-level regressions for #89 (warnings, tests, ledger) and #91 (update pin, level notice, draft).
 // Run with `claude plugin test .`; CI does not (it needs the Claude Code CLI), the pure parts are in band-core.test.mjs.
 import { expect, mock, test } from 'claude-code/testing'
+
+import { LEVEL_UNSYNCED, changeLevel } from '../hooks/band/register'
 
 const BAND = {
   component: 'AbovePrompt',
@@ -116,4 +118,144 @@ test('an unknown cost stays unknown in the ledger, a real zero stays zero', asyn
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)
   const zero = (Object.entries(written).find(([p]) => p.endsWith('.lock/next')) ?? [])[1] ?? ''
   expect(zero.split('\n')[1]?.split(',')[4]).toBe('0.00')
+})
+
+// The level set while the notice to the model cannot be sent: not claimed as synced, rolled back, retried by the same choice.
+// A host test cannot make session.append fail (a deny or a throw from the test's hook is skipped), so the rollback is
+// driven through changeLevel, which the button, /task-mode and auto all call; a real offline host is NOT_RUN.
+test('a level the model was not told of is rolled back, said so, and choosing it again retries', async () => {
+  let level = 'full'
+  let up = false
+  const write = async (change: (prev: string) => string) => { level = change(level) }
+  const sent: string[] = []
+  const notify = async (t: string) => { if (!up) throw new Error('offline'); sent.push(t) }
+  await expect(changeLevel('', write, notify)).rejects.toThrow('offline')
+  expect(level).toBe('full')
+  await expect(changeLevel('ultra', write, notify)).rejects.toThrow('offline')
+  expect(level).toBe('full')
+  up = true
+  await changeLevel('ultra', write, notify)
+  expect(level).toBe('ultra')
+  await changeLevel('', write, notify)
+  expect(level).toBe('')
+  expect(sent).toHaveLength(2)
+  expect(LEVEL_UNSYNCED).toContain('尚未同步')
+  expect(LEVEL_UNSYNCED).toContain('再選')
+})
+
+test('a skill button keeps a multi-line draft, swaps the command prefix once, and an unreadable draft names the command to type', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  let draft = 'fix the cart\n  - totals\n\nthen tax'
+  let readable = true
+  const fills: string[] = []
+  const sent: string[] = []
+  on('prompt.read', () => (readable ? ({ value: { text: draft, cursor: draft.length } } as never) : ({ deny: 'offline' } as never)))
+  on('prompt.fill', ($, e) => (fills.push(e.text), (draft = e.text), { isFilled: true } as never))
+  on('prompt.submit', ($, e) => (sent.push(e.text), { value: undefined } as never))
+  const toasts: string[] = []
+  on('ui.toast', ($, e) => (toasts.push(e.text), { value: undefined }))
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  const run = async (id: string) => {
+    if (!(await ui.find({ key: 'category' }))) await ui.press({ key: 'skills-direct' })
+    await ui.select({ key: 'category', value: '精簡模式' })
+    await tap(ui, `run-${id}`)
+  }
+  await run('ponytail-review')
+  expect(draft).toBe('/agent-skills:ponytail-review fix the cart\n  - totals\n\nthen tax')
+  await run('ponytail-audit')
+  expect(draft).toBe('/agent-skills:ponytail-audit fix the cart\n  - totals\n\nthen tax')
+  expect(draft.match(/\/agent-skills:/g)).toHaveLength(1)
+  readable = false
+  const before = fills.length
+  await run('ponytail-review')
+  expect(fills.length).toBe(before)
+  expect(toasts.at(-1)).toContain('/agent-skills:ponytail-review')
+  expect(sent).toEqual([])
+  await ui.unmount()
+})
+
+// The update button against a fake installer: what a check offered is what is installed, however main moves.
+const updater = (on: Parameters<Parameters<typeof test>[1]>[1], state: { now: number; main: string; log?: string }) => {
+  on('clock.now', () => ({ value: state.now }) as never)
+  mock.store(on)
+  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+  on('fs.read', ($, e) =>
+    e.path.endsWith('install-claude.sh') ? ({ value: '#!/bin/sh' } as never)
+    : e.path.endsWith('last-update.log') && state.log !== undefined ? ({ value: state.log } as never)
+    : ({ deny: 'missing' } as never))
+  const ran: string[][] = []
+  on('process.run', ($, e) => {
+    ran.push([...e.argv])
+    const out = e.argv.includes('--check') ? `installed: aaaaaaaaaaaa\navailable: ${state.main} (main)\nchanged skills:\n  skills/x` : ''
+    return { value: { exitCode: 0, stdout: out, stderr: '' } } as never
+  })
+  const toasts: string[] = []
+  on('ui.toast', ($, e) => (toasts.push(e.text), { value: undefined }))
+  return { ran, toasts }
+}
+const A = 'a'.repeat(40)
+const B = 'b'.repeat(40)
+const installs = (ran: string[][]) => ran.filter(a => a[0] === 'sh')
+
+test('the update installs the commit the check showed, though main moved; a stale preview is checked again', async ($, on) => {
+  const s = { now: 1_000_000, main: A }
+  const { ran, toasts } = updater(on, s)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await tap(ui, 'details')
+  await tap(ui, 'update')
+  s.main = B
+  await tap(ui, 'update')
+  expect(installs(ran)).toHaveLength(1)
+  expect(installs(ran)[0]).toContain(A)
+  expect(installs(ran)[0]).not.toContain(B)
+  // The next press checks again (the first was spent installing) and names B; once that preview is older than
+  // the window, a press is not consent either: it checks again.
+  await tap(ui, 'update')
+  expect(toasts.at(-1)).toContain(B)
+  s.now += 11 * 60 * 1000
+  await tap(ui, 'update')
+  expect(installs(ran)).toHaveLength(1)
+  expect(ran.filter(a => a.includes('--check'))).toHaveLength(3)
+  expect(toasts.at(-1)).toContain(B)
+  await ui.unmount()
+})
+
+test('closing the tools cancels a preview, and a failed check leaves nothing to apply', async ($, on) => {
+  const s = { now: 1_000_000, main: A }
+  const { ran } = updater(on, s)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await tap(ui, 'details')
+  await tap(ui, 'update')
+  expect(await ui.find({ key: 'update', text: /套用更新/ })).toBeDefined()
+  await tap(ui, 'details')
+  await tap(ui, 'details')
+  expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
+  await tap(ui, 'update')
+  expect(installs(ran)).toHaveLength(0)
+  await ui.unmount()
+})
+
+test('starting the install is told apart from its result, and the last result shows with the next check', async ($, on) => {
+  const s: { now: number; main: string; log?: string } = { now: 1_000_000, main: A }
+  const { ran, toasts } = updater(on, s)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await tap(ui, 'details')
+  await tap(ui, 'update')
+  await tap(ui, 'update')
+  // Only a start: the toast does not say it was installed.
+  expect(toasts.at(-1)).toContain('背景開始')
+  expect(toasts.at(-1)).not.toContain('已安裝')
+  // The detached shell records how the installer ended, in the log the person is pointed to.
+  expect(installs(ran)[0]?.join(' ')).toContain('install-exit')
+  s.log = 'install-claude: npm test failed\ninstall-exit: 1\n'
+  await tap(ui, 'update')
+  expect(toasts.at(-1)).toContain('上次更新失敗')
+  expect(toasts.at(-1)).toContain('last-update.log')
+  s.log = 'installed agent-skills@waydefu-agent-skills\ninstall-exit: 0\n'
+  await tap(ui, 'details')
+  await tap(ui, 'details')
+  await tap(ui, 'update')
+  expect(toasts.at(-1)).toContain('上次更新已完成')
+  await ui.unmount()
 })

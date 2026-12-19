@@ -105,6 +105,13 @@ const mode = atom({ plugin: 'agent-skills', key: 'mode' } as const, '')
 const updating = atom({ plugin: 'agent-skills', key: 'update' } as const, '')
 // 'busy:<ms>' older than this is a run that was cut off (the band was unloaded mid-run); the button works again.
 const UPDATE_STALE_MS = 10 * 60 * 1000
+// The detached install: $0 the installer, $1 the log, $2 the commit; the log is started over and ends with `install-exit: <code>`.
+const INSTALL_RUN = 'bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; echo "install-exit: $?" >>"$1"'
+// How the last install ended, from the end of its log; '' when there is none or it has not finished.
+async function lastInstall($: EngineInterface, log: string) {
+  const code = /^install-exit: (\d+)\s*$/m.exec((await $.fs.read(log).catch(() => '')).slice(-2000))?.[1]
+  return code === undefined ? '' : code === '0' ? `上次更新已完成（紀錄：${log}）\n` : `上次更新失敗（結束碼 ${code}），紀錄：${log}\n`
+}
 function previewSha(state: string, now: number) {
   const match = /^ready:(\d+):([a-f0-9]{40})$/.exec(state)
   if (!match) return undefined
@@ -140,6 +147,9 @@ export async function changeLevel(level: string, write: (change: (previous: stri
     throw error
   }
 }
+
+// Said when the notice to the model failed: the choice was undone, so the same choice sends it again.
+export const LEVEL_UNSYNCED = '等級尚未同步給模型，已回復原選擇；再選一次可重試'
 
 async function setLevel($: EngineInterface, level: string) {
   await changeLevel(level,
@@ -329,7 +339,7 @@ export const register: Register = (on, options) => {
     if (await upstreamBand($)) return { text: '上游 Ponytail 外掛已啟用並負責設定等級；停用後 /task-mode 才會生效。' }
     await setLevel($, arg === 'auto' ? '' : arg)
     return { text: arg === 'auto' ? '等級：auto；由路由器依任務決定。' : `本次工作階段的等級已設為 ${arg}。` }
-  }).catch(() => ({ text: 'task-mode：無法變更等級。' }))
+  }).catch(() => ({ text: `task-mode：${LEVEL_UNSYNCED}。` }))
 
   // A new thread or a compaction starts with the set level in its system prompt.
   on('prompt.compose', async ($, e, next) => {
@@ -510,7 +520,7 @@ export const register: Register = (on, options) => {
     const startedAt = (await $.session.usage().catch(() => undefined))?.startedAt ?? now
     const level = await read($, mode)
     const updateState = await read($, updating)
-    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
+    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast(`任務列：${LEVEL_UNSYNCED}`))
     const preview = b.preview && b.preview.session === b.session && b.preview.turn === b.turns ? b.preview : undefined
     const shown = level || 'auto'
     // One panel at a time opens above the line, so the line, and the button just pressed, stay where they were.
@@ -553,12 +563,14 @@ export const register: Register = (on, options) => {
       if (sha) {
         // Detached, so the install outlives this band: the host may unload the plugin while it is being replaced.
         const log = `${dir}/last-update.log`
+        // The log ends with the installer's exit code, so a later check can tell a finished install from one only started.
         const r = await $.process
-          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; else nohup bash "$0" --ref "$2" >"$1" 2>&1 </dev/null & fi', script, log, sha])
+          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f sh -c "$3" "$0" "$1" "$2"; else nohup sh -c "$3" "$0" "$1" "$2" >/dev/null 2>&1 </dev/null & fi', script, log, sha, INSTALL_RUN])
           .catch(() => undefined)
         await update($, updating, () => '')
         return $.ui.toast(r?.exitCode === 0 ? `技能更新已在背景開始（約 1–2 分鐘）；完成後開新的工作階段生效。紀錄：${log}` : '無法啟動更新，沒有安裝任何東西')
       }
+      const previous = await lastInstall($, `${dir}/last-update.log`)
       const r = await $.process.run(['bash', script, '--check']).catch(() => undefined)
       const out = (r?.stdout ?? '').trim()
       const fresh = r?.exitCode === 0 && /^up to date$/m.test(out)
@@ -567,7 +579,7 @@ export const register: Register = (on, options) => {
       await update($, updating, current => current !== `busy:${started}` ? current :
         r?.exitCode === 0 && !fresh && available ? `ready:${checked}:${available}` : '')
       if (r?.exitCode === 0 && !fresh && !available) return $.ui.toast('檢查未提供完整版本，請先更新安裝腳本')
-      $.ui.toast(r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`)
+      $.ui.toast(previous + (r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`))
     }
     // The open category lasts across sessions in the store, and in the band so the list redraws.
     const pickCategory = async (category: string) => {

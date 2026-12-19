@@ -125,3 +125,49 @@ try {
   assert.equal(tasksFrom(await host.fs.read(file)).length,4)
 } finally { await rm(dir,{recursive:true,force:true}) }
 
+// The update the band starts is pinned: the installer given the commit a check showed installs that commit, though
+// main has moved on, with a stand-in `claude` and a local repository (no network, nothing installed for real).
+{
+  const { execFileSync } = await import('node:child_process')
+  const { copyFileSync, writeFileSync: put, mkdirSync, readFileSync: get, chmodSync } = await import('node:fs')
+  const hasBash = (() => { try { execFileSync('bash', ['--version'], { stdio: 'ignore' }); return true } catch { return false } })()
+  if (!hasBash) {
+    if (process.env.CI) throw new Error('bash is needed for the installer pin test')
+    console.log('Installer pin test skipped: no bash')
+  } else {
+    const root = await mkdtemp(join(tmpdir(), 'band-install-'))
+    try {
+      const git = (...args) => execFileSync('git', ['-C', join(root, 'src'), '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim()
+      mkdirSync(join(root, 'src/scripts'), { recursive: true })
+      copyFileSync(new URL('../scripts/install-claude.sh', import.meta.url), join(root, 'src/scripts/install-claude.sh'))
+      put(join(root, 'src/package.json'), '{"scripts":{"test":"node -e 0"}}')
+      put(join(root, 'src/scripts/check-governance.mjs'), '')
+      put(join(root, 'src/version.txt'), 'A')
+      execFileSync('git', ['init', '-q', '-b', 'main', join(root, 'src')])
+      git('add', '.'); git('commit', '-qm', 'A')
+      const A = git('rev-parse', 'HEAD')
+      put(join(root, 'src/version.txt'), 'B')
+      git('commit', '-qam', 'B')
+      const B = git('rev-parse', 'HEAD')
+      assert.notEqual(A, B)
+      mkdirSync(join(root, 'bin'))
+      const stub = (name, body) => { put(join(root, 'bin', name), '#!/bin/sh\n' + body + '\n'); chmodSync(join(root, 'bin', name), 0o755) }
+      stub('claude', 'echo "$@" >>"$STUB_LOG"; [ "$1 $2" = "plugin list" ] && echo "[]"; exit 0')
+      stub('f8-heavy', 'exec "$@"')
+      const env = { ...process.env, HOME: root, XDG_STATE_HOME: join(root, 'state'), XDG_CACHE_HOME: join(root, 'cache'), CLAUDE_CONFIG_DIR: join(root, 'claude'),
+        AGENT_SKILLS_URL: join(root, 'src'), STUB_LOG: join(root, 'claude.log'), PATH: join(root, 'bin') + ':' + process.env.PATH }
+      put(env.STUB_LOG, '')
+      const script = new URL('../scripts/install-claude.sh', import.meta.url).pathname
+      const run = (...args) => execFileSync('bash', [script, ...args], { env, encoding: 'utf8' })
+      // The check names main, which is B; installing what it named installs B...
+      assert.match(run('--check'), new RegExp('available: ' + B))
+      // ...but the band applies the commit its preview showed (A), so A is what is staged, checked and installed.
+      run('--ref', A)
+      assert.equal(get(join(root, 'state/agent-skills/installed-commit'), 'utf8').trim(), A)
+      assert.equal(get(join(root, 'cache/agent-skills-install', A, 'version.txt'), 'utf8'), 'A')
+      assert.match(get(env.STUB_LOG, 'utf8'), new RegExp('plugin install .*#' + A))
+      assert.doesNotMatch(get(env.STUB_LOG, 'utf8'), new RegExp(B))
+    } finally { await rm(root, { recursive: true, force: true }) }
+  }
+}
+console.log('Band installer pin OK')
