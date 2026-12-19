@@ -171,3 +171,32 @@ try {
   }
 }
 console.log('Band installer pin OK')
+
+// The background install: the very launch command of register.tsx, run for real. It returns at once (the host waits
+// for its pipes to close) while a slow installer goes on, and the log ends with the installer's exit code.
+{
+  const { execFile: ex } = await import('node:child_process')
+  const { writeFileSync: put, readFileSync: get, existsSync, mkdirSync, rmSync } = await import('node:fs')
+  const reg = readFileSync(new URL('../hooks/band/register.tsx', import.meta.url), 'utf8')
+  const constant = name => { const at = reg.indexOf('export const ' + name + ' = '); return Function('return ' + reg.slice(reg.indexOf('=', at) + 1, reg.indexOf('\n', at)))() }
+  const root = await mkdtemp(join(tmpdir(), 'band-launch-'))
+  try {
+    const script = join(root, 'install.sh'), log = join(root, 'last-update.log')
+    put(script, '#!/bin/bash\nsleep 3\necho "installing $2"\n')
+    const waitFor = async (ms) => { for (let t = 0; t < ms && !/install-exit: \d+\n$/.test(existsSync(log) ? get(log, 'utf8') : ''); t += 100) await new Promise(r => setTimeout(r, 100)) }
+    // With setsid where there is one, and through the nohup branch where there is none.
+    const noSetsid = join(root, 'nobin'); mkdirSync(noSetsid)
+    for (const sh of ['sh', 'sh-nosetsid'])
+      for (const name of ['setsid']) {
+        const launch = sh === 'sh' ? constant('INSTALL_LAUNCH') : constant('INSTALL_LAUNCH').replace('command -v setsid', 'command -v setsid-absent')
+        const t0 = Date.now()
+        await new Promise((ok, no) => ex('sh', ['-c', launch, script, log, 'c'.repeat(40), constant('INSTALL_RUN')], (e) => e ? no(e) : ok()))
+        const took = Date.now() - t0
+        assert.ok(took < 1000, name + ' ' + sh + ' launch returned after ' + took + ' ms, holding the host pipes')
+        await waitFor(8000)
+        assert.match(get(log, 'utf8'), /installing c{40}\ninstall-exit: 0\n$/)
+        rmSync(log)
+      }
+  } finally { await rm(root, { recursive: true, force: true }) }
+}
+console.log('Band install launch OK')

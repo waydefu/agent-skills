@@ -106,7 +106,9 @@ const updating = atom({ plugin: 'agent-skills', key: 'update' } as const, '')
 // 'busy:<ms>' older than this is a run that was cut off (the band was unloaded mid-run); the button works again.
 const UPDATE_STALE_MS = 10 * 60 * 1000
 // The detached install: $0 the installer, $1 the log, $2 the commit; the log is started over and ends with `install-exit: <code>`.
-const INSTALL_RUN = 'bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; echo "install-exit: $?" >>"$1"'
+export const INSTALL_RUN = 'bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; echo "install-exit: $?" >>"$1"'
+// Detached with its own stdio closed: an outer shell keeping the host's pipes open would hold the call until it times out.
+export const INSTALL_LAUNCH = 'if command -v setsid >/dev/null; then setsid -f sh -c "$3" "$0" "$1" "$2" >/dev/null 2>&1 </dev/null; else nohup sh -c "$3" "$0" "$1" "$2" >/dev/null 2>&1 </dev/null & fi'
 // How the last install ended, from the end of its log; '' when there is none or it has not finished.
 async function lastInstall($: EngineInterface, log: string) {
   const code = /^install-exit: (\d+)\s*$/m.exec((await $.fs.read(log).catch(() => '')).slice(-2000))?.[1]
@@ -136,26 +138,31 @@ const levelText = (level: string) =>
 
 // A thread resends the system prompt it first recorded, so a change mid-thread reaches the model as a row of its own,
 // sent with the next request at no turn; the prompt section covers a new thread and a compaction.
+// The level whose notice failed: choosing it again sends it, even where undoing the choice failed too.
+let unsent: string | undefined
 export async function changeLevel(level: string, write: (change: (previous: string) => string) => Promise<unknown>, notify: (text: string) => Promise<unknown>) {
   let before = level
   await write(prev => ((before = prev), level))
-  if (before === level) return
+  if (before === level && unsent !== level) return
   try {
     await notify(levelText(level))
+    unsent = undefined
   } catch (error) {
-    await write(current => current === level ? before : current)
+    unsent = level
+    await write(current => current === level ? before : current).catch(() => undefined)
     throw error
   }
 }
 
-// Said when the notice to the model failed: the choice was undone, so the same choice sends it again.
-export const LEVEL_UNSYNCED = '等級尚未同步給模型，已回復原選擇；再選一次可重試'
+// Said when the notice to the model failed: choosing the same level again sends it.
+export const LEVEL_UNSYNCED = '等級尚未同步給模型；再選一次可重試'
 
 async function setLevel($: EngineInterface, level: string) {
   await changeLevel(level,
     change => update($, mode, change, { lasts: 'transcript' }),
     text => $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } }))
-  await update($, band, b => ({ ...b, preview: undefined }))
+  // Only a redraw: the notice is already sent, so a failure here is not an unsynced level.
+  await update($, band, b => ({ ...b, preview: undefined })).catch(() => undefined)
 }
 
 const storedHidden = async ($: EngineInterface) => (await $.store.get('hidden')) === true
@@ -479,8 +486,8 @@ export const register: Register = (on, options) => {
     }
 
     // A duplicate warning stands only while its file still defines the name: a fix by sed, mv or rm clears it too.
-    const dupes = []
-    for (const d of (await load($)).dupes) if (await stillDefined($, d.file, d.name)) dupes.push(d)
+    const gone: { file: string; name: string }[] = []
+    for (const d of (await load($)).dupes) if (!(await stillDefined($, d.file, d.name))) gone.push(d)
 
     const b = await update($, band, x => {
       const b = { ...EMPTY, ...x }
@@ -501,7 +508,8 @@ export const register: Register = (on, options) => {
         model: model || b.model,
         removed: stillRemoved,
         openCallers: open,
-        dupes: b.dupes.filter(d => dupes.some(x => x.name === d.name && x.file === d.file && x.like === d.like)),
+        // Only what was found gone: a warning added while the files were read stays.
+        dupes: b.dupes.filter(d => !gone.some(x => x.name === d.name && x.file === d.file)),
       }
     })
     if (!(await upstreamBand($))) await record($, b, options).catch(() => $.ui.status('任務列：無法寫入任務紀錄'))
@@ -565,7 +573,7 @@ export const register: Register = (on, options) => {
         const log = `${dir}/last-update.log`
         // The log ends with the installer's exit code, so a later check can tell a finished install from one only started.
         const r = await $.process
-          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f sh -c "$3" "$0" "$1" "$2"; else nohup sh -c "$3" "$0" "$1" "$2" >/dev/null 2>&1 </dev/null & fi', script, log, sha, INSTALL_RUN])
+          .run(['sh', '-c', INSTALL_LAUNCH, script, log, sha, INSTALL_RUN])
           .catch(() => undefined)
         await update($, updating, () => '')
         return $.ui.toast(r?.exitCode === 0 ? `技能更新已在背景開始（約 1–2 分鐘）；完成後開新的工作階段生效。紀錄：${log}` : '無法啟動更新，沒有安裝任何東西')

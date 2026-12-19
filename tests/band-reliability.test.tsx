@@ -17,7 +17,7 @@ const tap = async (ui: Ui, key: string) => {
 const text = (re: RegExp) => ({ type: 'Text', text: re })
 
 // A session in /repo/shop whose definitions already include format_price in lib/price.py.
-const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object } } = {}) => {
+const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object }; } = {}) => {
   mock.clock(on)
   mock.store(on)
   on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
@@ -30,7 +30,9 @@ const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { files?: Re
     if (a[0] === 'git' && a.includes('-nE')) return { value: { exitCode: 0, stdout: 'lib/price.py:1:def format_price(x):', stderr: '' } } as never
     return { value: { exitCode: a[0] === 'node' ? 0 : 1, stdout: a[0] === 'node' ? 'missing' : '', stderr: '' } } as never
   })
-  on('fs.read', ($, e) => (extra.files && e.path in extra.files ? { value: extra.files[e.path] } : ({ deny: 'missing' } as never)))
+  on('fs.read', async ($, e) => {
+    return extra.files && e.path in extra.files ? ({ value: extra.files[e.path] } as never) : ({ deny: 'missing' } as never)
+  })
   on('fs.list', () => ({ value: [] }))
   on('fs.write', ($, e) => {
     if (extra.written) extra.written[e.path] = (e as { content?: string }).content ?? (e as { text?: string }).text ?? ''
@@ -139,6 +141,15 @@ test('a level the model was not told of is rolled back, said so, and choosing it
   await changeLevel('', write, notify)
   expect(level).toBe('')
   expect(sent).toHaveLength(2)
+  // Undoing the choice fails as well: the level stays, and choosing it again still sends the notice.
+  let stuck = ''
+  let calls = 0
+  const flaky = async (change: (prev: string) => string) => { if (++calls === 2) throw new Error('write failed'); stuck = change(stuck) }
+  await expect(changeLevel('x', flaky, async () => { throw new Error('offline') })).rejects.toThrow('offline')
+  expect(stuck).toBe('x')
+  let again = 0
+  await changeLevel('x', async c => { stuck = c(stuck) }, async () => { again++ })
+  expect(again).toBe(1)
   expect(LEVEL_UNSYNCED).toContain('尚未同步')
   expect(LEVEL_UNSYNCED).toContain('再選')
 })
