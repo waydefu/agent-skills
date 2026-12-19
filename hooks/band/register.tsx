@@ -105,6 +105,15 @@ const mode = atom({ plugin: 'agent-skills', key: 'mode' } as const, '')
 const updating = atom({ plugin: 'agent-skills', key: 'update' } as const, '')
 // 'busy:<ms>' older than this is a run that was cut off (the band was unloaded mid-run); the button works again.
 const UPDATE_STALE_MS = 10 * 60 * 1000
+// The detached install: $0 the installer, $1 the log, $2 the commit; the log is started over and ends with `install-exit: <code>`.
+export const INSTALL_RUN = 'bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; echo "install-exit: $?" >>"$1"'
+// Detached with its own stdio closed: an outer shell keeping the host's pipes open would hold the call until it times out.
+export const INSTALL_LAUNCH = 'if command -v setsid >/dev/null; then setsid -f sh -c "$3" "$0" "$1" "$2" >/dev/null 2>&1 </dev/null; else nohup sh -c "$3" "$0" "$1" "$2" >/dev/null 2>&1 </dev/null & fi'
+// How the last install ended, from the end of its log; '' when there is none or it has not finished.
+async function lastInstall($: EngineInterface, log: string) {
+  const code = /^install-exit: (\d+)\s*$/m.exec((await $.fs.read(log).catch(() => '')).slice(-2000))?.[1]
+  return code === undefined ? '' : code === '0' ? `上次更新已完成（紀錄：${log}）\n` : `上次更新失敗（結束碼 ${code}），紀錄：${log}\n`
+}
 function previewSha(state: string, now: number) {
   const match = /^ready:(\d+):([a-f0-9]{40})$/.exec(state)
   if (!match) return undefined
@@ -129,23 +138,31 @@ const levelText = (level: string) =>
 
 // A thread resends the system prompt it first recorded, so a change mid-thread reaches the model as a row of its own,
 // sent with the next request at no turn; the prompt section covers a new thread and a compaction.
+// The level whose notice failed: choosing it again sends it, even where undoing the choice failed too.
+let unsent: string | undefined
 export async function changeLevel(level: string, write: (change: (previous: string) => string) => Promise<unknown>, notify: (text: string) => Promise<unknown>) {
   let before = level
   await write(prev => ((before = prev), level))
-  if (before === level) return
+  if (before === level && unsent !== level) return
   try {
     await notify(levelText(level))
+    unsent = undefined
   } catch (error) {
-    await write(current => current === level ? before : current)
+    unsent = level
+    await write(current => current === level ? before : current).catch(() => undefined)
     throw error
   }
 }
+
+// Said when the notice to the model failed: choosing the same level again sends it.
+export const LEVEL_UNSYNCED = '等級尚未同步給模型；再選一次可重試'
 
 async function setLevel($: EngineInterface, level: string) {
   await changeLevel(level,
     change => update($, mode, change, { lasts: 'transcript' }),
     text => $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } }))
-  await update($, band, b => ({ ...b, preview: undefined }))
+  // Only a redraw: the notice is already sent, so a failure here is not an unsynced level.
+  await update($, band, b => ({ ...b, preview: undefined })).catch(() => undefined)
 }
 
 const storedHidden = async ($: EngineInterface) => (await $.store.get('hidden')) === true
@@ -236,6 +253,17 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   return grep?.exitCode === 0 ? parseDefs(grep.stdout) : new Map()
 }
 
+// Whether a file still defines a name. A file that cannot be read stays "defined" unless it is no longer in its folder.
+async function stillDefined($: EngineInterface, file: string, name: string): Promise<boolean> {
+  try {
+    return defsIn(file, await $.fs.read(file)).includes(name)
+  } catch {
+    const slash = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\'))
+    const entries = await $.fs.list(file.slice(0, slash)).catch(() => undefined)
+    return !entries || entries.some(f => f.name === file.slice(slash + 1))
+  }
+}
+
 export const register: Register = (on, options) => {
   // Definitions that existed when the session started: what new code can reuse.
   let known = new Map<string, string>()
@@ -318,7 +346,7 @@ export const register: Register = (on, options) => {
     if (await upstreamBand($)) return { text: '上游 Ponytail 外掛已啟用並負責設定等級；停用後 /task-mode 才會生效。' }
     await setLevel($, arg === 'auto' ? '' : arg)
     return { text: arg === 'auto' ? '等級：auto；由路由器依任務決定。' : `本次工作階段的等級已設為 ${arg}。` }
-  }).catch(() => ({ text: 'task-mode：無法變更等級。' }))
+  }).catch(() => ({ text: `task-mode：${LEVEL_UNSYNCED}。` }))
 
   // A new thread or a compaction starts with the set level in its system prompt.
   on('prompt.compose', async ($, e, next) => {
@@ -457,6 +485,10 @@ export const register: Register = (on, options) => {
       }
     }
 
+    // A duplicate warning stands only while its file still defines the name: a fix by sed, mv or rm clears it too.
+    const gone: { file: string; name: string }[] = []
+    for (const d of (await load($)).dupes) if (!(await stillDefined($, d.file, d.name))) gone.push(d)
+
     const b = await update($, band, x => {
       const b = { ...EMPTY, ...x }
       const cost = usage.cost?.usd ?? b.cost
@@ -476,6 +508,8 @@ export const register: Register = (on, options) => {
         model: model || b.model,
         removed: stillRemoved,
         openCallers: open,
+        // Only what was found gone: a warning added while the files were read stays.
+        dupes: b.dupes.filter(d => !gone.some(x => x.name === d.name && x.file === d.file)),
       }
     })
     if (!(await upstreamBand($))) await record($, b, options).catch(() => $.ui.status('任務列：無法寫入任務紀錄'))
@@ -494,7 +528,7 @@ export const register: Register = (on, options) => {
     const startedAt = (await $.session.usage().catch(() => undefined))?.startedAt ?? now
     const level = await read($, mode)
     const updateState = await read($, updating)
-    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
+    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast(`任務列：${LEVEL_UNSYNCED}`))
     const preview = b.preview && b.preview.session === b.session && b.preview.turn === b.turns ? b.preview : undefined
     const shown = level || 'auto'
     // One panel at a time opens above the line, so the line, and the button just pressed, stay where they were.
@@ -537,12 +571,14 @@ export const register: Register = (on, options) => {
       if (sha) {
         // Detached, so the install outlives this band: the host may unload the plugin while it is being replaced.
         const log = `${dir}/last-update.log`
+        // The log ends with the installer's exit code, so a later check can tell a finished install from one only started.
         const r = await $.process
-          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; else nohup bash "$0" --ref "$2" >"$1" 2>&1 </dev/null & fi', script, log, sha])
+          .run(['sh', '-c', INSTALL_LAUNCH, script, log, sha, INSTALL_RUN])
           .catch(() => undefined)
         await update($, updating, () => '')
         return $.ui.toast(r?.exitCode === 0 ? `技能更新已在背景開始（約 1–2 分鐘）；完成後開新的工作階段生效。紀錄：${log}` : '無法啟動更新，沒有安裝任何東西')
       }
+      const previous = await lastInstall($, `${dir}/last-update.log`)
       const r = await $.process.run(['bash', script, '--check']).catch(() => undefined)
       const out = (r?.stdout ?? '').trim()
       const fresh = r?.exitCode === 0 && /^up to date$/m.test(out)
@@ -551,7 +587,7 @@ export const register: Register = (on, options) => {
       await update($, updating, current => current !== `busy:${started}` ? current :
         r?.exitCode === 0 && !fresh && available ? `ready:${checked}:${available}` : '')
       if (r?.exitCode === 0 && !fresh && !available) return $.ui.toast('檢查未提供完整版本，請先更新安裝腳本')
-      $.ui.toast(r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`)
+      $.ui.toast(previous + (r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`))
     }
     // The open category lasts across sessions in the store, and in the band so the list redraws.
     const pickCategory = async (category: string) => {
