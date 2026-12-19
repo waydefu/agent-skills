@@ -9,6 +9,8 @@ export type CardProps = {
   color?: string
   bold?: boolean
   dim?: boolean
+  // The one in force in its panel (the current level): a solid frame, apart from the faint ones.
+  selected?: boolean
   lines: string[]
   pressable: boolean
 }
@@ -45,7 +47,7 @@ const Card: ClientModule<CardProps, CardState> = (p, surface) => {
       // showed and the line between them did not).
       {...(surface.columns > 1 ? { width: surface.columns - 1 } : { flexGrow: 1 })}
       borderStyle="round"
-      {...(lit ? { borderColor: 'suggestion' } : { borderDimColor: true })}
+      {...(lit ? { borderColor: 'suggestion' } : p.selected ? { borderColor: 'success' } : { borderDimColor: true })}
       paddingX={1}
     >
       <Text>

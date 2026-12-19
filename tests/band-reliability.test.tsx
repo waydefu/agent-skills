@@ -169,7 +169,7 @@ test('a skill button keeps a multi-line draft, swaps the command prefix once, an
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
   const run = async (id: string) => {
     if (!(await ui.find({ key: 'category' }))) await ui.press({ key: 'skills-direct' })
-    await ui.select({ key: 'category', value: '精簡模式' })
+    await ui.select({ key: 'category', value: id === 'ponytail-review' ? '審查與驗證' : '倉庫治理' })
     await tap(ui, `run-${id}`)
   }
   await run('ponytail-review')

@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 
 import { boardHtml, parseCsv, tasksFrom } from '../hooks/band/board'
 import { CATALOG } from '../hooks/band/catalog'
-import { changeLevel } from '../hooks/band/register'
+import { MODE_HINTS, categoryOf, changeLevel } from '../hooks/band/register'
 import type { Band } from '../hooks/band/types'
 import {
   NO_TOKENS,
@@ -537,22 +537,22 @@ test('a skill button puts its command in the prompt box and sends nothing; a typ
     return { value: undefined }
   })
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  await openSkills(ui, '精簡模式')
+  await openSkills(ui, '審查與驗證')
   await tap(ui, 'run-ponytail-review')
   expect(draft).toBe('/agent-skills:ponytail-review ')
   // A filled command closes the list.
   expect(await ui.find({ key: 'category' })).toBeUndefined()
   // A task typed first stays, behind the command; another skill replaces the command, not the task.
   draft = 'the cart totals'
-  await openSkills(ui, '精簡模式')
+  await openSkills(ui, '審查與驗證')
   await tap(ui, 'run-ponytail-review')
   expect(draft).toBe('/agent-skills:ponytail-review the cart totals')
-  await openSkills(ui, '精簡模式')
+  await openSkills(ui, '倉庫治理')
   await tap(ui, 'run-ponytail-audit')
   expect(draft).toBe('/agent-skills:ponytail-audit the cart totals')
   // No box to fill (a dialog, a headless run): the person is told the command, and the list stays open.
   box = false
-  await openSkills(ui, '精簡模式')
+  await openSkills(ui, '倉庫治理')
   await tap(ui, 'run-ponytail-audit')
   expect(toasts.at(-1)).toContain('/agent-skills:ponytail-audit')
   expect(draft).toBe('/agent-skills:ponytail-audit the cart totals')
@@ -595,14 +595,17 @@ test('the skill list shows one category at a time, with no stars and no skills o
   expect(sent).toEqual([])
 })
 
-test('the ponytail level skill is not a button: the level buttons set it', async ($, on) => {
+test('the ponytail level skill is not a button: the level buttons set it; it has no category, only a dim card in a search', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND, props: {...BAND.props,maxRows:40} })
-  await openSkills(ui, '精簡模式')
+  await openSkills(ui, '倉庫治理')
+  expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
+  expect(await ui.find({ key: 'skill-ponytail' })).toBeUndefined()
+  expect(await ui.find({ key: 'run-ponytail-debt' })).toBeDefined()
+  await $.command.run({ command: 'task-skill', args: 'ponytail' } as never)
   expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
   expect(await ui.find({ key: 'skill-ponytail', text: /按「精簡」鈕/ })).toBeDefined()
-  expect(await ui.find({ key: 'run-ponytail-debt' })).toBeDefined()
   await ui.unmount()
 })
 
@@ -884,8 +887,10 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     // A desktop cell is a card drawn by ./card.tsx; a terminal cell has its name as a plain button.
     for (const key of ['copy', 'board'])
       expect(await ui.find({ key })).toMatchObject(desktop ? { type: 'Client', props: { module: 'hooks/band/card.tsx' } } : { props: { plain: true } })
-    // The update is rare: dim until it has something to apply.
-    expect(await ui.find({ key: 'update' })).toMatchObject(desktop ? { props: { props: { dim: true } } } : { props: { plain: true, dimColor: true } })
+    // The update looks as pressable as the other tools (it was dim until it had something to apply, which read as
+    // disabled); it is dim only while it runs.
+    expect(await ui.find({ key: 'update' })).toMatchObject(desktop ? { props: { props: { pressable: true } } } : { props: { plain: true } })
+    expect(JSON.stringify(await ui.find({ key: 'update' }))).not.toMatch(/"dim(Color)?":true/)
     await tap(ui, 'skills-direct')
     expect(await primaries()).toBe(0)
     if (desktop) {
@@ -917,8 +922,9 @@ test('every button is plain: what is in force is bold with a check, not a fill t
     expect(await ui.find({ type: 'Text', text: /點一格把指令填入輸入框/ })).toBeUndefined()
     expect(await ui.find({ key: 'category' })).toBeDefined()
     for (const key of ['back', 'next-page']) expect(await ui.find({ key })).toBeUndefined()
-    // No stray text node in the header when there is no search.
-    expect(JSON.stringify(await ui.find({ key: 'skills-head' }))).not.toMatch(/"children":\[[^\]]*""/)
+    // No stray text node beside the category picker on the line when there is no search (the header has no row now).
+    expect(await ui.find({ key: 'skills-head' })).toBeUndefined()
+    expect(JSON.stringify(await ui.find({ key: 'controls' }))).not.toMatch(/"children":\[[^\]]*""/)
     await tap(ui, 'details')
     await ui.unmount()
   }
@@ -1040,11 +1046,12 @@ test('short desktop and terminal use operable compact controls and return to too
     await tap(ui,'skills-direct')
     await ui.select({key:'category',value:'規劃'})
     expect(await ui.find({key:'run-design-and-plan'})).toMatchObject({type:'Button'})
-    await ui.select({key:'category',value:'精簡模式'})
+    await ui.select({key:'category',value:'倉庫治理'})
     expect(await ui.find({key:'run-ponytail'})).toBeUndefined()
-    expect(await ui.find({type:'Text',text:/精簡程度/})).toBeDefined()
+    expect(await ui.find({key:'run-ponytail-audit'})).toBeDefined()
+    expect(await ui.find({key:'run-repository-governance-bootstrap'})).toBeUndefined()
     await tap(ui,'next-page')
-    expect(await ui.find({key:'run-ponytail-review'})).toBeDefined()
+    expect(await ui.find({key:'run-repository-governance-bootstrap'})).toBeDefined()
     await tap(ui,'prev-page')
     await tap(ui,'details')
     expect(await ui.find({key:'copy'})).toMatchObject({type:'Button'})
@@ -1143,12 +1150,13 @@ test('sidebars, rotation and external display keep the current menu usable', asy
   const panels: { open: string; key: string; category?: string; want: string[]; all: number }[] = [
     { open: 'mode', key: 'levels', want: ['auto', 'off', 'lite', 'full', 'ultra'].map(m => `mode-${m}`), all: 5 },
     { open: 'details', key: 'tools', want: ['copy', 'board', 'update'], all: 3 },
-    ...[...new Set(CATALOG.map(s => s.category))].map(category => ({
+    // The skill list's groups as the band files them (the level skill has none).
+    ...[...new Set(CATALOG.filter(s => categoryOf(s) !== '精簡模式').map(categoryOf))].map(category => ({
       open: 'skills-direct',
       key: 'skill-list',
       category,
-      want: CATALOG.filter(s => s.category === category && s.runnable).map(s => `run-${s.id}`),
-      all: CATALOG.filter(s => s.category === category).length,
+      want: CATALOG.filter(s => categoryOf(s) === category && s.runnable).map(s => `run-${s.id}`),
+      all: CATALOG.filter(s => categoryOf(s) === category).length,
     })),
   ]
   const MEASURED = [30, 60, 72, 102, 128, 149, 162]
@@ -1171,6 +1179,15 @@ test('sidebars, rotation and external display keep the current menu usable', asy
           const pageSizes: number[] = []
           const hintLines = new Set<number>()
           const firsts = new Set<string>()
+          // The levels and the tools never turn pages: where their cards do not all fit one line they are a single
+          // list of buttons, each reached, with no pager and no card.
+          if (p.key !== 'skill-list' && perLine < p.all) {
+            expect(await ui.find({ key: 'next-page' }), where).toBeUndefined()
+            const list = await ui.find({ key: p.key })
+            walk(list as N, n => n.props?.key && p.want.includes(n.props.key) && (expect(n.type, where).toBe('Button'), seen.add(n.props.key)))
+            expect([...seen].sort(), where).toEqual([...p.want].sort())
+            continue
+          }
           for (let i = 0; i < 12; i++) {
             const cards: N[] = []
             walk((await ui.find({ key: p.key })) as N, n => {
@@ -1236,7 +1253,9 @@ test('sidebars, rotation and external display keep the current menu usable', asy
             if (n.props?.key && p.want.includes(n.props.key)) seen.add(n.props.key)
             if (n.type === 'Client') cards++
           })
-          expect(cards > 0, where).toBe(cardsFit)
+          // The levels and the tools are a list of buttons, not cards, where all their cards do not fit one line.
+          const fixedList = p.key !== 'skill-list' && Math.max(1, Math.min(5, Math.floor((width + 1) / 20))) < p.all
+          expect(cards > 0, where).toBe(cardsFit && !fixedList)
           if (!(await ui.find({ key: 'next-page' }))) break
           await ui.press({ key: 'next-page' })
         }
@@ -1268,3 +1287,400 @@ test('/task-band size reports the space the host gave the band, at each change',
   expect(await ui.find({ key: 'band-line' })).toBeDefined()
   await ui.unmount()
 })
+
+// ---- Issue #115, phase 1: no pages in the tools and the levels, the skills first screen, one row less in landscape ----
+{
+  type N = { type?: string; props?: Record<string, unknown> & { key?: string; props?: { lines?: string[]; pressable?: boolean }; options?: { value: string }[]; value?: string; flexDirection?: string; gap?: number; borderStyle?: string }; children?: (N | string)[] }
+  const SURFACES = ['terminal', 'desktop'] as const
+  const at = (width: number, rows: number) => ({ ...BAND, props: { ...BAND.props, bodyColumns: width, maxRows: rows, scroll: { offset: 0, bodyRows: rows } } })
+  const walk = (n: unknown, hit: (n: N) => void) => {
+    if (!n || typeof n !== 'object') return
+    hit(n as N)
+    for (const c of (n as N).children ?? []) walk(c, hit)
+  }
+  const keysIn = (n: unknown, want: (k: string) => boolean) => {
+    const out: string[] = []
+    walk(n, x => x.props?.key && want(x.props.key) && !out.includes(x.props.key) && out.push(x.props.key))
+    return out
+  }
+  // A screen's height in rows as the tree gives it: a card is its border, its name and its hint lines; a column adds
+  // its rows and gaps, a row is as tall as its tallest cell. (No text wraps at the widths this is used at.)
+  const rowsOf = (n: N | string): number => {
+    if (typeof n === 'string') return 1
+    if (n.type === 'Client') return (n.props?.props?.lines?.length ?? 0) + 3
+    const kids = (n.children ?? []).filter((c): c is N => typeof c === 'object' && c !== null)
+    if (n.type !== 'Box' || kids.length === 0) return 1
+    const border = n.props?.borderStyle ? 2 : 0
+    if (n.props?.flexDirection === 'column') return kids.reduce((s, k) => s + rowsOf(k), 0) + (n.props.gap ?? 0) * (kids.length - 1) + border
+    return Math.max(...kids.map(rowsOf)) + border
+  }
+  // Every key of the open panel, page by page, until the pager comes round.
+  const allPages = async (ui: Mounted, panelKey: string, want: (k: string) => boolean) => {
+    const seen: string[] = []
+    const firsts = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      const page = keysIn(await ui.find({ key: panelKey }), k => k !== panelKey && want(k))
+      if (firsts.has(page[0] ?? '')) break
+      firsts.add(page[0] ?? '')
+      for (const k of page) if (!seen.includes(k)) seen.push(k)
+      if (!(await (ui.find({ key: 'next-page' })))) break
+      await ui.press({ key: 'next-page' })
+    }
+    return seen
+  }
+  const MODE_CODES = ['auto', 'off', 'lite', 'full', 'ultra']
+  const NAMES: Record<string, string> = { auto: '自動', off: '關閉', lite: '輕度', full: '標準', ultra: '極致' }
+  const toolMocks = (on: Parameters<Parameters<typeof test>[1]>[1]) => {
+    mock.clock(on)
+    mock.store(on)
+    on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+    on('fs.read', ($, e) => (e.path.endsWith('install-claude.sh') ? { value: '#!/bin/sh' } : ({ deny: 'missing' } as never)))
+    on('fs.write', () => ({ value: undefined }))
+    on('fs.list', () => ({ value: [] }))
+    const ran: string[][] = []
+    on('process.run', ($, e) => {
+      ran.push([...e.argv])
+      const check = e.argv.includes('--check')
+      return { value: { exitCode: 0, stdout: check ? 'installed: aaaaaaaaaaaa\navailable: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb (main)' : 'Linux', stderr: '' } } as never
+    })
+    const copied: string[] = []
+    on('ui.copy', ($, e) => (copied.push(e.text), { value: { isCopied: true as const } }))
+    on('ui.toast', () => ({ value: undefined }))
+    return { ran, copied }
+  }
+
+  test('#115 tools: no pages at 30, 60, 120 and 219 columns; the three tools are reached and do their work; a first update only checks', async ($, on) => {
+    const { ran, copied } = toolMocks(on)
+    for (const surface of SURFACES) for (const width of [30, 60, 120, 219]) {
+      const where = `${surface} ${width}`
+      ran.length = 0
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(width, 12) })
+      await tap(ui, 'details')
+      for (const key of ['next-page', 'prev-page']) expect(await ui.find({ key }), where).toBeUndefined()
+      expect(keysIn(await ui.find({ key: 'tools' }), k => ['copy', 'board', 'update'].includes(k)), where).toEqual(['copy', 'board', 'update'])
+      // The first press of update says what it does, and the step after it.
+      expect(JSON.stringify(await ui.find({ key: 'tools' })), where).toContain('只檢查')
+      const before = copied.length
+      await tap(ui, 'copy')
+      expect(copied.length, where).toBe(before + 1)
+      await tap(ui, 'board')
+      expect(ran.some(a => a[0] === 'xdg-open'), where).toBe(true)
+      await tap(ui, 'update')
+      expect(ran.filter(a => a[0] === 'bash' || a[0] === 'sh'), where).toEqual([['bash', '/home/u/.local/state/agent-skills/install-claude.sh', '--check']])
+      expect(await shows(ui, 'update'), where).toContain('套用更新')
+      expect(JSON.stringify(await ui.find({ key: 'tools' })), where).toContain('下一步')
+      await tap(ui, 'details')
+      await ui.unmount()
+    }
+  })
+
+  test('#115 tools: with almost no rows (4 and 5) the tools are one list of three buttons, no pager', async ($, on) => {
+    const { copied } = toolMocks(on)
+    for (const surface of SURFACES) for (const [width, rows] of [[120, 4], [36, 5], [30, 4]] as const) {
+      const where = `${surface} ${width}x${rows}`
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(width, rows) })
+      await tap(ui, 'details')
+      const tools = (await ui.find({ key: 'tools' })) as N
+      expect(tools.props?.flexDirection, where).toBe('column')
+      const buttons: string[] = []
+      walk(tools, x => x.type === 'Button' && x.props?.key && buttons.push(x.props.key))
+      expect(buttons, where).toEqual(['copy', 'board', 'update'])
+      expect(await ui.find({ key: 'next-page' }), where).toBeUndefined()
+      await tap(ui, 'copy')
+      expect(copied.length, where).toBeGreaterThan(0)
+      await tap(ui, 'details')
+      await ui.unmount()
+    }
+  })
+
+  test('#115 levels: all five in one list at every width, none of them paged; the check and the word 目前 each mark the current one; narrow shows only its hint', async ($, on) => {
+    mock.clock(on)
+    mock.store(on)
+    mock.session(on)
+    on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+      let current = 'auto'
+      for (const [i, width] of [30, 60, 90, 120, 219].entries()) {
+        const where = `${surface} ${width}`
+        await ui.redraw({ ...BAND.props, bodyColumns: width, maxRows: 12, scroll: { offset: 0, bodyRows: 12 } })
+        if (!(await ui.find({ key: 'mode-auto' }))) await tap(ui, 'mode')
+        expect(await ui.find({ key: 'next-page' }), where).toBeUndefined()
+        for (const m of MODE_CODES) {
+          const text = await shows(ui, `mode-${m}`)
+          expect(text, where).toContain(NAMES[m]!)
+          expect(text, where).toContain(m)
+          expect(text.includes('✓'), `${where} ${m} check`).toBe(m === current)
+          // The word 目前 in a list's row, the bold name on a card: each says it without the check.
+          if (width < 99) expect(text.includes('目前'), `${where} ${m} word`).toBe(m === current)
+          else expect(text.includes('"bold":true'), `${where} ${m} bold`).toBe(m === current)
+        }
+        const panel = JSON.stringify(await ui.find({ key: 'levels' }))
+        if (width < 99) {
+          // Narrow: the list carries the hint of the chosen one only.
+          expect(panel, where).toContain(MODE_HINTS[current]!)
+          for (const m of MODE_CODES) if (m !== current) expect(panel, where).not.toContain(MODE_HINTS[m]!)
+        }
+        // Pick another one on every width: it is taken, and the panel closes.
+        const next = MODE_CODES[(i + 1) % 5]!
+        await tap(ui, `mode-${next}`)
+        expect(await modeText($) ?? 'mode "auto"', where).toContain(`mode "${next === 'auto' ? 'auto' : next}"`)
+        expect(await ui.find({ key: 'mode-auto' }), where).toBeUndefined()
+        current = next
+      }
+      await tap(ui, 'mode')
+      await tap(ui, 'mode-auto')
+      await ui.unmount()
+    }
+  })
+
+  test('#115 skills: two columns put two pressable skills on the first screen of every category, and of a search', async ($, on) => {
+    mock.clock(on)
+    mock.store(on)
+    on('prompt.read', () => ({ value: { text: '', cursor: 0 } }) as never)
+    const filled: string[] = []
+    on('prompt.fill', ($, e) => (filled.push(e.text), { isFilled: true } as never))
+    on('ui.toast', () => ({ value: undefined }))
+    const pressable = (n: unknown) => {
+      const out: string[] = []
+      walk(n, x => {
+        if (x.type === 'Client' && x.props?.props?.pressable) out.push(x.props.key!)
+        else if (x.type === 'Button' && x.props?.key?.startsWith('run-')) out.push(x.props.key)
+      })
+      return out
+    }
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(50, 12) })
+      if (!(await ui.find({ key: 'category' }))) await tap(ui, 'skills-direct')
+      const categories = ((await ui.find({ key: 'category' })) as N).props!.options!.map(o => o.value)
+      for (const c of categories) {
+        const where = `${surface} ${c}`
+        if (!(await ui.find({ key: 'category' }))) await tap(ui, 'skills-direct')
+        await ui.select({ key: 'category', value: c })
+        const first = pressable(await ui.find({ key: 'skill-list' }))
+        const total = (await allPages(ui, 'skill-list', k => k.startsWith('run-'))).length
+        // Back to the first page, whatever the pager did.
+        await ui.select({ key: 'category', value: c })
+        expect(first.length, `${where}: pressable on the first screen`).toBe(Math.min(2, total))
+        for (const key of first) {
+          filled.length = 0
+          await tap(ui, key)
+          expect(filled, `${where} ${key}`).toEqual([`/agent-skills:${key.slice(4)} `])
+          await tap(ui, 'skills-direct')
+          await ui.select({ key: 'category', value: c })
+        }
+      }
+      // A search lists what runs first, so its first screen holds two as well.
+      await $.command.run({ command: 'task-skill', args: 'ponytail' } as never)
+      expect(pressable(await ui.find({ key: 'skill-list' })).length, `${surface} search`).toBe(2)
+      await ui.unmount()
+    }
+  })
+
+  test('#115 skills: 稽核倉庫 and 列出技術債 sit in 倉庫治理, 審查變更 in 審查與驗證, 精簡程度 is gone with its empty category, every id stays, a stale choice falls back', async ($, on) => {
+    mock.clock(on)
+    mock.store(on, { category: '精簡模式' })
+    on('session.id', () => ({ value: 's1' }))
+    on('session.start', ($, e) => ({ cwd: e.cwd }))
+    on('session.cwd', () => ({ value: '/repo/x' }))
+    on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
+    await $.session.start({ cwd: '/repo/x', surface: null } as never)
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(120, 40) })
+      if (!(await ui.find({ key: 'category' }))) await tap(ui, 'skills-direct')
+      // The category kept from an older band names no list now: the first one opens, with its skills.
+      const options = ((await ui.find({ key: 'category' })) as N).props!.options!.map(o => o.value)
+      expect(options, surface).not.toContain('精簡模式')
+      // (Only the first mount: the second finds the category the first left chosen.)
+      if (surface === 'terminal') expect(((await ui.find({ key: 'category' })) as N).props!.value, surface).toBe(options[0])
+      const where: Record<string, string[]> = {}
+      for (const c of options) {
+        await ui.select({ key: 'category', value: c })
+        where[c] = await allPages(ui, 'skill-list', k => k.startsWith('run-') || k.startsWith('skill-'))
+        expect(where[c]!.length, `${surface} ${c} is not empty`).toBeGreaterThan(0)
+      }
+      expect(where['倉庫治理'], surface).toEqual(expect.arrayContaining(['run-ponytail-audit', 'run-ponytail-debt']))
+      expect(where['審查與驗證'], surface).toContain('run-ponytail-review')
+      const all = Object.values(where).flat().map(k => k.replace(/^(run|skill)-/, ''))
+      expect(all, surface).not.toContain('ponytail')
+      expect([...new Set(all)].sort(), surface).toEqual(CATALOG.filter(s => s.id !== 'ponytail').map(s => s.id).sort())
+      await ui.unmount()
+    }
+  })
+
+  test('#115 skills: a search still shows the level skill as a card that cannot be pressed', async ($, on) => {
+    mock.clock(on)
+    mock.store(on)
+    let fills = 0
+    on('prompt.read', () => ({ value: { text: '', cursor: 0 } }) as never)
+    on('prompt.fill', () => (fills++, { isFilled: true } as never))
+    on('ui.toast', () => ({ value: undefined }))
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(120, 12) })
+      await $.command.run({ command: 'task-skill', args: 'ponytail' } as never)
+      if (surface === 'desktop') expect(await ui.find({ key: 'run-ponytail' })).toMatchObject({ props: { props: { pressable: false } } })
+      else expect(await ui.find({ key: 'run-ponytail' })).toBeUndefined()
+      await ui.unmount()
+    }
+    expect(fills).toBe(0)
+  })
+
+  // The skills panel with a category of three, at 120 columns by 12 rows: before this change the category picker had a
+  // row of its own over the cards (8 rows with the line, measured on 7f26d9e); it now sits on the line (7).
+  for (const surface of SURFACES) for (const alert of [false, true])
+    test(`#115 height (${surface}${alert ? ', one warning' : ''}): the skills panel and its line are 7 rows, 8 before`, async ($, on) => {
+      mock.clock(on)
+      mock.store(on)
+      on('tool.call', { tool: 'Edit' }, () => ({ result: {}, text: 'ok' }) as never)
+      on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: 'ℹ pass 14', stderr: '', interrupted: false }, text: 'ℹ pass 14' }) as never)
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+      if (alert) {
+        await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+        await $.tool.call({ tool: 'Edit', file_path: '/repo/cart.py', old_string: 'a = 1', new_string: 'a = 2', replace_all: false } as never)
+        expect(await ui.find({ type: 'Text', text: /改過程式/ })).toBeDefined()
+      }
+      await tap(ui, 'skills-direct')
+      await ui.select({ key: 'category', value: '規劃' })
+      expect(rowsOf((await ui.find({ type: 'Box' })) as N), 'rows after (8 before)').toBe(7)
+      // Nothing was dropped to get there: the picker and the three cards are all on screen.
+      expect(await ui.find({ key: 'category' })).toBeDefined()
+      expect(keysIn(await ui.find({ key: 'skill-list' }), k => k.startsWith('run-'))).toHaveLength(3)
+      await ui.unmount()
+    })
+
+  test('#115 a panel left open while the width and the sidebars change keeps its selection and its page valid', async ($, on) => {
+    mock.clock(on)
+    mock.store(on)
+    mock.session(on)
+    on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+    const sizes: [number, number][] = [[219, 24], [120, 12], [60, 12], [36, 12], [30, 12], [108, 6], [48, 16], [120, 12]]
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+      await tap(ui, 'mode')
+      await tap(ui, 'mode-ultra')
+      await tap(ui, 'mode')
+      for (const [width, rows] of sizes) {
+        const where = `${surface} ${width}x${rows} levels`
+        await ui.redraw({ ...BAND.props, bodyColumns: width, maxRows: rows, scroll: { offset: 0, bodyRows: rows } })
+        expect(await ui.find({ key: 'mode', text: /ultra/ }), where).toBeDefined()
+        expect(await ui.find({ key: 'next-page' }), where).toBeUndefined()
+        for (const m of MODE_CODES) expect((await shows(ui, `mode-${m}`)).includes('✓'), `${where} ${m}`).toBe(m === 'ultra')
+      }
+      await tap(ui, 'skills-direct')
+      await ui.select({ key: 'category', value: '倉庫治理' })
+      await ui.redraw({ ...BAND.props, bodyColumns: 36, maxRows: 12 })
+      await tap(ui, 'next-page')
+      await ui.redraw({ ...BAND.props, bodyColumns: 219, maxRows: 24 })
+      expect(await ui.find({ key: 'category' }), surface).toMatchObject({ props: { value: '倉庫治理' } })
+      expect(keysIn(await ui.find({ key: 'skill-list' }), k => k.startsWith('run-')).length, surface).toBeGreaterThan(0)
+      await tap(ui, 'skills-direct')
+      await tap(ui, 'mode')
+      await tap(ui, 'mode-auto')
+      await ui.unmount()
+    }
+  })
+
+  test('#115 keyboard and pointer choose, cancel and return; the entry button stays to take the focus back', async ($, on) => {
+    mock.clock(on)
+    mock.store(on)
+    mock.session(on)
+    on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+    // The focus going back is a $.ui.focus the band asks for; the test host cannot answer it from a hook ("no
+    // implementation for ui.focus"), so the call is best effort here and its landing is a device check (NOT_RUN).
+    for (const surface of SURFACES) {
+      const ui = (await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })) as Mounted & { key: (k: { key: string; in: string }) => Promise<unknown> }
+      // Choose with the keyboard: Enter on a card on the desktop, the Button's press in a terminal.
+      for (const [m, k] of [['lite', 'return'], ['full', ' ']] as const) {
+        await tap(ui, 'mode')
+        if (surface === 'desktop') await ui.key({ key: k, in: `mode-${m}` })
+        else await ui.press({ key: `mode-${m}` })
+        expect(await modeText($), `${surface} ${m}`).toContain(`mode "${m}"`)
+        expect(await ui.find({ key: `mode-${m}` }), `${surface} ${m} closed`).toBeUndefined()
+      }
+      // Cancel: the same button again closes the panel, changes nothing and takes the focus back.
+      for (const [entry, inside] of [['mode', 'mode-ultra'], ['skills-direct', 'category'], ['details', 'copy']] as const) {
+        await tap(ui, entry)
+        expect(await ui.find({ key: inside }), `${surface} ${entry} open`).toBeDefined()
+        await tap(ui, entry)
+        expect(await ui.find({ key: inside }), `${surface} ${entry} closed`).toBeUndefined()
+        // The entry button is still there to take the focus.
+        expect(await ui.find({ key: entry }), `${surface} ${entry} entry`).toBeDefined()
+      }
+      expect(await modeText($)).toContain('mode "full"')
+      await tap(ui, 'mode')
+      await tap(ui, 'mode-auto')
+      await ui.unmount()
+    }
+  })
+
+  test('#115 a multi-line draft survives every panel action and the resizes; only a skill fill touches it, and nothing is sent', async ($, on) => {
+    mock.session(on)
+    on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+    const { copied } = toolMocks(on)
+    let draft = 'fix the cart\n  - totals\n\nthen tax'
+    const original = draft
+    const fills: string[] = []
+    const sent: string[] = []
+    on('prompt.read', () => ({ value: { text: draft, cursor: draft.length } }) as never)
+    on('prompt.fill', ($, e) => (fills.push(e.text), (draft = e.text), { isFilled: true } as never))
+    on('prompt.submit', ($, e) => (sent.push(e.text), { value: undefined } as never))
+    on('command.run', ($, e) => (sent.push(e.command), { text: '' }))
+    for (const surface of SURFACES) {
+      draft = original
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+      await tap(ui, 'mode')
+      await ui.redraw({ ...BAND.props, bodyColumns: 36, maxRows: 12 })
+      await tap(ui, 'mode-lite')
+      await tap(ui, 'details')
+      await ui.redraw({ ...BAND.props, bodyColumns: 219, maxRows: 24 })
+      await tap(ui, 'copy')
+      await tap(ui, 'update')
+      await tap(ui, 'details')
+      expect(copied.length).toBeGreaterThan(0)
+      expect(fills, surface).toEqual([])
+      expect(draft, surface).toBe(original)
+      await tap(ui, 'skills-direct')
+      await ui.select({ key: 'category', value: '倉庫治理' })
+      await tap(ui, 'run-markdown-governance')
+      expect(draft, surface).toBe(`/agent-skills:markdown-governance ${original}`)
+      expect(sent, surface).toEqual([])
+      await tap(ui, 'mode')
+      await tap(ui, 'mode-auto')
+      await ui.unmount()
+      fills.length = 0
+    }
+  })
+
+  test('#115 in a narrow band the warnings stay readable in full and the person goes back to the band', async ($, on) => {
+    mock.clock(on)
+    mock.store(on)
+    on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+    on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
+    on('session.id', () => ({ value: 's1' }))
+    on('session.turns', () => ({ value: 1 }))
+    on('session.usage', () => ({ value: { startedAt: 0, cost: { usd: 0.5 } } }) as never)
+    on('fs.read', () => ({ deny: 'missing' }) as never)
+    on('process.run', ($, e) => ({ value: e.argv[0] === 'git' && e.argv.includes('-nE') ? { exitCode: 0, stdout: 'lib/price.py:1:def format_price(x):', stderr: '' } : { exitCode: 1, stdout: '', stderr: '' } }) as never)
+    on('session.start', ($, e) => ({ cwd: e.cwd }))
+    on('tool.call', { tool: 'Edit' }, () => ({ result: {}, text: 'ok' }) as never)
+    on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '1 failed, 8 passed', stderr: '', interrupted: false }, text: '1 failed, 8 passed' }) as never)
+    const toasts: string[] = []
+    on('ui.toast', ($, e) => (toasts.push(e.text), { value: undefined }))
+    await $.session.start({ cwd: '/repo/shop', surface: null } as never)
+    for (const surface of SURFACES) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(36, 12) })
+      await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
+      await $.tool.call({ tool: 'Edit', file_path: '/repo/shop/cart.py', old_string: '', new_string: 'def formatPrice(x):\n    return x', replace_all: false } as never)
+      expect(await ui.find({ key: 'alerts', text: /2 項/ }), surface).toBeDefined()
+      await tap(ui, 'details')
+      await tap(ui, 'alerts')
+      for (const part of ['新函式可能跟現有的重複：1 個', '改過程式，還沒重跑測試', 'formatPrice', 'lib/price.py:1']) expect(toasts.at(-1), `${surface} ${part}`).toContain(part)
+      // The panel and the line are still there to go back to.
+      expect(await ui.find({ key: 'copy' }), surface).toBeDefined()
+      await tap(ui, 'details')
+      expect(await ui.find({ key: 'copy' }), surface).toBeUndefined()
+      expect(await ui.find({ key: 'band-line' }), surface).toBeDefined()
+      await ui.unmount()
+    }
+  })
+}
