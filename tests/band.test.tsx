@@ -81,7 +81,7 @@ describe('metrics', () => {
     const t = addTokens(addTokens(NO_TOKENS, { input_tokens: 10, output_tokens: 90, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 }), { input_tokens: 0, output_tokens: 10, cache_read_input_tokens: 140, cache_creation_input_tokens: 0 })
     expect(totalTokens(t)).toBe(1250)
     expect(t.output).toBe(100)
-    expect([fmtTokens(950), fmtTokens(1234), fmtTokens(1_240_000), fmtTokens(2000)]).toEqual(['950', '1.2k', '1.2M', '2k'])
+    expect([950, 9999, 12_340, 1_240_000, 99_994_999, 99_995_000, 123_000_000, 15_179_500_000].map(fmtTokens)).toEqual(['950', '9999', '1.2 萬', '124 萬', '9999.5 萬', '1 億', '1.23 億', '151.8 億'])
   })
 
   const BASE: Band = {
@@ -118,7 +118,7 @@ describe('metrics', () => {
   })
 
   test('agent time reads in seconds, minutes, hours', () => {
-    expect([elapsed(45_000), elapsed(130_000), elapsed(4_320_000)]).toEqual(['45s', '2m 10s', '1h 12m'])
+    expect([elapsed(45_000), elapsed(130_000), elapsed(4_320_000)]).toEqual(['45 秒', '2 分 10 秒', '1 小時 12 分'])
   })
 
   test('the sidebar name is the last custom-title record of the transcript', () => {
@@ -139,8 +139,8 @@ describe('metrics', () => {
     const md = markdown(snapshot(BASE, Date.UTC(2026, 9, 15, 12, 0)))
     expect(md.split('\n')[0]).toBe('## Fix the cart \\| totals, again')
     expect(md).toContain('| 花費 | $3.10 · 上一回合 $0.42 · 平均 $0.52 / 回合 |')
-    expect(md).toContain('| 執行時間 | 26m 0s · 平均 4m 20s / 回合 |')
-    expect(md).toContain('| Token | 1.2M（輸入 5k、輸出 85k、快取讀取 1.1M、快取寫入 10k） |')
+    expect(md).toContain('| 執行時間 | 26 分 0 秒 · 平均 4 分 20 秒 / 回合 |')
+    expect(md).toContain('| Token | 120 萬（輸入 5000、輸出 8.5 萬、快取讀取 110 萬、快取寫入 1 萬） |')
     expect(md).toContain('| 測試 | 14 通過 |')
   })
 
@@ -206,8 +206,8 @@ describe('metrics', () => {
     expect(percent(5, 1)).toBe(83)
     expect(percent(0, 1)).toBeUndefined()
     expect(percent(0, 0)).toBeUndefined()
-    expect(duration(45)).toBe('45m')
-    expect(duration(210)).toBe('3h 30m')
+    expect(duration(45)).toBe('45 分')
+    expect(duration(210)).toBe('3 小時 30 分')
   })
 })
 
@@ -263,7 +263,7 @@ test('the line opens one panel at a time: the levels from the pill, the tools fr
     expect(await ui.find({ type: 'Text', text: /上一回合/ })).toBeUndefined()
     // Each number says what it is.
     expect(await ui.find({ type: 'Text', text: /本次花費 未知/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /Claude 已工作 0s/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Claude 已工作 0 秒/ })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -853,7 +853,7 @@ test('status lights: the work light turns yellow while Claude works', async ($, 
   mock.clock(on)
   mock.store(on)
   const dot = async (ui: { find: (q: object) => Promise<unknown> }) => {
-    const n = (await ui.find({ type: 'Text', text: /● Claude 已工作 0s/ })) as { children: { props: { color?: string } }[] }
+    const n = (await ui.find({ type: 'Text', text: /● Claude 已工作 0 秒/ })) as { children: { props: { color?: string } }[] }
     return n.children[0]!.props.color
   }
   for (const [working, color] of [[false, 'inactive'], [true, 'warning']] as const) {

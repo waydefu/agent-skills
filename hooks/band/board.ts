@@ -3,18 +3,19 @@
 // No server and no network: inline CSS, inline SVG and a few lines of script.
 
 export const duration = (minutes: number) =>
-  minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+  minutes < 60 ? `${minutes} 分` : `${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`
 
 // Agent time reads better with seconds while it is short.
 export const elapsed = (ms: number) => {
   const s = Math.round(ms / 1000)
-  if (s < 60) return `${s}s`
-  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`
+  if (s < 60) return `${s} 秒`
+  if (s < 3600) return `${Math.floor(s / 60)} 分 ${s % 60} 秒`
   return duration(Math.round(s / 60))
 }
 
+// 99,995,000 rounds to 10000 萬, so it already reads as 1 億.
 export const fmtTokens = (n: number) =>
-  n < 1000 ? `${n}` : n < 1e6 ? `${+(n / 1e3).toFixed(1)}k` : `${+(n / 1e6).toFixed(1)}M`
+  n < 1e4 ? `${Math.round(n)}` : n < 99_995_000 ? `${+(n / 1e4).toFixed(1)} 萬` : `${+(n / 1e8).toFixed(n < 1e9 ? 2 : 1)} 億`
 
 export type Task = {
   started: string
@@ -171,7 +172,8 @@ dialog{border:1px solid var(--line);border-radius:18px;padding:0;background:var(
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
 .dlg-actions{display:flex;gap:8px}.dlg-body{padding:18px}.dlg-body svg{width:100%;height:auto;display:block;border-radius:12px}
-@media (max-width:1360px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1640px){.kpi-value{font-size:22px}}
+@media (max-width:1400px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;border-right:0;border-bottom:1px solid var(--line)}
 .side-label,.foot-text,.foot-sep{display:none}.side-foot{margin:0 0 0 auto;padding:0;border:0}.brand{padding:2px 10px}#projects{display:flex;gap:4px;flex-wrap:wrap}.nav-item{width:auto}
@@ -216,9 +218,9 @@ const APP = `(function () {
   function shortDate(key) { return +key.slice(5, 7) + '月' + +key.slice(8, 10) + '日' }
   // Axis ticks and table rows are narrow on phones: month/day there.
   function numDate(key) { return +key.slice(5, 7) + '/' + +key.slice(8, 10) }
-  function dur(min) { return min < 60 ? min + 'm' : Math.floor(min / 60) + 'h ' + (min % 60) + 'm' }
-  function time(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : dur(Math.round(s / 60)) }
-  function tok(n) { return n < 1000 ? String(Math.round(n)) : n < 1e6 ? +(n / 1e3).toFixed(1) + 'k' : +(n / 1e6).toFixed(1) + 'M' }
+  function dur(min) { return min < 60 ? min + ' 分' : Math.floor(min / 60) + ' 小時 ' + (min % 60) + ' 分' }
+  function time(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + ' 秒' : s < 3600 ? Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒' : dur(Math.round(s / 60)) }
+  function tok(n) { return n < 1e4 ? String(Math.round(n)) : n < 99995000 ? +(n / 1e4).toFixed(1) + ' 萬' : +(n / 1e8).toFixed(n < 1e9 ? 2 : 1) + ' 億' }
   function money(n) { if (n == null || !Number.isFinite(n)) return '未知'; return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
   function plural(n, word) { return n + word }
   // The ledger keeps English test words; people read these.
@@ -549,7 +551,7 @@ const CARD = `<svg id="card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120
 <g id="c-stream"></g><rect y="600" width="1200" height="30" fill="#070707"/>
 <text x="72" y="98" font-size="28" font-weight="600" fill="#f3f2ee">agent-skills 任務看板</text>
 <text id="c-scope" x="1128" y="98" text-anchor="end" font-size="20" fill="#8d8b84"></text>
-<text x="72" y="196" font-size="22" fill="#8d8b84">執行時間</text><text id="c-time" x="66" y="292" font-family="${MONO}" font-size="104" font-weight="600" letter-spacing="-5" fill="#f3f2ee"></text>
+<text x="72" y="196" font-size="22" fill="#8d8b84">執行時間</text><text id="c-time" x="66" y="292" font-family="${MONO}" font-size="84" font-weight="600" letter-spacing="-4" fill="#f3f2ee"></text>
 ${cardStat(172, '花費', 'c-cost')}${cardStat(228, 'Token', 'c-tokens')}${cardStat(284, '工作階段', 'c-sessions')}
 <text x="72" y="621" font-family="${MONO}" font-size="15" fill="#5e5c55">於 Claude Code 中量測</text></svg>`
 

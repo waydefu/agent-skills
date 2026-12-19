@@ -59,7 +59,18 @@ async function check(browser) {
   await p.locator('#projects button').last().click()
   assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
   await p.locator('#day').press('End')
-  assert.match(await p.textContent('#tip'),/12m/)
+  assert.match(await p.textContent('#tip'),/12 分/)
+  // Large totals: Chinese units, and nothing on the share card runs into its right column.
+  // The older row gives every KPI a wide percentage next to its value.
+  await load([{...tasks[0],agentMinutes:170*60+22,tokens:15179500000,cost:7719.11},{...tasks[0],started:'2026-10-20 09:30',agentMinutes:220,tokens:332000000,cost:71}])
+  assert.equal(await p.textContent('#c-time'),'170 小時 22 分')
+  assert.equal(await p.textContent('#c-tokens'),'151.8 億')
+  for (const width of [1866,1641,1640,1440,1401,1400,1024,861,390,320]) {
+    await p.setViewportSize({width,height:900})
+    assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('.kpi-value')].filter(e=>e.scrollWidth>e.clientWidth).map(e=>e.textContent)),[],'KPI cut off at '+width)
+    assert.equal(await p.locator('.delta').count(),4)
+  }
+  assert.ok(await p.evaluate(()=>{ const s=document.querySelector('#share-dialog'); s.showModal(); const b=document.querySelector('#c-time').getBBox(); return b.x+b.width<750 }),'share card time overlaps the stats')
   assert.deepEqual(errors,[])
 }
 ;(async()=>{
