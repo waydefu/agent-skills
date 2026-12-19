@@ -40,7 +40,7 @@ assert.equal(tasksFrom(m.upsertCsv('\uFEFF' + csv,{...row,key:'b'})).length,2)
 assert.equal(tasksFrom(m.upsertCsv('\n',row)).length,1)
 // An unknown cost is not a free one: the summary, the ledger and the board say the same.
 {
-  const band = { model: '', cost: 0, spent: null, turns: 2, turnCosts: [], tokens: m.NO_TOKENS, busyMs: 60000, name: 'n', project: 'p', session: 'abcdefgh1', transcript: '', reused: [], created: [], dupes: [], removed: [], openCallers: [], tests: { state: 'none' }, panel: '', hidden: false }
+  const band = { model: '', cost: 0, spent: null, turns: 2, turnCosts: [], tokens: m.NO_TOKENS, busyMs: 60000, name: 'n', project: 'p', session: 'abcdefgh1', transcript: '', reused: [], created: [], removed: [], openCallers: [], tests: { state: 'none' }, panel: '', hidden: false }
   for (const [spent, field, say, cost] of [[null, '', '花費 | 未知', null], [0, '0.00', '$0.00', 0]]) {
     const snap = m.snapshot({ ...band, spent }, 0)
     assert.equal(m.csvRow(snap).split(',')[4], field)

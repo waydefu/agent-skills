@@ -86,7 +86,7 @@ describe('metrics', () => {
 
   const BASE: Band = {
     model: 'claude-opus-5-5', cost: 31.9, spent: 3.1, turns: 6, turnCosts: [0.42], tokens: { input: 5000, output: 85_000, cacheRead: 1_100_000, cacheWrite: 10_000 },
-    busyMs: 1_560_000, name: 'Fix the cart | totals, again', project: 'shop', session: '4c69e3db-57a0', transcript: '', reused: ['to_cents'], created: [], dupes: [],
+    busyMs: 1_560_000, name: 'Fix the cart | totals, again', project: 'shop', session: '4c69e3db-57a0', transcript: '', reused: ['to_cents'], created: [],
     removed: [], openCallers: [], tests: { state: 'pass', passed: 14 }, panel: '', hidden: false,
   }
 
@@ -764,7 +764,7 @@ test('while upstream Ponytail is enabled the band neither draws, sets the level 
 
 test('the Markdown export escapes backslashes before pipes, so a name cannot break the table', () => {
   const b: Band = { model: '', cost: 0, spent: 0, turns: 0, turnCosts: [], tokens: NO_TOKENS, busyMs: 0, name: 'a\\|b', project: 'p', session: 's', transcript: '',
-    reused: [], created: [], dupes: [], removed: [], openCallers: [], tests: { state: 'none' }, panel: '', hidden: false }
+    reused: [], created: [], removed: [], openCallers: [], tests: { state: 'none' }, panel: '', hidden: false }
   expect(markdown(snapshot(b, 0)).split('\n')[0]).toBe('## a\\\\\\|b')
   expect(markdown(snapshot(b, 0))).toContain('| 等級 | auto |')
   expect(markdown(snapshot(b, 0, 'lite'))).toContain('| 等級 | lite |')
@@ -1672,10 +1672,11 @@ test('/task-band size reports the space the host gave the band, at each change',
       const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...at(36, 12) })
       await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
       await $.tool.call({ tool: 'Edit', file_path: '/repo/shop/cart.py', old_string: '', new_string: 'def formatPrice(x):\n    return x', replace_all: false } as never)
-      expect(await ui.find({ key: 'alerts', text: /2 項/ }), surface).toBeDefined()
+      expect(await ui.find({ key: 'alerts', text: /1 項/ }), surface).toBeDefined()
       await tap(ui, 'details')
       await tap(ui, 'alerts')
-      for (const part of ['新函式可能跟現有的重複：1 個', '改過程式，還沒重跑測試', 'formatPrice', 'lib/price.py:1']) expect(toasts.at(-1), `${surface} ${part}`).toContain(part)
+      for (const part of ['改過程式，還沒重跑測試']) expect(toasts.at(-1), `${surface} ${part}`).toContain(part)
+      expect(toasts.at(-1), surface).not.toContain('重複')
       // The panel and the line are still there to go back to.
       expect(await ui.find({ key: 'copy' }), surface).toBeDefined()
       await tap(ui, 'details')

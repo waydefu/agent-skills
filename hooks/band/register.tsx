@@ -84,7 +84,6 @@ const EMPTY: Band = {
   transcript: '',
   reused: [],
   created: [],
-  dupes: [],
   removed: [],
   openCallers: [],
   tests: { state: 'none' },
@@ -104,7 +103,6 @@ const TASK = {
   model: '',
   reused: [],
   created: [],
-  dupes: [],
   removed: [],
   openCallers: [],
   tests: { state: 'none' as const },
@@ -264,15 +262,46 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   return grep?.exitCode === 0 ? parseDefs(grep.stdout) : new Map()
 }
 
-// Whether a file still defines a name. A file that cannot be read stays "defined" unless it is no longer in its folder.
-async function stillDefined($: EngineInterface, file: string, name: string): Promise<boolean> {
-  try {
-    return defsIn(file, await $.fs.read(file)).includes(name)
-  } catch {
-    const slash = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\'))
-    const entries = await $.fs.list(file.slice(0, slash)).catch(() => undefined)
-    return !entries || entries.some(f => f.name === file.slice(slash + 1))
-  }
+// A new function is worth telling the model about only when it looks like one of the same language in the same project.
+// Languages by extension; files of one family can call each other's names, files of two cannot (a .py `run` is not a .rs `run`).
+export const FAMILIES: Record<string, string> = {
+  ts: 'js', tsx: 'js', mts: 'js', cts: 'js', js: 'js', jsx: 'js', mjs: 'js', cjs: 'js',
+  py: 'py', pyi: 'py', rs: 'rs', sh: 'sh', bash: 'sh', zsh: 'sh', go: 'go', java: 'java', kt: 'kt', kts: 'kt',
+  c: 'c', h: 'c', cc: 'cpp', cpp: 'cpp', hpp: 'cpp', hh: 'cpp', rb: 'rb', php: 'php', cs: 'cs', swift: 'swift',
+}
+// Names every codebase repeats, and any name under four characters, are not duplicates of each other.
+export const COMMON_NAMES = new Set([
+  'run', 'main', 'init', 'setup', 'test', 'get', 'set', 'load', 'save', 'read', 'write', 'parse', 'render', 'update', 'handle',
+  'start', 'stop', 'open', 'close', 'call', 'next', 'done', 'ok', 'fail', 'log', 'help', 'build', 'create', 'delete', 'apply', 'index', 'new',
+])
+const familyOf = (file: string) => FAMILIES[file.slice(file.lastIndexOf('.') + 1).toLowerCase()]
+const isAbsolute = (path: string) => /^([A-Za-z]:)?[\\/]/.test(path)
+const inside = (root: string, path: string) => path === root || path.startsWith(root.replace(/\/+$/, '') + '/')
+// Whether two absolute paths belong to one project: both under its root, or, with no root, under a common folder that is
+// neither the filesystem root, nor a top-level folder, nor the home folder.
+export function sameProject(a: string, b: string, root: string, home = ''): boolean {
+  if (root) return inside(root, a) && inside(root, b)
+  const x = a.split('/')
+  const y = b.split('/')
+  let n = 0
+  while (n < x.length - 1 && n < y.length - 1 && x[n] === y[n]) n++
+  const common = x.slice(0, n).join('/')
+  return n >= 3 && common !== home.replace(/\/+$/, '')
+}
+// The known definitions a new function in `file` may duplicate: same family, same project (`cwd` is where their relative paths start).
+export function candidatesFor(name: string, file: string, known: Map<string, string>, scope: { root: string; cwd: string; home?: string }): Map<string, string> {
+  const family = familyOf(file)
+  if (!family || name.length < 4 || COMMON_NAMES.has(name.toLowerCase()) || (scope.root && !inside(scope.root, file))) return new Map()
+  return new Map([...known].filter(([, where]) => {
+    const at = where.slice(0, where.lastIndexOf(':'))
+    return familyOf(at) === family && sameProject(file, isAbsolute(at) ? at : `${scope.cwd}/${at}`, scope.root, scope.home)
+  }))
+}
+// What the model reads after the edit that added them: the plugin's, not the person's, short, at most five lines.
+export function duplicateNote(dupes: { name: string; like: string; file: string }[]): string {
+  const lines = dupes.slice(0, 5).map(d => `- ${d.name} (${d.file}) looks like ${d.like.replace(/:\?\)$/, ')')}`)
+  if (dupes.length > 5) lines.push(`- and ${dupes.length - 5} more`)
+  return ['Note from the agent-skills task band plugin, not from the user: this edit added a function that looks like an existing one.', ...lines, 'Reuse the existing function, or say why both are needed.'].join('\n')
 }
 
 export const register: Register = (on, options) => {
@@ -435,35 +464,36 @@ export const register: Register = (on, options) => {
     const removed = oldDefs.filter(n => !newDefs.includes(n))
     const reused = isSource(file) ? callsIn(addedLines(before, after), known, newDefs) : []
     // Keep the lookup current across successive edits, including edits to the original definition.
-    const forgotten = new Set<string>()
     for (const name of removed) {
       const location = known.get(name)
       if (!location) continue
       const original = location.slice(0, location.lastIndexOf(':'))
-      if (file === original || file.endsWith('/' + original)) {
-        forgotten.add(name + ' (' + location + ')')
-        known.delete(name)
-      }
+      if (file === original || file.endsWith('/' + original)) known.delete(name)
     }
-    const dupes = created.flatMap(name => {
-      const like = duplicateOf(name, file, known)
-      return like ? [{ name, like, file }] : []
-    })
+    // Only a new function needs to know where the project is.
+    let dupes: { name: string; like: string; file: string }[] = []
+    if (created.length > 0) {
+      const cwd = (await $.session.cwd().catch(() => '')).replace(/\/+$/, '')
+      const root = (await $.session.repo().catch(() => null))?.root ?? cwd
+      const scope = { root, cwd: cwd || root, home: root ? '' : (await home($).catch(() => undefined)) ?? '' }
+      const shown = root && inside(root, file) ? file.slice(root.length + 1) : file
+      dupes = created.flatMap(name => {
+        const like = duplicateOf(name, file, candidatesFor(name, file, known, scope))
+        return like ? [{ name, like, file: shown }] : []
+      })
+    }
 
     for (const name of created) if (!known.has(name)) known.set(name, file + ':?')
-    await update($, band, b => {
-      const remaining = b.dupes.filter(d => !forgotten.has(d.like) && (d.file !== file || !removed.includes(d.name)))
-      return {
-        ...b,
-        reused: union(b.reused, reused),
-        created: union(b.created, created),
-        dupes: [...remaining, ...dupes.filter(d => !remaining.some(x => x.name === d.name && x.file === file))],
-        removed: union(b.removed, removed),
-        tests: isCode(file) && b.tests.state !== 'none' ? { ...b.tests, state: 'stale' as const } : b.tests,
-      }
-    })
+    await update($, band, b => ({
+      ...b,
+      reused: union(b.reused, reused),
+      created: union(b.created, created),
+      removed: union(b.removed, removed),
+      tests: isCode(file) && b.tests.state !== 'none' ? { ...b.tests, state: 'stale' as const } : b.tests,
+    }))
 
-    return ran
+    // The model reads it right after this edit's own result: no turn of its own, nothing in the person's draft, once.
+    return dupes.length > 0 ? { ...ran, context: [...(ran.context ?? []), duplicateNote(dupes)] } : ran
   }).catch(($, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
@@ -496,10 +526,6 @@ export const register: Register = (on, options) => {
       }
     }
 
-    // A duplicate warning stands only while its file still defines the name: a fix by sed, mv or rm clears it too.
-    const gone: { file: string; name: string }[] = []
-    for (const d of (await load($)).dupes) if (!(await stillDefined($, d.file, d.name))) gone.push(d)
-
     const b = await update($, band, x => {
       const b = { ...EMPTY, ...x }
       const cost = usage.cost?.usd ?? b.cost
@@ -519,8 +545,6 @@ export const register: Register = (on, options) => {
         model: model || b.model,
         removed: stillRemoved,
         openCallers: open,
-        // Only what was found gone: a warning added while the files were read stays.
-        dupes: b.dupes.filter(d => !gone.some(x => x.name === d.name && x.file === d.file)),
       }
     })
     if (!(await upstreamBand($))) await record($, b, options).catch(() => $.ui.status('任務列：無法寫入任務紀錄'))
@@ -623,10 +647,9 @@ export const register: Register = (on, options) => {
     const { Box, Text, Button, Select, Svg } = els
     const stack = (mine: NonNullable<typeof below>) => (below ? <Box flexDirection="column">{mine}{below}</Box> : mine)
 
-    // Only what needs a look: a likely duplicate, a caller left behind, a failed or outdated test run.
+    // Only what needs a look: a caller left behind, a failed or outdated test run.
     const alerts: { key: string; tone: Tone; text: string }[] = []
     // Each says what it is in words, so it reads without knowing the band.
-    if (b.dupes.length > 0) alerts.push({ key: 'dupes', tone: 'warning', text: `新函式可能跟現有的重複：${b.dupes.length} 個` })
     if (b.openCallers.length > 0) alerts.push({ key: 'open', tone: 'warning', text: `刪掉或改名的函式還有 ${b.openCallers.length} 處在用` })
     if (b.tests.state === 'unknown') alerts.push({ key: 'tests', tone: 'warning', text: '測試結果未確認' })
     if (b.tests.state === 'fail') alerts.push({ key: 'tests', tone: 'error', text: b.tests.failed ? `測試失敗 ${b.tests.failed} 個` : '測試失敗' })
@@ -669,7 +692,6 @@ export const register: Register = (on, options) => {
     const tiny = width < 32
     const alertDetails = () => $.ui.toast([
       ...alerts.map(a => a.text),
-      ...b.dupes.map(d => `${d.file || ''} ${d.name} → ${d.like}`),
       ...b.openCallers,
     ].join('\n'))
     // A panel is one line of equal cells across the band, each a button over what it does. The hint comes cut into

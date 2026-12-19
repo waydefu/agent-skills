@@ -2,7 +2,7 @@
 // Run with `claude plugin test .`; CI does not (it needs the Claude Code CLI), the pure parts are in band-core.test.mjs.
 import { expect, mock, test } from 'claude-code/testing'
 
-import { LEVEL_UNSYNCED, changeLevel } from '../hooks/band/register'
+import { FAMILIES, LEVEL_UNSYNCED, changeLevel, sameProject } from '../hooks/band/register'
 
 const BAND = {
   component: 'AbovePrompt',
@@ -17,7 +17,7 @@ const tap = async (ui: Ui, key: string) => {
 const text = (re: RegExp) => ({ type: 'Text', text: re })
 
 // A session in /repo/shop whose definitions already include format_price in lib/price.py.
-const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object }; } = {}) => {
+const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { grep?: string; files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object }; } = {}) => {
   mock.clock(on)
   mock.store(on)
   on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
@@ -27,7 +27,7 @@ const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { files?: Re
   on('session.usage', () => ({ value: extra.usage?.value ?? { startedAt: 0, cost: { usd: 0.5 } } }) as never)
   on('process.run', ($, e) => {
     const a = e.argv
-    if (a[0] === 'git' && a.includes('-nE')) return { value: { exitCode: 0, stdout: 'lib/price.py:1:def format_price(x):', stderr: '' } } as never
+    if (a[0] === 'git' && a.includes('-nE')) return { value: { exitCode: 0, stdout: extra.grep ?? 'lib/price.py:1:def format_price(x):', stderr: '' } } as never
     return { value: { exitCode: a[0] === 'node' ? 0 : 1, stdout: a[0] === 'node' ? 'missing' : '', stderr: '' } } as never
   })
   on('fs.read', async ($, e) => {
@@ -62,50 +62,69 @@ test('a failed run with a passing count is a failure, and a quoted command is no
   await ui.unmount()
 })
 
-test('a duplicate warning follows the code: fixed, renamed or deleted, it goes, and details name the function and place', async ($, on) => {
-  shop(on)
+// A likely duplicate is for the model: it reads a short note after the edit's own result, once; the band shows nothing.
+type Ran = { context?: readonly string[] }
+const GREP = ['lib/price.py:1:def format_price(x):', 'src/main.rs:37:fn run() {', 'src/lib.rs:5:fn compute_total(x: i32) {'].join('\n')
+const dupSession = async ($: Parameters<Parameters<typeof test>[1]>[0], on: Parameters<Parameters<typeof test>[1]>[1]) => {
+  shop(on, { grep: GREP })
   on('tool.call', { tool: 'Edit' }, () => ({ result: {}, text: 'ok' }) as never)
-  const toasts: string[] = []
-  on('ui.toast', ($, e) => (toasts.push(e.text), { value: undefined }))
+  on('tool.call', { tool: 'Write' }, () => ({ result: {}, text: 'ok' }) as never)
   await $.session.start({ cwd: '/repo/shop', surface: null } as never)
-  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  const edit = (old_string: string, new_string: string) =>
-    $.tool.call({ tool: 'Edit', file_path: '/repo/shop/cart.py', old_string, new_string, replace_all: false } as never)
+  const edit = (file: string, new_string: string, old_string = '') =>
+    $.tool.call({ tool: 'Edit', file_path: file, old_string, new_string, replace_all: false } as never) as Promise<Ran>
+  return edit
+}
 
-  await edit('', 'def formatPrice(x):\n    return x')
-  expect(await ui.find(text(/新函式可能跟現有的重複：1 個/))).toBeDefined()
-  await tap(ui, 'alerts')
-  expect(toasts.at(-1)).toContain('formatPrice')
-  expect(toasts.at(-1)).toContain('lib/price.py:1')
-  // Renamed: gone.
-  await edit('def formatPrice(x):', 'def to_cents(x):')
+test('a likely duplicate reaches the model once, after that edit, with both places; the band shows no warning', async ($, on) => {
+  const edit = await dupSession($, on)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  const first = await edit('/repo/shop/cart.py', 'def formatPrice(x):\n    return x')
+  expect(first.context).toHaveLength(1)
+  const note = first.context![0]!
+  console.log(`NOTE (${note.length} chars):\n${note}`)
+  for (const part of ['not from the user', 'formatPrice (cart.py)', 'format_price (lib/price.py:1)', 'Reuse the existing']) expect(note).toContain(part)
+  // The next edit, and the same function edited again, carry nothing more.
+  expect((await edit('/repo/shop/cart.py', 'x = 1')).context).toBeUndefined()
   expect(await ui.find(text(/重複/))).toBeUndefined()
-  // Again, then deleted.
-  await edit('', 'def format_Price(x):\n    return x')
-  expect(await ui.find(text(/新函式可能跟現有的重複：1 個/))).toBeDefined()
-  await edit('def format_Price(x):\n    return x', '')
-  expect(await ui.find(text(/重複/))).toBeUndefined()
+  expect(await ui.find({ key: 'alerts' })).toBeUndefined()
   await ui.unmount()
 })
 
-test('a duplicate warning clears at the turn end when the file was deleted or fixed outside the edit tools', async ($, on) => {
-  const files: Record<string, string> = {}
-  shop(on, { files })
-  on('tool.call', { tool: 'Write' }, () => ({ result: {}, text: 'ok' }) as never)
+test('no note: another language, outside the project, a short or common name, a plain edit, a removal', async ($, on) => {
+  const edit = await dupSession($, on)
+  // The reported case: a throwaway script outside the project, `run` and `med`, against a Rust `run`.
+  expect((await edit('/home/u/docs/analysis.py', 'def run():\n    pass\n\ndef med(xs):\n    return xs')).context).toBeUndefined()
+  // Inside the project, still a common name and a short one.
+  expect((await edit('/repo/shop/tool.py', 'def run():\n    pass\n\ndef med(xs):\n    return xs')).context).toBeUndefined()
+  // Same name in another language: a Rust compute_total, a Python compute_total.
+  expect((await edit('/repo/shop/totals.py', 'def compute_total(x):\n    return x')).context).toBeUndefined()
+  // Outside the project, a specific name of the same language.
+  expect((await edit('/home/u/docs/other.py', 'def formatPrice(x):\n    return x')).context).toBeUndefined()
+  // A plain edit says nothing, byte for byte what the tool answered.
+  expect(await edit('/repo/shop/cart.py', 'def to_cents(x):\n    return x')).toEqual({ result: {}, text: 'ok' })
+  // The function removed again in the edit that would have flagged it: nothing to say.
+  expect((await edit('/repo/shop/cart.py', '', 'def formatPrice(x):')).context).toBeUndefined()
+  // Same family under another extension still counts (.ts against .tsx is one family; .py against .rs is not).
+  expect(sameProject('/repo/shop/a.py', '/repo/shop/b.py', '/repo/shop')).toBe(true)
+  expect(sameProject('/repo/shop/a.py', '/repo/other/b.py', '/repo/shop')).toBe(false)
+  expect(sameProject('/home/u/docs/a.py', '/home/u/docs/b.py', '', '/home/u')).toBe(true)
+  expect(sameProject('/home/u/a.py', '/home/u/b.py', '', '/home/u')).toBe(false)
+  expect(sameProject('/a.py', '/b.py', '')).toBe(false)
+  expect(FAMILIES.tsx).toBe(FAMILIES.js)
+  expect(FAMILIES.py).not.toBe(FAMILIES.rs)
+})
+
+test('more than five new duplicates in one edit are cut with a count', async ($, on) => {
+  const names = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf']
+  shop(on, { grep: names.map((n, i) => `lib/p.py:${i + 1}:def price_${n}(x):`).join('\n') })
+  on('tool.call', { tool: 'Edit' }, () => ({ result: {}, text: 'ok' }) as never)
   await $.session.start({ cwd: '/repo/shop', surface: null } as never)
-  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
-  const write = (content: string) => $.tool.call({ tool: 'Write', file_path: '/repo/shop/cart.py', content } as never)
-  await write('def formatPrice(x):\n    return x')
-  expect(await ui.find(text(/重複/))).toBeDefined()
-  // Still there at the turn end: the warning stays.
-  files['/repo/shop/cart.py'] = 'def formatPrice(x):\n    return x'
-  await $.turn.complete({ answer: '', durationMs: 1000 } as never)
-  expect(await ui.find(text(/重複/))).toBeDefined()
-  // Renamed with sed, say: the file no longer defines it.
-  files['/repo/shop/cart.py'] = 'def to_cents(x):\n    return x'
-  await $.turn.complete({ answer: '', durationMs: 1000 } as never)
-  expect(await ui.find(text(/重複/))).toBeUndefined()
-  await ui.unmount()
+  const ran = (await $.tool.call({ tool: 'Edit', file_path: '/repo/shop/cart.py', old_string: '', new_string: names.map(n => `def price${n}(x):\n    return x`).join('\n'), replace_all: false } as never)) as Ran
+  const note = ran.context![0]!
+  expect(note.split('\n').filter(l => l.startsWith('- '))).toHaveLength(6)
+  expect(note).toContain('- and 2 more')
+  expect(note).toContain('priceecho')
+  expect(note).not.toContain('pricegolf')
 })
 
 test('an unknown cost stays unknown in the ledger, a real zero stays zero', async ($, on) => {
