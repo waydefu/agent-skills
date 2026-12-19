@@ -13,7 +13,20 @@ Required facts: kind, risk (low/medium/high), size (single/multi/large), budget 
 - **writes**: `true` for any requested change, including one conditional on a check passing. For `kind:"ci"`, omission has the same diagnosis-only behavior as `writes:false`, including worker Git checks. In diagnosis-only CI and bug tasks, collaboration stays in diagnosis and does not add an implementation phase. Request an authorized repair with `writes:true`. When unclear, route `writes:false` first and re-route before the first edit (see Investigation before repair).
 - **follow-ups**: short follow-ups ("try again", "same for X") carry forward the last routed facts unless scope or risk changes.
 
-Labeled examples for comparing a baseline with a candidate: [`evals/router-facts/`](../evals/router-facts/README.md).
+Optional labeled examples in a full source checkout only: `evals/router-facts/README.md`. Tests and examples mentioned here and in companion documents are checkout-only.
+
+## Manual fallback without Node or network
+
+Read the local registry and load only the relevant entries from `skills/<id>/SKILL.md`. These are common paths, not a replacement for project checks. A missing prerequisite must be reported, never treated as permission or a successful check.
+
+| Request | Start with | Boundary |
+| --- | --- | --- |
+| Simple lookup | Answer from available evidence | No router or write required. Check current authority for external claims or mark unverified. |
+| Diagnosis only | evidence-first-debugging | Set `writes:false`. Trace and report, no edits or new fixtures. |
+| Authorized edit | safe-git-ci-discipline and verification-integrity | Set `writes:true`. For a bug diagnose first, then reproduce, repair and retest. For multi-file or high-risk work plan and coordinate review. |
+| Review a diff | review-work and one technical review method | Stay read-only. Preserve scope and name missing evidence. |
+
+For high-risk engineering or any high-risk write, require independent review. If unavailable, report the blocker. Follow the scope-specific modes below. Do not re-run a controller workflow inside a worker.
 
 ## Investigation before repair
 
@@ -23,9 +36,20 @@ After explicit authority to repair, re-route with `writes:true` and carry forwar
 
 ## Skill authority and verification
 
+An optional library reference supplies a method only. Keep the current authorization and one workflow, even when a reference describes broader actions. Apply these boundaries when reading from a full checkout:
+
+| Task | Owner and limit |
+| --- | --- |
+| Plan only | design-and-plan. If the request is chat-only, even a plan file is out of scope. The optional plan reference cannot authorize execution. |
+| Diagnosis | evidence-first-debugging. Use systematic-debugging for technique, variant-analysis only after confirming the cause. A repair request changes the write scope, never publishing rights. |
+| Diff review | review-work coordinates one technical method. Do not start requesting-code-review's auto-fix loop, invoke a second reviewer workflow or skip a required check. Escalate to exhaustive-audit only on explicit request for a full audit. |
+| Implementation | execute-plan owns execution. Use test-driven-development as a technique within it. safe-git-ci-discipline governs Git actions even when the github reference describes commands. |
+| Skill evaluation | evaluate-skill owns behavioral evidence. A file matching hermes-agent-skill-authoring format alone does not qualify it. |
+| Scoped document edits | For speaker notes requested as a separate script, keep the presentation unchanged. Review-only and repair requests remain separate. |
+
 Non-exhaustive review, audit, feedback and repository-scout routes add the check `report-unchecked-scope`: the report ends with what was not checked.
 
-One authority per job: GPU debugging, verification, gate design, search and Git/CI; Ponytail implementation complexity and technical review/audit; adapted Superpowers planning, execution, review orchestration, skill evaluation and session diagnosis. Review-work coordinates Ponytail review rather than repeating it. Own approved host adapters inject a short bootstrap; no upstream bootstrap, automatic installation or telemetry. Both upstream source trees are pinned; local canonical skills are loaded selectively. GPU files are preserved verbatim; hardware-specific examples are not portable prerequisites. Required external verification takes precedence over the local-first search heuristic.
+One authority per job: GPU debugging, verification, gate design, search and Git/CI; Ponytail implementation complexity and technical review/audit; adapted Superpowers planning, execution, review orchestration, skill evaluation and session diagnosis. Review-work coordinates Ponytail review rather than repeating it. Own approved host adapters inject a short bootstrap; no upstream bootstrap, automatic installation or telemetry. Both upstream source trees are pinned; local canonical skills are loaded selectively. GPU source pins and local adaptations are listed in the registry; hardware-specific examples are not portable prerequisites. Required external verification takes precedence over the local-first search heuristic.
 
 Run `node tests/router.test.mjs` (Node 18+). Tests cover decision logic, not actual model behavior, installed plugins or live host execution. Host adapter candidates exist; live validation and behavioral A/B qualification remain pending.
 

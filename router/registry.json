@@ -41,7 +41,7 @@
     "sourceBlob": "17bd5b14f0d7c57bc5d7307d3d598c98df252059",
     "sourceRevision": "9376bc3da56e583efc2a06cb7dda2045c8a1b111",
     "sourcePath": "skills/portable/no-guess-search/SKILL.md",
-    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (before-planning trigger, unverified marking, other-model answers as leads)",
+    "adaptation": "frontmatter compatibility; body revised locally 2026-12-07 (before-planning trigger, unverified marking, other-model answers as leads), 2026-12-18 (align summary with both triggers)",
     "audience": "both"
   },
   "design-and-plan": {
