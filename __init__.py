@@ -2,7 +2,7 @@ from pathlib import Path
 import re
 
 def register(ctx):
-    # Installed from the hermes branch, which holds only these files (scripts/hermes-package.sh).
+    # Installed from the hermes branch, which also ships offline routing references (scripts/hermes-package.sh).
     root = Path(__file__).resolve().parent
     bootstrap = (root / "hooks" / "bootstrap.txt").read_text(encoding="utf-8").strip()
     for skill in sorted((root / "skills").glob("*/SKILL.md")):

@@ -32,8 +32,9 @@ export function route(input) {
   const proseOnly=scope==="fiction", proseReview=proseOnly||scope==="mixed";
   if(k==="repository-scout"&&f.writes)throw new TypeError("repository scout is read-only");
   const legacyWrites=legacyWriteKind(k);
-  const readOnly=f.writes===false;
   const writes=f.writes??legacyWrites;
+  // CI defaults to diagnosis, matching tooling and worker authorization checks.
+  const readOnly=f.writes===false||(k==="ci"&&!writes);
   // Read-only engineering still has the same risk and independent-review requirements.
   const engineering=writes||legacyWrites||["ci","gate","review","audit","feedback","governance","markdown","collaboration"].includes(k);
   const high=f.risk==="high";
@@ -90,7 +91,7 @@ export function route(input) {
   if(k==="debt")add("ponytail-debt");
   if(f.approvalPending||k==="release")checks.add("verify-required-authorization");
   if(f.approvalPending)blockers.add("approval-pending");
-  const decision={mode,workflow,skills:[...skills],phases:phasePlan([...skills],{fictionReview:proseReview,ciDiagnosis:k==="ci"&&readOnly}),checks:[...checks],blockers:[...blockers],independentReview:mandatoryReview?"required":planned?"recommended":"conditional",advisoryOnly:true};
+  const decision={mode,workflow,skills:[...skills],phases:phasePlan([...skills],{fictionReview:proseReview,diagnosisOnly:checks.has("diagnosis-only-stop-before-write")}),checks:[...checks],blockers:[...blockers],independentReview:mandatoryReview?"required":planned?"recommended":"conditional",advisoryOnly:true};
   if(scoped)decision.reviewScope=scope;
   if(Object.hasOwn(input,"execution")){decision.execution=modelPlan(input,decision,input.execution);decision.blockers=decision.execution.blockers;}
   if(Object.hasOwn(input,"tooling")){decision.tooling=toolPlan({...input,writes},input.tooling);decision.checks=[...new Set([...decision.checks,...decision.tooling.checks])];}

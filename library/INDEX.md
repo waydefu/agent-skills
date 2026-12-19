@@ -35,7 +35,7 @@ Origin: `f8-workstation` skills are the user's own working procedures for the PO
 
 ## Batch 2 — larger Hermes skills
 
-Same origin, reduction and attribution rules as batch 1 (`hermes-skills-local`, MIT, see [LICENSE-Hermes](LICENSE-Hermes)). `xlsx` keeps its own `LICENSE` file. `systematic-debugging` is Hermes' adaptation of obra/superpowers (MIT, see [LICENSE-Superpowers](../skills/LICENSE-Superpowers)). Supporting scripts, references and templates are copied unchanged, with one exception: `github` drops `scripts/git-credential-token.py`, which printed a stored GitHub token to stdout (CodeQL `py/clear-text-logging-sensitive-data`); its callers now capture the token with `git credential fill` instead.
+Same origin, reduction and attribution rules as batch 1 (`hermes-skills-local`, MIT, see [LICENSE-Hermes](LICENSE-Hermes)). `xlsx` keeps its own `LICENSE` file. `systematic-debugging` is Hermes' adaptation of obra/superpowers (MIT, see [LICENSE-Superpowers](../skills/LICENSE-Superpowers)). Supporting scripts, references and templates are copied unchanged, with two exceptions. `grounded-citations` adapts Chinese sentence counting, quote length and coverage checks locally (retain on sync). `github` drops `scripts/git-credential-token.py`, which printed a stored GitHub token to stdout (CodeQL `py/clear-text-logging-sensitive-data`); its callers now capture the token with `git credential fill` instead.
 
 | Skill | Specific use | Original description | Origin | License |
 |---|---|---|---|---|
@@ -57,3 +57,16 @@ Origin: `video-agent` skills are maintained in `/root/projects/video-agent/.clau
 |---|---|---|---|---|
 | [video-agent-editing](video-agent-editing/SKILL.md) | 在 F8 Ultra 用 video-agent CLI 剪片：素材索引、timeline.json、720p 草稿、Termux MediaCodec 2K／4K 定稿、交片驗收與裝置紅線。 | Use when editing, cutting or exporting video on the POCO F8 Ultra (Termux + PRoot) with the video-agent CLI: probe footage, write timeline.json, render a 720p draft or a 2K/4K final through Termux-native MediaCodec, and hand the file to the user for review. Covers the run path, the device redlines and the known codec pitfalls. | video-agent | MIT |
 | [drive-video-playback](drive-video-playback/SKILL.md) | Drive 影片播不了時的判斷、下載公開檔，以及把手機 HEVC／10-bit HLG HDR 片轉成到處能播的 H.264（CPU 色調映射＋MediaCodec；GPU libplacebo 會讓動作邊緣錯位，禁用）。 | Use when a Google Drive video will not play in a browser or embed (black screen, endless spinner, 0:00), when the user wants a Drive video downloaded to the F8 Ultra, or when a phone video (HEVC, 10-bit HLG HDR, iPhone MOV) must become a plain H.264 MP4 that any browser plays. Covers the diagnosis, the download path, HDR-to-SDR conversion and the fast Termux MediaCodec route. | video-agent | MIT |
+
+## Reports, slides and speaking notes
+
+Original workflows · repository MIT · 按任務讀取。只改講稿就從講稿開始。多種成品共用題目、原始數值、限制、版本與必交清單。依需求將報告證據轉成投影片，再按實際放映路徑配稿，最後統一檢查。僅核對時直接讀 submission-check，不啟動製作。
+
+| 入口 | 使用時機 | 產出 |
+|---|---|---|
+| [project-report](project-report/SKILL.md) | 專題介紹、進度、實驗、案例研究、自讀筆記 | 可編輯報告與可追溯圖表 |
+| [presentation-craft](presentation-craft/SKILL.md) | 新製或修改簡報、把報告改成投影片 | 代表頁試做、完整簡報、備忘稿 |
+| [speaker-script](speaker-script/SKILL.md) | 試講、逐頁講稿、手機朗讀、中英問答 | 對頁講稿與時間分配 |
+| [submission-check](submission-check/SKILL.md) | 交件前自檢、唯讀核對、多人多版本封裝 | 逐項證據、限制與指定交件檔 |
+
+例：讀取 `library/presentation-craft/SKILL.md`，用附件做一份可編輯的課堂簡報，沿用原檔動畫，另附手機講稿。只載入本次需要的輔助技能。
