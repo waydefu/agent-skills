@@ -1860,15 +1860,34 @@ test('the skill list names what this task used: a skill counts once its text rea
 
       await $.skill.prompt({ skill: 'agent-skills:evidence-first-debugging', text: 'x' })
       await $.skill.prompt({ skill: 'plugin-authoring', text: 'x' })
-      await $.skill.prompt({ skill: 'evidence-first-debugging', text: 'x' })  // the same skill, named without the plugin
+      // The same skill, named without the prefix by the plugin it comes from.
+      await $.skill.prompt({ skill: 'evidence-first-debugging', pluginName: 'agent-skills', text: 'x' })
+      // A person's own skill that shares a catalog id is not this plugin's.
+      await $.skill.prompt({ skill: 'review-work', text: 'x' })
       const zh = CATALOG.find(s => s.id === 'evidence-first-debugging')!.zh
-      expect(await ui.find({ type: 'Text', text: `已用：${zh}、plugin-authoring` }), `${surface} ${bodyColumns}`).toBeDefined()
-      expect(await shows(ui, 'skills-direct')).toContain('技能 ✓2')
+      expect(await ui.find({ type: 'Text', text: `已用：${zh}、plugin-authoring、review-work` }), `${surface} ${bodyColumns}`).toBeDefined()
+      expect(await shows(ui, 'skills-direct')).toContain('技能 ✓3')
+      // The names never set the line's width: a Box of none of its own that grows into what is free, cut at the end.
+      type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
+      const holder = (n: unknown): Node | undefined => {
+        if (!n || typeof n !== 'object') return undefined
+        const kids = ((n as Node).children ?? []) as Node[]
+        return kids.some(c => c?.type === 'Text' && JSON.stringify(c).includes('已用：')) ? (n as Node) : kids.map(holder).find(Boolean)
+      }
+      const box = holder(JSON.parse(JSON.stringify(await ui.find({ type: 'Box' }))))
+      expect([box?.props?.width, box?.props?.flexGrow, box?.props?.overflow], `${surface} ${bodyColumns}`).toEqual([0, 1, 'hidden'])
       await $.command.run({ command: 'task-skill', args: 'evidence-first-debugging' } as never)
       expect(/"(?:color|dot)":"([^"]+)"/.exec(await shows(ui, 'run-evidence-first-debugging'))?.[1]).toBe('success')
+      await $.command.run({ command: 'task-skill', args: 'review-work' } as never)
+      expect(await shows(ui, 'run-review-work')).not.toContain('success')
 
       await $.session.end({ reason: 'clear' } as never)
       expect(await ui.find({ type: 'Text', text: /^已用：/ })).toBeUndefined()
+      expect(await shows(ui, 'skills-direct')).not.toContain('✓')
+      // /resume goes on in another conversation: its skills were not seen, so none are claimed.
+      await $.skill.prompt({ skill: 'agent-skills:review-work', text: 'x' })
+      expect(await shows(ui, 'skills-direct')).toContain('技能 ✓1')
+      await $.session.end({ reason: 'resume' } as never)
       expect(await shows(ui, 'skills-direct')).not.toContain('✓')
       await ui.unmount()
     }

@@ -135,9 +135,11 @@ function previewSha(state: string, now: number) {
 const load = async ($: EngineInterface): Promise<Band> => ({ ...EMPTY, ...(await read($, band)) })
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])]
-// A used skill as the band names it: this plugin's own by its catalog id (`agent-skills:x` and `x` alike), others as given.
-const usedId = (skill: string) => skill.replace(/^agent-skills:/, '')
-const usedName = (skill: string) => CATALOG.find(s => s.id === usedId(skill))?.zh ?? skill
+// A used skill as the band keeps it: this plugin's own as `agent-skills:<catalog id>`, whether the engine named it with
+// the prefix or said so in `pluginName`; any other as the engine named it, so a person's own `review-work` is not ours.
+const usedKey = (skill: string, pluginName?: string) =>
+  pluginName === 'agent-skills' || skill.startsWith('agent-skills:') ? `agent-skills:${skill.replace(/^agent-skills:/, '')}` : skill
+const usedName = (key: string) => CATALOG.find(s => `agent-skills:${s.id}` === key)?.zh ?? key
 const base = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? path
 
 // Windows sets USERPROFILE, not HOME.
@@ -423,17 +425,21 @@ export const register: Register = (on, options) => {
     return result
   }).catch(($, e, next) => next(e))
 
-  // What a task really used: a skill counts once the engine has handed its text to a model, which a refused call never
-  // reaches. A route suggestion is not a use. Recorded after next: the prompt is not held up by the band.
+  // What a task really used: a skill counts once the engine has expanded its text for a model (typed, called by the
+  // model, preloaded into a subagent). Recorded after next, so a prompt a hook beneath refuses is not counted; the
+  // engine may still refuse a call after this point (a forked skill it cannot find, an MCP skill that failed to load),
+  // which the band cannot see. A route suggestion is not a use.
   on('skill.prompt', async ($, e, next) => {
     const result = await next(e)
-    await update($, band, b => ({ ...b, used: union(b.used ?? [], [usedId(e.skill)]) }))
+    await update($, band, b => ({ ...b, used: union(b.used ?? [], [usedKey(e.skill, e.pluginName)]) }))
     return result
   }).catch(($, e, next) => next(e))
 
-  // /clear starts a new task: the counters start over, the cost baseline stays.
+  // /clear starts a new task: the counters start over, the cost baseline stays. /resume goes on in another
+  // conversation, whose skills the band has not seen: the used list starts over there (the other counters carry on).
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear') await update($, band, b => ({ ...EMPTY, ...b, ...TASK }))
+    if (e.reason === 'resume') await update($, band, b => ({ ...b, used: [] }))
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -988,15 +994,21 @@ export const register: Register = (on, options) => {
             // A skill the route preview suggests gets a dot, not a prefix: a longer title wrapped and made its card taller.
             text: sk.zh,
             // Used in this task: green; suggested by the route preview and not used yet: yellow.
-            ...(used.some(u => usedId(u) === sk.id) ? { dot: 'success' } : preview?.skills.includes(sk.id) ? { dot: 'warning' } : {}),
+            ...(used.includes(`agent-skills:${sk.id}`) ? { dot: 'success' } : preview?.skills.includes(sk.id) ? { dot: 'warning' } : {}),
             ...(sk.runnable ? { bold: true, color: 'suggestion' } : { dim: true }),
             hint: sk.hint,
             ...(sk.runnable ? { onPress: () => fillSkill(sk.id) } : {}),
           })),
         )
-        // What this task used, named, in the panel's head (a row of its own would make the panel taller, #115); none
-        // seen is no claim at all, as a skill counts only from the moment the band saw its text go to a model.
-        const usedLine = used.length ? <Text key="used" wrap="truncate-end">{`已用：${used.map(usedName).join('、')}`}</Text> : null
+        // What this task used, named, in the panel's head (a row of its own would make the panel taller, #115). The names
+        // take only the room the head's line has left: a Box of no width of its own that grows into what is free, so
+        // they never wrap the line; cut at the end, or gone where nothing is free (the count stays on the skill button).
+        // None seen is no claim at all, as a skill counts only from the moment the band saw its text go to a model.
+        const usedLine = used.length ? (
+          <Box key="used" width={0} minWidth={0} flexGrow={1} overflow="hidden">
+            <Text wrap="truncate-end" maxLines={1} dimColor>{`已用：${used.map(usedName).join('、')}`}</Text>
+          </Box>
+        ) : null
         const picker = <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
         // The pager sits with the picker, so a category of seven is as tall as one of two. Where the band does not
         // wrap, they join the buttons on the line: the picker no longer takes a row of its own.
