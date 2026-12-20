@@ -1,0 +1,6 @@
+{
+  "visual": {
+    "pre": ["hooks/band/board.ts"],
+    "post": ["hooks/band/*.tsx", "hooks/band/metrics.ts"]
+  }
+}
