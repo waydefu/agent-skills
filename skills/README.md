@@ -50,7 +50,7 @@ Four Ponytail command skills are local canonical entries; `ponytail-gain`, `pony
 
 ## Repository governance
 
-- [repository-governance-bootstrap](repository-governance-bootstrap/SKILL.md): initialize/audit/upgrade/reconcile/optimize solo public repository governance. Portable SOP and non-destructive planners; administrative changes require separate approval.
+- [repository-governance-bootstrap](repository-governance-bootstrap/SKILL.md): set up, audit, upgrade or simplify governance for a solo public or private repository. Portable SOP, public/private guide, issue guide, templates and non-destructive planners; administrative changes require separate approval.
 
 - [markdown-governance](markdown-governance/SKILL.md): document authority, lifecycle, scoped rules and indexes.
 - [repository-agent-collaboration](repository-agent-collaboration/SKILL.md): cross-model ownership, isolated writers, handoff and integration.
