@@ -1,9 +1,11 @@
-# Solo public repository SOP
+# Solo repository SOP
+
+Audience comes first: [public or private](VISIBILITY.md). Where this SOP names a control the plan does not offer, record it as not enforced.
 
 ## Profile selection
 | Profile | Intended use | Baseline |
 | --- | --- | --- |
-| Lite | reversible small tool/prototype | README, license decision, AGENTS, security reporting, smallest real test |
+| Lite | reversible small tool/prototype | README, license or rights decision, AGENTS, security reporting, smallest real test |
 | Standard | maintained public software/research/content | Lite + architecture/doc index, issue/PR templates, label dictionary, CI with stable aggregate gate, live branch policy |
 | Advanced | multi-agent, long-lived or complex integration | Standard + dependency map, ADR, bounded handoff, risk classification, independent review where available, security scanning, reproducible release/rollback |
 | Critical | sensitive/security/data-integrity or irreversible workloads | Advanced + threat model, negative controls, independent qualified review, rollback rehearsals, explicitly required security/acceptance gates; block if qualified reviewer or environment unavailable |
