@@ -85,6 +85,7 @@ const EMPTY: Band = {
   reused: [],
   created: [],
   removed: [],
+  used: [],
   openCallers: [],
   tests: { state: 'none' },
   panel: '',
@@ -104,6 +105,7 @@ const TASK = {
   reused: [],
   created: [],
   removed: [],
+  used: [],
   openCallers: [],
   tests: { state: 'none' as const },
 }
@@ -133,6 +135,9 @@ function previewSha(state: string, now: number) {
 const load = async ($: EngineInterface): Promise<Band> => ({ ...EMPTY, ...(await read($, band)) })
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])]
+// A used skill as the band names it: this plugin's own by its catalog id (`agent-skills:x` and `x` alike), others as given.
+const usedId = (skill: string) => skill.replace(/^agent-skills:/, '')
+const usedName = (skill: string) => CATALOG.find(s => s.id === usedId(skill))?.zh ?? skill
 const base = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? path
 
 // Windows sets USERPROFILE, not HOME.
@@ -418,6 +423,14 @@ export const register: Register = (on, options) => {
     return result
   }).catch(($, e, next) => next(e))
 
+  // What a task really used: a skill counts once the engine has handed its text to a model, which a refused call never
+  // reaches. A route suggestion is not a use. Recorded after next: the prompt is not held up by the band.
+  on('skill.prompt', async ($, e, next) => {
+    const result = await next(e)
+    await update($, band, b => ({ ...b, used: union(b.used ?? [], [usedId(e.skill)]) }))
+    return result
+  }).catch(($, e, next) => next(e))
+
   // /clear starts a new task: the counters start over, the cost baseline stays.
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear') await update($, band, b => ({ ...EMPTY, ...b, ...TASK }))
@@ -566,6 +579,7 @@ export const register: Register = (on, options) => {
     const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast(`任務列：${LEVEL_UNSYNCED}`))
     const preview = b.preview && b.preview.session === b.session && b.preview.turn === b.turns ? b.preview : undefined
     const shown = level || 'auto'
+    const used = b.used ?? []
     // One panel at a time opens above the line, so the line, and the button just pressed, stay where they were.
     // A closed panel hands the keyboard back to the button that opened it (refused where the band holds no keyboard).
     const focusEntry = (entry: string) => $.ui.focus({ requestId: e.requestId, key: entry }).catch(() => undefined)
@@ -973,22 +987,27 @@ export const register: Register = (on, options) => {
             label: sk.zh,
             // A skill the route preview suggests gets a dot, not a prefix: a longer title wrapped and made its card taller.
             text: sk.zh,
-            ...(preview?.skills.includes(sk.id) ? { dot: 'warning' } : {}),
+            // Used in this task: green; suggested by the route preview and not used yet: yellow.
+            ...(used.some(u => usedId(u) === sk.id) ? { dot: 'success' } : preview?.skills.includes(sk.id) ? { dot: 'warning' } : {}),
             ...(sk.runnable ? { bold: true, color: 'suggestion' } : { dim: true }),
             hint: sk.hint,
             ...(sk.runnable ? { onPress: () => fillSkill(sk.id) } : {}),
           })),
         )
+        // What this task used, named, in the panel's head (a row of its own would make the panel taller, #115); none
+        // seen is no claim at all, as a skill counts only from the moment the band saw its text go to a model.
+        const usedLine = used.length ? <Text key="used" wrap="truncate-end">{`已用：${used.map(usedName).join('、')}`}</Text> : null
         const picker = <Select key="category" label="分類" options={CATEGORIES.map(c => ({ value: c }))} value={open} onSelect={pickCategory} />
         // The pager sits with the picker, so a category of seven is as tall as one of two. Where the band does not
         // wrap, they join the buttons on the line: the picker no longer takes a row of its own.
         if (!narrow) {
-          head = [b.query ? <Text key="found" dimColor>搜尋結果</Text> : null, list.pager ?? null, picker]
+          head = [b.query ? <Text key="found" dimColor>搜尋結果</Text> : usedLine, list.pager ?? null, picker]
           return <Box key="skills" flexDirection="column" width={width}>{list.view}</Box>
         }
         return (
           <Box key="skills" flexDirection="column" width={width}>
             <Box key="skills-head" {...right} gap={2}>
+              {usedLine}
               {list.pager ?? null}
               {picker}
             </Box>
@@ -1011,7 +1030,7 @@ export const register: Register = (on, options) => {
           <Button key="mode" label={`精簡：${shown}`} plain onPress={() => openPanel('levels')}>
             {!tiny && <Text color={MODE_COLORS[shown]}>● 精簡：</Text>}{shown} {b.panel === 'levels' ? '▴' : '▾'}
           </Button>
-          {button('skills-direct', '技能', () => openPanel('skills'))}
+          {button('skills-direct', used.length ? `技能 ✓${used.length}` : '技能', () => openPanel('skills'))}
           <Button key="details" label="⋯" plain onPress={() => openPanel('tools')} />
         </Box>
       </Box>

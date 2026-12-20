@@ -1549,6 +1549,22 @@ test('/task-band size reports the space the host gave the band, at each change',
       await ui.unmount()
     })
 
+  test('#115 height holds with skills used: the names share the panel head', async ($, on) => {
+    mock.clock(on)
+    mock.store(on)
+    on('skill.prompt', ($, e) => ({ text: e.text }))
+    for (const surface of ['terminal', 'desktop'] as const) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND })
+      for (const id of ['design-and-plan', 'evidence-first-debugging', 'review-work', 'verification-integrity']) await $.skill.prompt({ skill: id, text: 'x' })
+      if (!(await ui.find({ key: 'category' }))) await tap(ui, 'skills-direct')  // the panel stays open across mounts
+      await ui.select({ key: 'category', value: '規劃' })
+      expect(await ui.find({ type: 'Text', text: /^已用：/ }), surface).toBeDefined()
+      expect(rowsOf((await ui.find({ type: 'Box' })) as N), surface).toBe(7)
+      expect(keysIn(await ui.find({ key: 'skill-list' }), k => k.startsWith('run-'))).toHaveLength(3)
+      await ui.unmount()
+    }
+  })
+
   test('#115 a panel left open while the width and the sidebars change keeps its selection and its page valid', async ($, on) => {
     mock.clock(on)
     mock.store(on)
@@ -1824,3 +1840,37 @@ test('/task-band size reports the space the host gave the band, at each change',
       await ui.unmount()
     })
 }
+
+test('the skill list names what this task used: a skill counts once its text reached a model, and /clear starts over', async ($, on) => {
+  mock.clock(on)
+  mock.store(on)
+  on('session.end', () => ({ sessionId: 's1' }))
+  mock.session(on)
+  on('skill.prompt', ($, e) => ({ text: e.text }))
+  for (const surface of ['terminal', 'desktop'] as const) {
+    for (const bodyColumns of [120, 36]) {
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface, ...BAND, props: { ...BAND.props, bodyColumns } })
+      if (!(await ui.find({ key: 'category' }))) await tap(ui, 'skills-direct')  // the panel stays open across mounts
+      // None seen is no claim: nothing says "used".
+      expect(await ui.find({ type: 'Text', text: /^已用：/ })).toBeUndefined()
+      expect(await shows(ui, 'skills-direct')).not.toContain('✓')
+      // A route suggestion is not a use.
+      await $.command.run({ command: 'task-route', args: '{"kind":"ci","risk":"high","size":"single","budget":"normal","writes":false}' } as never)
+      expect(await ui.find({ type: 'Text', text: /^已用：/ })).toBeUndefined()
+
+      await $.skill.prompt({ skill: 'agent-skills:evidence-first-debugging', text: 'x' })
+      await $.skill.prompt({ skill: 'plugin-authoring', text: 'x' })
+      await $.skill.prompt({ skill: 'evidence-first-debugging', text: 'x' })  // the same skill, named without the plugin
+      const zh = CATALOG.find(s => s.id === 'evidence-first-debugging')!.zh
+      expect(await ui.find({ type: 'Text', text: `已用：${zh}、plugin-authoring` }), `${surface} ${bodyColumns}`).toBeDefined()
+      expect(await shows(ui, 'skills-direct')).toContain('技能 ✓2')
+      await $.command.run({ command: 'task-skill', args: 'evidence-first-debugging' } as never)
+      expect(/"(?:color|dot)":"([^"]+)"/.exec(await shows(ui, 'run-evidence-first-debugging'))?.[1]).toBe('success')
+
+      await $.session.end({ reason: 'clear' } as never)
+      expect(await ui.find({ type: 'Text', text: /^已用：/ })).toBeUndefined()
+      expect(await shows(ui, 'skills-direct')).not.toContain('✓')
+      await ui.unmount()
+    }
+  }
+})

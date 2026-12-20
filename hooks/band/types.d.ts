@@ -21,6 +21,9 @@ export type Band = {
   reused: string[]
   created: string[]
   removed: string[]
+  // The skills whose text reached a model in this task (skill.prompt: typed, called, or preloaded into a subagent).
+  // Optional: a band stored before it existed has none.
+  used?: string[]
   openCallers: string[]
   tests: Tests
   // The panel open above the band's line: the level menu, the tools, or the tools with the skill list.
