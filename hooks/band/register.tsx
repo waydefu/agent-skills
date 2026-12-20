@@ -747,9 +747,13 @@ export const register: Register = (on, options) => {
       if (key !== 'skill-list' && (plain || perLine < items.length)) {
         // Between the cards and the list: one line of small buttons (`chip`, or the text), when the rows are not short
         // and the line fits whole at the drawn width of its text; it never wraps, a line that would is the list.
+        // A desktop Button pads its text by about 14 px a side, 2.4 columns in all (F8 screenshot, 2026-12-20: left
+        // out, the last of the tools was cut at 30 columns). That padding is also the space between the buttons there.
         const chipOf = (x: Cell) => `${x.dot ? '● ' : ''}${x.chip ?? x.text}`
-        const chipGap = 2
-        if (e.props.maxRows >= (narrow ? 12 : 10) && wrapText(items.map(chipOf).join(' '.repeat(chipGap)), width, wide).length === 1) {
+        const chipPad = e.surface === 'desktop' ? 2.5 : 0
+        const chipGap = e.surface === 'desktop' ? 0 : 2
+        const chipCols = width - items.length * chipPad
+        if (e.props.maxRows >= (narrow ? 12 : 10) && wrapText(items.map(chipOf).join(' '.repeat(chipGap)), chipCols, wide).length === 1) {
           return {
             pager: undefined,
             view: (

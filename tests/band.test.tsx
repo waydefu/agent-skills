@@ -1770,6 +1770,35 @@ test('/task-band size reports the space the host gave the band, at each change',
         await ui.unmount()
       })
 
+  // Measured on an F8 desktop screenshot (2026-12-20): 14 px of padding on each side of a Button's text, a Chinese
+  // character 20 px, and 1.7 columns to a Chinese character. Without the padding the last tool was cut at 30 columns.
+  for (const panel of PANELS)
+    test(`#115 row layout (${panel.name}, desktop): the buttons fit with their own padding at every width of the row`, async ($, on) => {
+      toolMocks(on)
+      mock.session(on)
+      on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'engine', scope: 'shared' }] }) as never)
+      const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'desktop', ...at(120, 12) })
+      await tap(ui, panel.open)
+      const rg = await rangesOf(ui, panel)
+      const px = 20 / 1.7
+      const textOf = (n: unknown): string =>
+        typeof n === 'string' ? n : Array.isArray(n) ? n.map(textOf).join('') : n && typeof n === 'object' ? textOf((n as N).children) : ''
+      for (let w = rg.row[0]; w <= rg.row[1]; w++) {
+        await ui.redraw(at(w, 12).props)
+        const chips = (await ui.find({ key: `${panel.name}-chips` })) as N
+        const texts: string[] = []
+        walk(chips, x => x.type === 'Button' && texts.push(textOf(x)))
+        expect(texts.length, `${panel.name} ${w}`).toBe(panel.keys.length)
+        expect(texts.every(x => x.length > 1), `${panel.name} ${w}: ${JSON.stringify(texts)}`).toBe(true)
+        const drawn = texts.reduce((sum, x) => sum + 28 + [...x].reduce((a, ch) => a + (/[\u3000-\u9fff]/.test(ch) ? 20 : px), 0), 0)
+        const gaps = (texts.length - 1) * Number(chips.props?.gap ?? 0) * px
+        expect(drawn + gaps, `${panel.name} ${w}: ${drawn + gaps} px in ${w * px}`).toBeLessThanOrEqual(w * px)
+      }
+      // The narrowest band seen on the device still shows the tools in one line.
+      if (panel.name === 'tools') expect(rg.row[0]).toBeLessThanOrEqual(30)
+      await ui.unmount()
+    })
+
   for (const surface of SURFACES)
     test(`#115 row layout (${surface}): with ultra chosen (the check added) the edges hold; a panel left open across the three layouts keeps its choice`, async ($, on) => {
       mock.clock(on)
