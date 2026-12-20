@@ -16,6 +16,9 @@ def package_errors(package):
                 "hooks/bootstrap.txt", "skills/agent-router/SKILL.md", "__init__.py"}
     for folder in ("skills", "docs", "research"):
         for file in (package / folder).rglob("*.md"):
+            # Starter files for other repositories; tests/governance.test.mjs checks their links once applied.
+            if folder == "skills" and file.relative_to(package).parts[2:3] == ("templates",):
+                continue
             for target in re.findall(r"\]\(([^)#\s]+)", file.read_text(encoding="utf-8")):
                 if "://" not in target:
                     required.add(os.path.relpath(file.parent / target, package))

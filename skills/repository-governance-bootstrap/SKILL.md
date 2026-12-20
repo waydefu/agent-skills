@@ -23,9 +23,9 @@ Use when creating or repairing repository-wide governance, not for every ordinar
 
 `templates/common` fits every repository; add `templates/public` or `templates/private`, never both. List what the target already has, then copy without overwriting: `cp -rn templates/common/. templates/public/. <target>/`. Merge by hand where a file exists. Rename `AGENTS.template.md` to `AGENTS.md`.
 
-- Lite keeps AGENTS, SECURITY, the bug form and one real test. Delete the rest instead of leaving it unused, and remove links to deleted files.
+- Lite keeps AGENTS, SECURITY, the bug form with `config.yml`, `governance/labels.json`, the matching steps of `docs/GITHUB-SETUP.md` (private reporting and labels do not switch themselves on) and one real test. Delete the rest instead of leaving it unused, and remove links to deleted files.
 - Source-visible: drop CONTRIBUTING unless the owner wants contributions and has settled their terms.
-- Fill every `__NAME__`; unknown means ask the owner. `grep -rnE '__[A-Z_]+__' <target>` must print nothing. Write in the language the project uses.
+- Fill every `__NAME__`; unknown means ask the owner. Search the copied files, not the whole project, with `grep -nE '__[A-Z_]+__'`: nothing may be left. Write in the language the project uses.
 - Licence text is fetched, not templated. The README is written for the project: what it is, how to run it, licence or rights, where to report.
 - `docs/GITHUB-SETUP.md` is the owner's checklist: settings start as not done and get a date only after a read-back. On a private repository whose plan has rulesets, also take `public/governance/ruleset-main.json`.
 
