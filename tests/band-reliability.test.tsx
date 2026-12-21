@@ -17,13 +17,13 @@ const tap = async (ui: Ui, key: string) => {
 const text = (re: RegExp) => ({ type: 'Text', text: re })
 
 // A session in /repo/shop whose definitions already include format_price in lib/price.py.
-const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { grep?: string; files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object }; } = {}) => {
-  mock.clock(on)
+const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { grep?: string; files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object }; turns?: { value: number } } = {}) => {
+  const clock = mock.clock(on)
   mock.store(on)
   on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
   on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
   on('session.id', () => ({ value: 's1' }))
-  on('session.turns', () => ({ value: 1 }))
+  on('session.turns', () => ({ value: extra.turns?.value ?? 1 }))
   on('session.usage', () => ({ value: extra.usage?.value ?? { startedAt: 0, cost: { usd: 0.5 } } }) as never)
   on('process.run', ($, e) => {
     const a = e.argv
@@ -40,6 +40,7 @@ const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { grep?: str
   })
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: '' }))
+  return clock
 }
 
 test('a failed run with a passing count is a failure, and a quoted command is not a run', async ($, on) => {
@@ -139,6 +140,56 @@ test('an unknown cost stays unknown in the ledger, a real zero stays zero', asyn
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)
   const zero = (Object.entries(written).find(([p]) => p.endsWith('.lock/next')) ?? [])[1] ?? ''
   expect(zero.split('\n')[1]?.split(',')[4]).toBe('0.00')
+})
+
+// A main turn that runs for hours books its cost as it goes (subagent turn ends, tool calls), at most once a minute,
+// so a turn cut off keeps what it spent; only the main turn's end counts a turn and the last turn's cost.
+test('a long turn writes its cost so far once a minute; turns and the last turn wait for the main turn', async ($, on) => {
+  const written: Record<string, string> = {}
+  const usage = { value: { startedAt: 0, cost: { usd: 0.5 } } as object }
+  const turns = { value: 0 }
+  const clock = shop(on, { written, usage, turns })
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false }, text: '' }) as never)
+  const copied: string[] = []
+  on('ui.copy', ($, e) => (copied.push(e.text), { value: { isCopied: true as const } }))
+  on('ui.toast', () => ({ value: undefined }))
+  const row = () => {
+    const [head, line] = ((Object.entries(written).find(([p]) => p.endsWith('shop.csv.lock/next')) ?? [])[1] ?? '').split('\n')
+    const cols = (head ?? '').split(',')
+    const cells = (line ?? '').split(',')
+    return { cost: cells[cols.indexOf('cost_usd')], turns: cells[cols.indexOf('turns')] }
+  }
+  const sub = (out: number) => $.turn.complete({ answer: '', durationMs: 1000, agentId: 'a1', usage: { input_tokens: 10, output_tokens: out, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } as never)
+  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+
+  // Mid-turn, a subagent ends: the row and the shown cost are current, no turn is counted.
+  usage.value = { startedAt: 0, cost: { usd: 2 } }
+  await sub(5)
+  expect(row()).toEqual({ cost: '2.00', turns: '0' })
+  expect(await ui.find(text(/\$2\.00/))).toBeDefined()
+
+  // Within the minute neither a subagent nor a tool call writes again.
+  usage.value = { startedAt: 0, cost: { usd: 3 } }
+  await clock.advance(30_000)
+  await sub(5)
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as never)
+  expect(row().cost).toBe('2.00')
+
+  // A minute on, a tool call of the main loop writes it.
+  await clock.advance(31_000)
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as never)
+  expect(row()).toEqual({ cost: '3.00', turns: '0' })
+
+  // The main turn's end always writes, however soon, and counts the turn from the baseline as before.
+  usage.value = { startedAt: 0, cost: { usd: 4 } }
+  turns.value = 1
+  await $.turn.complete({ answer: '', durationMs: 1000 } as never)
+  expect(row()).toEqual({ cost: '4.00', turns: '1' })
+  await tap(ui, 'details')
+  await tap(ui, 'copy')
+  expect(copied.at(-1)).toContain('上一回合 $3.50')
+  await ui.unmount()
 })
 
 // The level set while the notice to the model cannot be sent: not claimed as synced, rolled back, retried by the same choice.

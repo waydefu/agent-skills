@@ -484,6 +484,8 @@ test('the ledger option off writes nothing', { options: { ledger: false } }, asy
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: '' }))
   await $.session.start({ cwd: '/repo/shop', surface: null } as never)
+  // Nor mid-turn, when a subagent ends.
+  await $.turn.complete({ answer: '', durationMs: 1000, agentId: 'a1' } as never)
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)
   expect(written).toEqual([])
 })
