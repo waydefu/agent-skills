@@ -215,7 +215,12 @@ async function ledgerDir($: EngineInterface) {
 
 const ledgerFile = (dir: string, project: string) => `${dir}/${project.replace(/[^\w.-]/g, '_')}.csv`
 
-// After every turn: the task's row in a CSV per project.
+// A main turn can run for hours (subagents, background reviews, compactions): while it runs, the shown cost and the
+// task's row are brought up to date at most this often, on a subagent's turn end or a tool call, so a turn that is cut
+// off (Termux killed, a crash) keeps what it spent. The main turn's end always writes.
+export const CHECKPOINT_MS = 60_000
+
+// After every turn, and while a long one runs: the task's row in a CSV per project.
 async function record($: EngineInterface, b: Band, options: Options) {
   const startedAt = (await $.session.usage()).startedAt
   const row = snapshot(b, startedAt, await read($, mode))
@@ -230,6 +235,33 @@ async function record($: EngineInterface, b: Band, options: Options) {
     // The board is a plain file a refresh rereads, so it is rebuilt with every row.
     await writeBoard($, dir).catch(() => $.ui.status('已保存任務紀錄，看板更新失敗'))
   }
+}
+
+// When each session's row was last written (the clock's ms), for CHECKPOINT_MS; a new session.start starts it over.
+const lastWrite = new Map<string, number>()
+// One ledger write at a time, each from the band as it is when its turn comes, so rows land in the order the band
+// changed.
+let writing: Promise<unknown> = Promise.resolve()
+function book($: EngineInterface, options: Options) {
+  writing = writing.catch(() => undefined).then(async () => record($, await load($), options))
+  return writing
+}
+
+// Mid-turn: only the cost so far, once a minute at most. Turns, the last turn's cost and its baseline wait for the
+// main turn's end.
+async function checkpoint($: EngineInterface, options: Options) {
+  const now = await $.clock.now()
+  const session = await $.session.id()
+  const last = lastWrite.get(session)
+  // A clock behind the last write (the system time set back) is no reason to wait.
+  if (last !== undefined && now >= last && now - last < CHECKPOINT_MS) return
+  lastWrite.set(session, now)
+  if (await upstreamBand($)) return
+  const usd = (await $.session.usage()).cost?.usd
+  // Never below what the band shows: a turn's end that read a newer cost while this read was under way wins. /clear
+  // empties spent, so a cost the engine started over still shows; the main turn's end sets it as read.
+  await update($, band, b => ({ ...EMPTY, ...b, spent: usd === undefined ? b.spent : Math.max(b.spent ?? usd, usd) }))
+  await book($, options)
 }
 
 // Builds board.html from every project's ledger.
@@ -261,6 +293,7 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   const repo = await $.session.repo().catch(() => null)
   const project = base(repo?.root ?? (await $.session.cwd()))
   const session = await $.session.id()
+  lastWrite.delete(session)
   // The cost so far is the baseline for the last turn's own cost.
   const usage = await $.session.usage().catch(() => undefined)
   const csv = usage ? await $.fs.read(ledgerFile(await ledgerDir($), project)).catch(() => '') : ''
@@ -459,67 +492,75 @@ export const register: Register = (on, options) => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
+  // After every tool call (the main loop's or a subagent's) the cost so far is booked when a minute has passed: a long
+  // turn with no subagent still makes tool calls. The checkpoint never throws, so the catch cannot run a tool twice.
   on('tool.call', async ($, e, next) => {
-    if (e.tool === 'Bash') {
-      const ran = await next(e)
-      if (ran.deny === undefined && isTestCommand(e.command)) {
-        const tests = testResult(ran.text ?? '', !!ran.isError)
-        await update($, band, b => ({ ...b, tests }))
+    try {
+      if (e.tool === 'Bash') {
+        const ran = await next(e)
+        if (ran.deny === undefined && isTestCommand(e.command)) {
+          const tests = testResult(ran.text ?? '', !!ran.isError)
+          await update($, band, b => ({ ...b, tests }))
+        }
+        return ran
       }
-      return ran
+
+      // Awaited, so the checkpoint in finally runs after the tool, not while it runs.
+      if (e.tool !== 'Edit' && e.tool !== 'Write') return await next(e)
+
+      const file = e.file_path
+      const before = e.tool === 'Write' ? await $.fs.read(file).catch(() => '') : e.old_string
+      const after = e.tool === 'Write' ? e.content : e.new_string
+      const ran = await next(e)
+      if (ran.deny !== undefined || ran.isError) return ran
+
+      const oldDefs = defsIn(file, before)
+      const newDefs = defsIn(file, after)
+      const created = isSource(file) ? newDefs.filter(n => !oldDefs.includes(n)) : []
+      const removed = oldDefs.filter(n => !newDefs.includes(n))
+      const reused = isSource(file) ? callsIn(addedLines(before, after), known, newDefs) : []
+      // Keep the lookup current across successive edits, including edits to the original definition.
+      for (const name of removed) {
+        const location = known.get(name)
+        if (!location) continue
+        const original = location.slice(0, location.lastIndexOf(':'))
+        if (file === original || file.endsWith('/' + original)) known.delete(name)
+      }
+      // Only a new function needs to know where the project is.
+      let dupes: { name: string; like: string; file: string }[] = []
+      if (created.length > 0) {
+        const cwd = (await $.session.cwd().catch(() => '')).replace(/\/+$/, '')
+        const root = (await $.session.repo().catch(() => null))?.root ?? cwd
+        const scope = { root, cwd: cwd || root, home: root ? '' : (await home($).catch(() => undefined)) ?? '' }
+        const shown = root && inside(root, file) ? file.slice(root.length + 1) : file
+        dupes = created.flatMap(name => {
+          const like = duplicateOf(name, file, candidatesFor(name, file, known, scope))
+          return like ? [{ name, like, file: shown }] : []
+        })
+      }
+
+      for (const name of created) if (!known.has(name)) known.set(name, file + ':?')
+      await update($, band, b => ({
+        ...b,
+        reused: union(b.reused, reused),
+        created: union(b.created, created),
+        removed: union(b.removed, removed),
+        tests: isCode(file) && b.tests.state !== 'none' ? { ...b.tests, state: 'stale' as const } : b.tests,
+      }))
+
+      // The model reads it right after this edit's own result: no turn of its own, nothing in the person's draft, once.
+      return dupes.length > 0 ? { ...ran, context: [...(ran.context ?? []), duplicateNote(dupes)] } : ran
+    } finally {
+      await checkpoint($, options).catch(() => undefined)
     }
-
-    if (e.tool !== 'Edit' && e.tool !== 'Write') return next(e)
-
-    const file = e.file_path
-    const before = e.tool === 'Write' ? await $.fs.read(file).catch(() => '') : e.old_string
-    const after = e.tool === 'Write' ? e.content : e.new_string
-    const ran = await next(e)
-    if (ran.deny !== undefined || ran.isError) return ran
-
-    const oldDefs = defsIn(file, before)
-    const newDefs = defsIn(file, after)
-    const created = isSource(file) ? newDefs.filter(n => !oldDefs.includes(n)) : []
-    const removed = oldDefs.filter(n => !newDefs.includes(n))
-    const reused = isSource(file) ? callsIn(addedLines(before, after), known, newDefs) : []
-    // Keep the lookup current across successive edits, including edits to the original definition.
-    for (const name of removed) {
-      const location = known.get(name)
-      if (!location) continue
-      const original = location.slice(0, location.lastIndexOf(':'))
-      if (file === original || file.endsWith('/' + original)) known.delete(name)
-    }
-    // Only a new function needs to know where the project is.
-    let dupes: { name: string; like: string; file: string }[] = []
-    if (created.length > 0) {
-      const cwd = (await $.session.cwd().catch(() => '')).replace(/\/+$/, '')
-      const root = (await $.session.repo().catch(() => null))?.root ?? cwd
-      const scope = { root, cwd: cwd || root, home: root ? '' : (await home($).catch(() => undefined)) ?? '' }
-      const shown = root && inside(root, file) ? file.slice(root.length + 1) : file
-      dupes = created.flatMap(name => {
-        const like = duplicateOf(name, file, candidatesFor(name, file, known, scope))
-        return like ? [{ name, like, file: shown }] : []
-      })
-    }
-
-    for (const name of created) if (!known.has(name)) known.set(name, file + ':?')
-    await update($, band, b => ({
-      ...b,
-      reused: union(b.reused, reused),
-      created: union(b.created, created),
-      removed: union(b.removed, removed),
-      tests: isCode(file) && b.tests.state !== 'none' ? { ...b.tests, state: 'stale' as const } : b.tests,
-    }))
-
-    // The model reads it right after this edit's own result: no turn of its own, nothing in the person's draft, once.
-    return dupes.length > 0 ? { ...ran, context: [...(ran.context ?? []), duplicateNote(dupes)] } : ran
   }).catch(($, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
     const used = e.usage
     if (e.agentId !== undefined) {
-      // A subagent's tokens count; its cost is already in the session cost the main turn reads.
+      // A subagent's tokens count; its cost is already in the session cost, written now if a minute has passed.
       if (used) await update($, band, b => ({ ...EMPTY, ...b, tokens: addTokens(b.tokens ?? NO_TOKENS, used) }))
+      await checkpoint($, options).catch(() => undefined)
       return next(e)
     }
 
@@ -545,7 +586,7 @@ export const register: Register = (on, options) => {
       }
     }
 
-    const b = await update($, band, x => {
+    await update($, band, x => {
       const b = { ...EMPTY, ...x }
       const cost = usage.cost?.usd ?? b.cost
       // A cost below the baseline means the engine started its ledger over.
@@ -566,7 +607,8 @@ export const register: Register = (on, options) => {
         openCallers: open,
       }
     })
-    if (!(await upstreamBand($))) await record($, b, options).catch(() => $.ui.status('任務列：無法寫入任務紀錄'))
+    lastWrite.set(await $.session.id(), await $.clock.now())
+    if (!(await upstreamBand($))) await book($, options).catch(() => $.ui.status('任務列：無法寫入任務紀錄'))
 
     return next(e)
   }).catch(($, e, next) => next(e))
