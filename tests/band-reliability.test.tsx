@@ -186,10 +186,27 @@ test('a long turn writes its cost so far once a minute; turns and the last turn 
   turns.value = 1
   await $.turn.complete({ answer: '', durationMs: 1000 } as never)
   expect(row()).toEqual({ cost: '4.00', turns: '1' })
+  // The turn's end starts the minute over: a tool call right after it writes nothing.
+  usage.value = { startedAt: 0, cost: { usd: 5 } }
+  await clock.advance(1_000)
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as never)
+  expect(row().cost).toBe('4.00')
   await tap(ui, 'details')
   await tap(ui, 'copy')
   expect(copied.at(-1)).toContain('上一回合 $3.50')
   await ui.unmount()
+})
+
+test('while upstream Ponytail is enabled a long turn writes no row either', async ($, on) => {
+  const written: Record<string, string> = {}
+  const clock = shop(on, { written })
+  on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({ value: [{ name: 'ponytail', scope: 'user', state: 'enabled' }] }) as never)
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false }, text: '' }) as never)
+  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
+  await $.turn.complete({ answer: '', durationMs: 1000, agentId: 'a1' } as never)
+  await clock.advance(61_000)
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as never)
+  expect(Object.keys(written).filter(p => p.includes('ponytail/band'))).toEqual([])
 })
 
 // The level set while the notice to the model cannot be sent: not claimed as synced, rolled back, retried by the same choice.

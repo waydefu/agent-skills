@@ -239,8 +239,8 @@ async function record($: EngineInterface, b: Band, options: Options) {
 
 // When each session's row was last written (the clock's ms), for CHECKPOINT_MS; a new session.start starts it over.
 const lastWrite = new Map<string, number>()
-// One ledger write at a time, each from the band as it is when its turn comes: a checkpoint that started first
-// never lands after the turn's end with older numbers.
+// One ledger write at a time, each from the band as it is when its turn comes, so rows land in the order the band
+// changed.
 let writing: Promise<unknown> = Promise.resolve()
 function book($: EngineInterface, options: Options) {
   writing = writing.catch(() => undefined).then(async () => record($, await load($), options))
@@ -257,8 +257,10 @@ async function checkpoint($: EngineInterface, options: Options) {
   if (last !== undefined && now >= last && now - last < CHECKPOINT_MS) return
   lastWrite.set(session, now)
   if (await upstreamBand($)) return
-  const usage = await $.session.usage()
-  await update($, band, b => ({ ...EMPTY, ...b, spent: usage.cost?.usd ?? b.spent }))
+  const usd = (await $.session.usage()).cost?.usd
+  // Never below what the band shows: a turn's end that read a newer cost while this read was under way wins. /clear
+  // empties spent, so a cost the engine started over still shows; the main turn's end sets it as read.
+  await update($, band, b => ({ ...EMPTY, ...b, spent: usd === undefined ? b.spent : Math.max(b.spent ?? usd, usd) }))
   await book($, options)
 }
 
@@ -503,7 +505,8 @@ export const register: Register = (on, options) => {
         return ran
       }
 
-      if (e.tool !== 'Edit' && e.tool !== 'Write') return next(e)
+      // Awaited, so the checkpoint in finally runs after the tool, not while it runs.
+      if (e.tool !== 'Edit' && e.tool !== 'Write') return await next(e)
 
       const file = e.file_path
       const before = e.tool === 'Write' ? await $.fs.read(file).catch(() => '') : e.old_string
