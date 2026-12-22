@@ -73,7 +73,7 @@ try {
   // One run in its own HOME. By default A is installed, pinned and recorded, and the script is asked for B (main).
   let runs = 0
   // `again`: the result of an earlier run, whose HOME is used as that run left it.
-  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal, again, linked } = {}) => {
+  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal, again, linked, args = [] } = {}) => {
     const home = again?.home ?? join(root, 'home' + ++runs), config = join(home, 'claude'), state = join(home, 'state/agent-skills'), fake = join(home, 'fake.json')
     mkdirSync(config, { recursive: true })
     if (!again) writeFileSync(fake, JSON.stringify({ version, checkout: version ? A : null, calls: [] }))
@@ -95,7 +95,7 @@ try {
     }
     const env = { ...process.env, HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CACHE_HOME: join(root, 'cache'), CLAUDE_CONFIG_DIR: config,
       AGENT_SKILLS_URL: src, AGENT_SKILLS_REPO: 'waydefu/agent-skills', FAKE_STATE: fake, FAKE_MODE: mode, FAKE_OLD: A, PATH: bin + ':' + process.env.PATH }
-    const child = spawn('bash', [script], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn('bash', [script, ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = '', err = '', done = false
     child.stdout.on('data', d => { out += d }); child.stderr.on('data', d => { err += d })
     const ended = new Promise(end => child.on('exit', (code, sig) => { done = true; end({ code, sig }) }))
@@ -120,12 +120,12 @@ try {
     assert.deepEqual([r.settings().extraKnownMarketplaces[MARKET].source.ref, r.version, r.checkout, r.recorded], [B, b12, B, B])
   }
   // What every failed update from A to B leaves behind.
-  const rolledBack = r => {
+  const rolledBack = (r, message = 'version pin restored to ' + a12) => {
     assert.ok(r.code !== 0, 'exit status')
     assert.deepEqual(r.settings(), r.before)
     assert.equal(r.recorded, A)
     assert.equal(r.copy, 'copy A')
-    assert.match(r.err, new RegExp('version pin restored to ' + a12))
+    assert.match(r.err, new RegExp(message))
     assert.deepEqual(adds(r), [B, A])
   }
 
@@ -219,9 +219,22 @@ try {
     },
     '9c the same, but the marketplace cannot be added at first': async () => {
       const r = await run({ version: b12, mode: 'add-fails' })
-      rolledBack(r)
+      // Neither the pin nor the record is the installed commit: the pin goes back as it was, and the message says so.
+      rolledBack(r, `version pin is back at ${a12}, which does not match the installed version ${b12}`)
+      assert.doesNotMatch(r.err, /version pin restored/)
       assert.equal(r.checkout, A)
       allAtB(await run({ again: r }))
+    },
+    '9d --check does not call a plugin pinned to another commit up to date': async () => {
+      const args = ['--check'], pin = ref => ({ source: 'github', repo: 'waydefu/agent-skills', ref })
+      const r = await run({ version: b12, args })
+      assert.equal(r.code, 0, r.err)
+      assert.doesNotMatch(r.out, /^up to date$/m)
+      assert.equal(/^available: ([a-f0-9]{40}) /m.exec(r.out)?.[1], B)   // as updateSkills in hooks/band/register.tsx reads it
+      assert.match(r.out, /^version pin: not at the installed commit/m)
+      assert.deepEqual(r.settings(), r.before)
+      assert.deepEqual(r.calls, ['plugin list --json'])
+      for (const source of [pin(B), null]) assert.match((await run({ version: b12, args, source })).out, /^up to date$/m)
     },
     '10 stopped after the update, before the check': async () => {
       const r = await run({ mode: 'list-fails-after-update' })
@@ -246,6 +259,13 @@ try {
       assert.ok(existsSync(join(r.home, 'fake.json.killed')), 'the first try was not killed')
     },
   })
+  cases['13 plugin update fails with the pin already at the new commit'] = async () => {
+    const r = await run({ mode: 'update-fails', source: { source: 'github', repo: 'waydefu/agent-skills', ref: B } })
+    r.before.extraKnownMarketplaces[MARKET].source.ref = A   // the installed and recorded commit, not the pin it started with
+    rolledBack(r)
+    assert.deepEqual([r.version, r.checkout], [a12, A])
+    allAtB(await run({ again: r }))
+  }
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) cases[`6 ${signal} during plugin update`] = async () => {
     const r = await run({ mode: 'hangs', signal })
     rolledBack(r)
