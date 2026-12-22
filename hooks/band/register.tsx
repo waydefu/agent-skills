@@ -298,7 +298,9 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
   const usage = await $.session.usage().catch(() => undefined)
   const csv = usage ? await $.fs.read(ledgerFile(await ledgerDir($), project)).catch(() => '') : ''
   const key = usage ? taskKey(session, usage.startedAt) : ''
-  await update($, band, b => resume({ ...EMPTY, ...b, preview: undefined, query: '', page: 0, hidden, category, project, session, spent: usage?.cost?.usd ?? null, cost: usage?.cost?.usd ?? b.cost }, csv, key))
+  // Another session's turns and model are not this one's: after /resume they come from its own row, if it has one.
+  const own = (b: Band) => (b.session === session ? {} : { turns: 0, model: '' })
+  await update($, band, b => resume({ ...EMPTY, ...b, ...own(b), preview: undefined, query: '', page: 0, hidden, category, project, session, spent: usage?.cost?.usd ?? null, cost: usage?.cost?.usd ?? b.cost }, csv, key))
   return grep?.exitCode === 0 ? parseDefs(grep.stdout) : new Map()
 }
 
