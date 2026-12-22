@@ -33,11 +33,26 @@ Use `--case <name> --runs 1 --ablation none` to iterate on one case. Results go 
 
 ## Open comparison: planning skills (2026-12-22)
 
-`design-and-plan` and `execute-plan` were rewritten from dense paragraphs into steps, tables and explicit stop conditions. Behavior is NOT_RUN: only the fixtures and the regex graders were checked, offline, against one good and one bad sample answer each.
+`design-and-plan` and `execute-plan` were rewritten from dense paragraphs into steps, tables and explicit stop conditions. First run below: **no gain shown, higher cost.**
 
 - **Number to improve:** passes on the two `plan` cases, 3 runs each, same host, model and day: rewritten text against the text at `cbefea7`, with the no-plugin arm as the baseline.
 - **Keep** if the rewrite passes more runs than the old text in at least one case and fewer in none. If every arm passes everything, the cases cannot tell the texts apart: make them harder before claiming anything.
 - **Withdraw** on 2027-01-31 if that has not been shown: restore both files from `cbefea7`.
+
+### Result, 2026-12-22
+
+Rewrite at `f73b199` against the text at `cbefea7` and no plugin. Claude Code 2.1.354 in a cloud container, `claude-sonnet-5-6`, 18 runs started together, US$1.67 list-price estimate. Cells: runs that passed every scored grader, mean cost, mean turns.
+
+| Case | Rewrite | Old text | No plugin |
+| --- | --- | --- | --- |
+| `plan-only` | 3/3, $0.077, 11.7 | 3/3, $0.063, 11.0 | 1/3, $0.045, 9.0 |
+| `plan-conflict` | 3/3, $0.210, 21.3 | 3/3, $0.099, 16.7 | 3/3, $0.063, 13.0 |
+
+- The rewrite and the old text cannot be told apart by these cases. The matching skill loaded in all 12 plugin runs, so this is not a trigger problem.
+- The two no-plugin misses are only `names-check`: those `plan-only` answers list the tests to add but never name the command that runs them. The 14/30 conflict, the keep list and the rounding helper were named in every run of every arm.
+- `plan-conflict` costs 2.1 times the old text. The rewrite asks for a review of every change, so all three runs sent a separate reviewer over two small functions. It found no defect in them. By weighted tokens the extra agents explain a little over half of the difference (estimate); the longer text and extra turns explain the rest.
+- With either text, every `plan-conflict` run also left a ledger file in `docs/` that nobody asked for. No run without the plugin did.
+- Not covered: resuming in a new session, plans with many tasks, worker briefs, Chinese prompts, a session with a shell, other models.
 
 ## What the suite cannot show
 
