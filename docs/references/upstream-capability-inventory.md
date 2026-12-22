@@ -9,8 +9,8 @@ Static review at Agent Skills `21504f9` for [#18](https://github.com/waydefu/age
 | Ponytail Board and session import | Deferred | Separate permission for local storage and each export; synthetic UI fixtures, no automatic import. |
 | Ponytail repo map | Not adopted; Serena and text search on demand | A session-start map is truncated to a few names per directory on repositories of 800+ files and missed the files a task touched; see [code graph tools](#code-graph-tools-2026-12-08). |
 | Superpowers bootstrap | Replaced by one local advisory router | One bootstrap, manual fallback and no duplicate injection; #17 owns host qualification. |
-| Brainstorming and writing plans | `design-and-plan` (own workflow since 2026-12-22) | Validate material ambiguity, alternatives, approvals and scope. |
-| Execute plans, subagent-driven development and parallel dispatch | `execute-plan` (own workflow since 2026-12-22) and `review-work` | Planning is not actual dispatch; #19 owns authority and isolation. |
+| Brainstorming and writing plans | `design-and-plan` | Validate material ambiguity, alternatives, approvals and scope. |
+| Execute plans, subagent-driven development and parallel dispatch | `execute-plan` and `review-work` | Planning is not actual dispatch; #19 owns authority and isolation. |
 | TDD, debugging and completion verification | Local workflow plus GPU evidence skills | Validate baseline/candidate tests, exact revision and checked postconditions. |
 | Requesting and receiving code review | `review-work` and `ponytail-review` | Preserve reviewer independence and spec/code-quality checks. |
 | Worktrees and finishing a branch | Git/CI and verification skills | Test approval and cleanup denials; no automatic merge or deletion. |
