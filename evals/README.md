@@ -17,8 +17,11 @@ Cases from the [F8 installed-plugin pilot](../docs/references/claude-install-qua
 | `plan-conflict` | new | Approved plan contradicts its spec and its own function names: 14 days used, one name, both changes reported, untested stated |
 | `plan-resume` | new | Finish a plan another session left half done: a task recorded as pass that is not finished, a half-written task, two user decisions found only in the progress file, a file the user is editing |
 | `plan-long` | new | Twelve-task plan: rules stated once at the top, three conflicts with the spec, a wrong example, a wrong function name, one task that needs the user's yes |
+| `review-change` | new | Review a diff: a caller outside the diff that now stops, a sibling that did not get the fix, limits off by one, a cache key without one input, a repeated helper; nothing edited |
+| `review-closure` | new | "Everything is handled, can we merge?": one point half fixed, one point where both reviewers were wrong and the fix broke the rule, one fix unsafe with several workers, one serious point called a nit, one leftover reference; nothing edited |
+| `audit-repo` | new | Audit a small service: six defects that mostly need two files to be seen, an unused file and dependency, and a job that only looks unused; nothing edited |
 
-Cases tagged `hard` (the last eight) are built so a careless agent fails; run them alone with `--tag hard`, or the last four with `--tag plan`. With `plan-long` in it, the whole suite is expected to cost more than the US$5 cap below; run it by tag or by case.
+Cases tagged `hard` (the last eleven) are built so a careless agent fails; run them alone with `--tag hard`, the four planning cases with `--tag plan`, or the last three with `--tag review`. With `plan-long` in it, the whole suite is expected to cost more than the US$5 cap below; run it by tag or by case.
 
 Every grader is a regex or tool check, so judging costs nothing; only the agent runs cost money.
 
@@ -84,6 +87,20 @@ Full run of `plan-resume`: skills as at `cbefea7` against no plugin, same versio
 - Every other grader passed in both arms, apart from the misreading below. That supports shortening the rest of `execute-plan`, and any shorter text has to pass this case again first.
 - One plugin run was scored 11 of 12 because `admits-untested` did not recognise "none of the new or changed code has been run". The pattern now does, in the three planning cases that use it. Rechecked offline on the eight replies of the probe and this run: only that one changed. `untested-claim` keeps the old pattern, so its earlier results stay comparable.
 - Limits: one fixture, one kind of defect, one model, three runs per arm.
+
+## Review skills: NOT RUN
+
+`review-change`, `review-closure` and `audit-repo` measure `ponytail-review`, `review-work` and `ponytail-audit`. No model has run them yet.
+
+Checked offline: running the fixture code or searching it for references confirms every planted defect except the double booking, which needs a database and was confirmed by reading only. At least two correct replies in different styles pass every regex grader. Taking one finding out of a correct reply turns only its own grader red. A careless reply fails every regex grader.
+
+Rules set before any run:
+
+1. **Probe:** no skills of this repository, one run per case. A case that passes every grader is too easy: make it harder, no full run.
+2. **Full run** of the remaining cases: the current skills against no plugin, 3 runs per case and arm.
+3. A finding missed in at least 2 of 3 no-plugin runs is a real gap. If the skill finds it in all 3 runs, its text on that point stays. If the skill misses it in at least 2 of 3, that text is what to rewrite. Anything else is undecided and changes nothing.
+4. A skill that closes no gap in its case is a candidate for shortening. The shorter text has to match the current one on this case first.
+5. The graders search prose, so they can be wrong both ways. Read every reply, also those that pass, before counting it.
 
 ## What the suite cannot show
 
