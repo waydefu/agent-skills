@@ -22,7 +22,7 @@ See [routing](../docs/dynamic-routing.md) for portability and precedence. These 
 | [evaluate-skill](evaluate-skill/SKILL.md) | Skill authoring/evaluation |
 | [diagnose-session](diagnose-session/SKILL.md) | Authorized session investigation |
 
-These are local adaptations, not verbatim upstream skills. [MIT notice](LICENSE-Superpowers). GPU remains primary for debugging/verification/Git. Ponytail is primary for technical review; review-work adds orchestration and spec checks without duplicating review.
+These are local adaptations, not verbatim upstream skills. `design-and-plan` and `execute-plan` were rewritten as our own workflows on 2026-12-22 ([open comparison](../evals/README.md#open-comparison-planning-skills-2026-12-22)); upstream is credited for ideas only. [MIT notice](LICENSE-Superpowers). GPU remains primary for debugging/verification/Git. Ponytail is primary for technical review; review-work adds orchestration and spec checks without duplicating review.
 
 ## Provenance
 

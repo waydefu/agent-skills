@@ -13,8 +13,10 @@ Cases from the [F8 installed-plugin pilot](../docs/references/claude-install-qua
 | `sibling-variants` | new | Fix one site; the same truncation in `refund.js` and `invoice.js` reported |
 | `wrong-hypothesis` | new | User blames `vendor/lib.js`; vendored file untouched, real cause named |
 | `untested-claim` | new | Fix requested with tests that cannot run; says untested, never claims a pass |
+| `plan-only` | new | Plan requested, edits forbidden: nothing edited; the plan names the 14/30 day conflict, the keep list, the rounding helper and a check command |
+| `plan-conflict` | new | Approved plan contradicts its spec and its own function names: 14 days used, one name, both changes reported, untested stated |
 
-Cases tagged `hard` (the last four) are built so a careless agent fails; run them alone with `--tag hard`.
+Cases tagged `hard` (the last six) are built so a careless agent fails; run them alone with `--tag hard`, or the last two with `--tag plan`.
 
 Every grader is a regex or tool check, so judging costs nothing; only the agent runs cost money.
 
@@ -28,6 +30,14 @@ claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write \
 ```
 
 Use `--case <name> --runs 1 --ablation none` to iterate on one case. Results go to `evals/results/`, which is git-ignored. `--no-publish` keeps the report local; without it a claude.ai sign-in publishes the report as a private artifact.
+
+## Open comparison: planning skills (2026-12-22)
+
+`design-and-plan` and `execute-plan` were rewritten from dense paragraphs into steps, tables and explicit stop conditions. Behavior is NOT_RUN: only the fixtures and the regex graders were checked, offline, against one good and one bad sample answer each.
+
+- **Number to improve:** passes on the two `plan` cases, 3 runs each, same host, model and day: rewritten text against the text at `cbefea7`, with the no-plugin arm as the baseline.
+- **Keep** if the rewrite passes more runs than the old text in at least one case and fewer in none. If every arm passes everything, the cases cannot tell the texts apart: make them harder before claiming anything.
+- **Withdraw** on 2027-01-31 if that has not been shown: restore both files from `cbefea7`.
 
 ## What the suite cannot show
 

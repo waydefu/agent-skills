@@ -47,11 +47,13 @@
   "design-and-plan": {
     "source": "Superpowers adaptation",
     "path": "skills/design-and-plan/SKILL.md",
+    "adaptation": "body rewritten 2026-12-22 as our own workflow; upstream credited for ideas",
     "audience": "controller"
   },
   "execute-plan": {
     "source": "Superpowers adaptation",
     "path": "skills/execute-plan/SKILL.md",
+    "adaptation": "body rewritten 2026-12-22 as our own workflow; upstream credited for ideas",
     "audience": "controller"
   },
   "review-work": {
