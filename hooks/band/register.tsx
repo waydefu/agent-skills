@@ -690,7 +690,7 @@ export const register: Register = (on, options) => {
       await update($, updating, current => current !== `busy:${started}` ? current :
         r?.exitCode === 0 && !fresh && available ? `ready:${checked}:${available}` : '')
       if (r?.exitCode === 0 && !fresh && !available) return $.ui.toast('檢查未提供完整版本，請先更新安裝腳本')
-      $.ui.toast(previous + (r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`))
+      $.ui.toast(previous + (r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：').replace('pin to repair:', '技能已是這一版，但版本設定指向別處，需要修復：')}\n再按一次「套用更新」安裝`))
     }
     // The open category lasts across sessions in the store, and in the band so the list redraws.
     const pickCategory = async (category: string) => {
