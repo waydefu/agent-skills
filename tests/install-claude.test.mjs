@@ -25,6 +25,7 @@ const args = process.argv.slice(2), what = args.slice(0, 2).join(' '), state = J
 const save = () => fs.writeFileSync(file, JSON.stringify(state)), settings = home + '/settings.json'
 const fail = text => { console.error(text); process.exit(1) }
 state.calls.push(args.join(' ')); save()
+if (what === 'plugin list' && (mode === 'list-fails' || mode === 'list-fails-after-update' && state.updated && !state.listFailed)) { state.listFailed = true; save(); process.exit(1) }
 if (what === 'plugin list') console.log(JSON.stringify(state.version ? [{ id: 'agent-skills@${MARKET}', version: state.version, enabled: true }] : []))
 if (what === 'plugin marketplace' && args[2] === 'add') {
   const adds = state.calls.filter(c => c.startsWith('plugin marketplace add')).length
@@ -36,10 +37,18 @@ if (what === 'plugin install' && mode !== 'noop') { state.version = args[args.in
 if (what === 'plugin update') {
   if (mode === 'touches-settings') { const s = JSON.parse(fs.readFileSync(settings, 'utf8')); s.theme = 'light'; fs.writeFileSync(settings, JSON.stringify(s)) }
   if (mode === 'breaks-settings') fs.writeFileSync(settings, '{ half')
-  if (['update-fails', 'readd-fails', 'touches-settings', 'breaks-settings'].includes(mode)) fail('update failed')
+  if (['update-fails', 'readd-fails', 'touches-settings', 'breaks-settings', 'restore-killed'].includes(mode)) fail('update failed')
   if (mode === 'hangs') { state.hanging = process.pid; save(); setTimeout(() => {}, 20000) }
-  else if (mode !== 'noop') { state.version = state.checkout.slice(0, 12); save() }
+  else if (mode !== 'noop') { state.version = state.checkout.slice(0, 12); state.updated = true; save() }
 }
+`
+
+// Mode restore-killed: the first process that writes the old pin back is killed, as by a second Ctrl-C.
+const fakeNode = `#!/bin/sh
+if [ "$FAKE_MODE" = restore-killed ] && [ ! -e "$FAKE_STATE.killed" ]; then
+  case "$*" in *'m.source=JSON.parse(old)'*) : >"$FAKE_STATE.killed"; kill -KILL $$ ;; esac
+fi
+exec '${process.execPath}' "$@"
 `
 
 try {
@@ -57,7 +66,7 @@ try {
   git('commit', '-qam', 'B')
   const B = git('rev-parse', 'HEAD')
   const a12 = A.slice(0, 12), b12 = B.slice(0, 12)
-  for (const [name, body] of [['claude', fakeClaude], ['f8-heavy', '#!/bin/sh\nexec "$@"\n']]) {
+  for (const [name, body] of [['claude', fakeClaude], ['node', fakeNode], ['f8-heavy', '#!/bin/sh\nexec "$@"\n']]) {
     writeFileSync(join(bin, name), body); chmodSync(join(bin, name), 0o755)
   }
 
@@ -93,7 +102,7 @@ try {
     let left = false
     if (hanging()) try { process.kill(hanging(), 'SIGKILL'); left = true } catch {}
     const get = name => existsSync(join(state, name)) ? read(join(state, name)).trim() : null
-    return { ...end, out, err, left, before, settings: () => json(join(config, 'settings.json')), file: join(config, 'settings.json'),
+    return { ...end, out, err, left, before, home, settings: () => json(join(config, 'settings.json')), file: join(config, 'settings.json'),
       recorded: get('installed-commit'), copy: get('install-claude.sh'), ...json(fake) }
   }
   const adds = r => r.calls.filter(c => c.startsWith('plugin marketplace add')).map(c => c.split('#')[1])
@@ -170,13 +179,43 @@ try {
       assert.equal(r.recorded, A)
     },
     '9 already installed': async () => {
-      const r = await run({ version: b12 })
+      const r = await run({ version: b12, source: { source: 'github', repo: 'waydefu/agent-skills', ref: B } })
       assert.equal(r.code, 0, r.err)
       assert.match(r.out, new RegExp('already installed at ' + b12))
       assert.deepEqual(r.calls.filter(c => /^plugin (marketplace|update|install)/.test(c)), [])
       assert.equal(r.recorded, B)
     },
   }
+  Object.assign(cases, {
+    '9b already installed, but pinned to another commit': async () => {
+      const r = await run({ version: b12 })
+      assert.equal(r.code, 0, r.err)
+      assert.equal(r.settings().extraKnownMarketplaces[MARKET].source.ref, B)
+      assert.deepEqual(adds(r), [B])
+      assert.equal(r.recorded, B)
+    },
+    '10 stopped after the update, before the check': async () => {
+      const r = await run({ mode: 'list-fails-after-update' })
+      assert.ok(r.code !== 0, 'exit status')
+      assert.equal(r.version, b12)
+      assert.equal(r.settings().extraKnownMarketplaces[MARKET].source.ref, B)
+      assert.match(r.err, new RegExp(b12 + ' is installed, but this run did not finish'))
+      assert.doesNotMatch(r.err, /version pin restored/)
+      assert.equal(r.recorded, A)
+    },
+    '11 the installed version cannot be read at the start': async () => {
+      const r = await run({ mode: 'list-fails' })
+      assert.ok(r.code !== 0, 'exit status')
+      assert.match(r.err, /claude plugin list failed; nothing installed/)
+      assert.deepEqual(r.settings(), r.before)
+      assert.deepEqual(adds(r), [])
+    },
+    '12 the first try to put the pin back is killed': async () => {
+      const r = await run({ mode: 'restore-killed' })
+      rolledBack(r)
+      assert.ok(existsSync(join(r.home, 'fake.json.killed')), 'the first try was not killed')
+    },
+  })
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) cases[`6 ${signal} during plugin update`] = async () => {
     const r = await run({ mode: 'hangs', signal })
     rolledBack(r)

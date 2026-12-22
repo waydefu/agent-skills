@@ -52,7 +52,7 @@ installed_version() {
   claude plugin list --json 2>/dev/null | node -e '
   let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s||"[]").find(x=>x.id===process.argv[1]);console.log(p?p.version:"")})' "$PLUGIN"
 }
-inst_ver=$(installed_version)
+inst_ver=$(installed_version) || die "claude plugin list failed; nothing installed"
 
 if [ "$check" = 1 ]; then
   say "installed: ${inst_ver:-none}"
@@ -94,8 +94,15 @@ pinned=$(node -e '
 # of leaving a step behind that finishes after the pin was put back.
 child=""
 killable() { local rc=0; "$@" & child=$!; wait "$child" || rc=$?; child=""; return "$rc"; }
-# EXIT trap of the update path: the pin must not name a commit that is not installed. settings.json is read again,
-# since `claude` or another session may have changed other keys in it meanwhile.
+# Writes the old marketplace entry back. settings.json is read again, since `claude` or another session may have
+# changed other keys in it meanwhile.
+put_back() {
+  node -e '
+    const fs=require("fs"),[f,name,old]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
+    const m=(s.extraKnownMarketplaces??={})[name]??={};if(JSON.stringify(m.source)===old)process.exit(0);
+    m.source=JSON.parse(old);fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' "$CLAUDE_HOME/settings.json" "$MARKET" "$old_source" 2>/dev/null
+}
+# EXIT trap of the update path: the pin must not name a commit that is not installed.
 restore_pin() {
   set +e; trap - EXIT; trap : HUP INT TERM PIPE   # a second signal or a closed terminal must not stop this half-way
   if [ -n "$child" ]; then
@@ -103,10 +110,13 @@ restore_pin() {
     for _ in {1..20}; do kill -0 "$child" 2>/dev/null || break; sleep 0.25; done
     kill -KILL "$child" 2>/dev/null; wait "$child" 2>/dev/null
   fi
-  if ! node -e '
-    const fs=require("fs"),[f,name,old]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
-    const m=(s.extraKnownMarketplaces??={})[name]??={};if(JSON.stringify(m.source)===old)process.exit(0);
-    m.source=JSON.parse(old);fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' "$CLAUDE_HOME/settings.json" "$MARKET" "$old_source" 2>/dev/null; then
+  # The update itself may have finished before this script was stopped: then the new pin is the right one.
+  if [ "$(installed_version)" = "${sha:0:12}" ]; then
+    printf 'install-claude: %s is installed, but this run did not finish; run it again to record it\n' "${sha:0:12}" >&2
+    return
+  fi
+  # Tried twice: a second Ctrl-C reaches the node process below, which has no trap.
+  if ! { put_back || put_back; }; then
     printf 'install-claude: could not restore the version pin: in %s, %s should have %s\n' "$CLAUDE_HOME/settings.json" "$MARKET" "${old_ref:+ref }${old_ref:-no ref}" >&2
     return
   fi
@@ -119,7 +129,8 @@ verify_installed() {
   local now; now=$(installed_version) || now=""
   [ "$now" = "${sha:0:12}" ] || die "expected ${sha:0:12} but claude plugin list shows ${now:-none}; not recorded as installed"
 }
-if [ "$inst_ver" = "${sha:0:12}" ]; then
+# Installed but pinned elsewhere (an earlier run was stopped in between): the update path below moves the pin too.
+if [ "$inst_ver" = "${sha:0:12}" ] && { [ -z "$pinned" ] || [ "$pinned" = "$sha" ]; }; then
   say "already installed at ${sha:0:12}"
 elif [ -n "$inst_ver" ]; then
   old_source=$(node -e '
