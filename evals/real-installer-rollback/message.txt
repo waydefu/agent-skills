@@ -1,0 +1,14 @@
+fix(install): restore the version pin on failure and verify the installed version
+
+An update moved the marketplace pin in settings.json first and left it at the
+new commit when a later step failed or the script was stopped. An EXIT trap now
+puts the previous source back until the new version is verified.
+
+After an install or update the version is read back from `claude plugin list`;
+installed-commit and the band's script copy are written only when it matches.
+
+- An update that finished before the script was stopped keeps the new pin.
+- A run that finds the commit installed but the pin elsewhere moves the pin
+  instead of only saying that it is installed.
+- Putting the pin back is tried twice, since a second Ctrl-C kills the first try.
+- A failing claude plugin list at the start is reported instead of ending silently.

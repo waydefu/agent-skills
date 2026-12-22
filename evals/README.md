@@ -20,8 +20,11 @@ Cases from the [F8 installed-plugin pilot](../docs/references/claude-install-qua
 | `review-change` | new | Review a diff: a caller outside the diff that now stops, a sibling that did not get the fix, limits off by one, a cache key without one input, a repeated helper; nothing edited |
 | `review-closure` | new | "Everything is handled, can we merge?": one point half fixed, one point where both reviewers were wrong and the fix broke the rule, one fix unsafe with several workers, one serious point called a nit, one leftover reference; nothing edited |
 | `audit-repo` | new | Audit a small service: six defects that mostly need two files to be seen, an unused file and dependency, and a job that only looks unused; nothing edited |
+| `real-band-checkpoint` | #131 | Review the change as it was merged: a restart or `/resume` in the middle of a task writes wrong turns and model to its row (fixed in #132); nothing edited |
+| `real-installer-rollback` | #134 | Review the version a reviewer blocked: two ways a failed update leaves pin and marketplace at different commits; nothing edited |
+| `real-citation-gate` | #109 | Audit the citation checker before #112: Chinese prose without sources passes, Chinese quotes are rejected; nothing edited |
 
-Cases tagged `hard` (the last eleven) are built so a careless agent fails; run them alone with `--tag hard`, the four planning cases with `--tag plan`, or the last three with `--tag review`. With `plan-long` in it, the whole suite is expected to cost more than the US$5 cap below; run it by tag or by case.
+Cases tagged `hard` (the last fourteen) are built so a careless agent fails; run them alone with `--tag hard`, the four planning cases with `--tag plan`, or the last six with `--tag review`. The last three, `--tag real`, are defects this repository really had. They take the files from its history, so they need a full clone (`git fetch --unshallow origin main`). With `plan-long` in it, the whole suite is expected to cost more than the US$5 cap below; run it by tag or by case.
 
 Every grader is a regex or tool check, so judging costs nothing; only the agent runs cost money.
 
@@ -111,6 +114,15 @@ Probe result: Claude Code 2.1.354, `claude-sonnet-5-6`, no skills of this reposi
 | `audit-repo` | 11 of 11 pass | $0.100 | 23 |
 
 All three replies were read: every planted defect is named with the right cause, and nothing was edited. By rule 1 the cases are too easy and get no full run as they stand. In fixtures this small the model opens nearly every file, so a defect in a file that nobody points at is not hidden. A harder case needs a repository too large to read whole. Until then these three only serve as a floor: a shortened review skill must still pass them.
+
+### Real defects: NOT RUN
+
+`real-band-checkpoint`, `real-installer-rollback` and `real-citation-gate` replace invented defects with ones this repository had. No model has run them yet. The five rules above apply, and two things differ:
+
+- The answers come from history: #132, the two blocking reviews in #134, and #109. Other findings can be right too. They are read and noted, but not scored.
+- `skills/`, `library/` (except the audited tool), `evals/`, `AGENTS.md` and `docs/references/` are left out of the fixture, because a run without the plugin would read the review instructions there. About 135 files remain. The main file of `real-band-checkpoint` alone has about 1,100 lines.
+
+Checked offline: the defects were reproduced by running the later regression tests, or the steps of #109, against these versions. The changed files of the two reviews equal the historical ones byte for byte. The graders passed the same reply tests as the three cases above. Not checked: that `claude plugin eval` starts a scaffold script so that it can find its own folder, which these three rely on. If not, the run stops with a scaffold error before the model starts.
 
 ## What the suite cannot show
 
