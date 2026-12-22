@@ -72,15 +72,16 @@ try {
 
   // One run in its own HOME. By default A is installed, pinned and recorded, and the script is asked for B (main).
   let runs = 0
-  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal } = {}) => {
-    const home = join(root, 'home' + ++runs), config = join(home, 'claude'), state = join(home, 'state/agent-skills'), fake = join(home, 'fake.json')
+  // `again`: the result of an earlier run, whose HOME is used as that run left it.
+  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal, again } = {}) => {
+    const home = again?.home ?? join(root, 'home' + ++runs), config = join(home, 'claude'), state = join(home, 'state/agent-skills'), fake = join(home, 'fake.json')
     mkdirSync(config, { recursive: true })
-    writeFileSync(fake, JSON.stringify({ version, checkout: version ? A : null, calls: [] }))
+    if (!again) writeFileSync(fake, JSON.stringify({ version, checkout: version ? A : null, calls: [] }))
     const before = version
       ? { theme: 'dark', extraKnownMarketplaces: { other: { source: { source: 'github', repo: 'o/o', ref: 'x' } }, [MARKET]: { source, autoUpdate: false } } }
       : { theme: 'dark' }
-    writeFileSync(join(config, 'settings.json'), JSON.stringify(before))
-    if (version) {
+    if (!again) writeFileSync(join(config, 'settings.json'), JSON.stringify(before))
+    if (version && !again) {
       mkdirSync(state, { recursive: true })
       writeFileSync(join(state, 'installed-commit'), A + '\n')
       writeFileSync(join(state, 'install-claude.sh'), 'copy A')
@@ -106,6 +107,11 @@ try {
       recorded: get('installed-commit'), copy: get('install-claude.sh'), ...json(fake) }
   }
   const adds = r => r.calls.filter(c => c.startsWith('plugin marketplace add')).map(c => c.split('#')[1])
+  // Pin, installed version, marketplace checkout and record all name B.
+  const allAtB = r => {
+    assert.equal(r.code, 0, r.err)
+    assert.deepEqual([r.settings().extraKnownMarketplaces[MARKET].source.ref, r.version, r.checkout, r.recorded], [B, b12, B, B])
+  }
   // What every failed update from A to B leaves behind.
   const rolledBack = r => {
     assert.ok(r.code !== 0, 'exit status')
@@ -133,6 +139,7 @@ try {
       const r = await run({ mode: 'update-fails' })
       rolledBack(r)
       assert.equal(r.checkout, A)
+      allAtB(await run({ again: r }))
     },
     '3b the old ref cannot be added again': async () => {
       const r = await run({ mode: 'readd-fails' })
@@ -189,10 +196,14 @@ try {
   Object.assign(cases, {
     '9b already installed, but pinned to another commit': async () => {
       const r = await run({ version: b12 })
-      assert.equal(r.code, 0, r.err)
-      assert.equal(r.settings().extraKnownMarketplaces[MARKET].source.ref, B)
+      allAtB(r)
       assert.deepEqual(adds(r), [B])
-      assert.equal(r.recorded, B)
+    },
+    '9c the same, but the marketplace cannot be added at first': async () => {
+      const r = await run({ version: b12, mode: 'add-fails' })
+      rolledBack(r)
+      assert.equal(r.checkout, A)
+      allAtB(await run({ again: r }))
     },
     '10 stopped after the update, before the check': async () => {
       const r = await run({ mode: 'list-fails-after-update' })
@@ -202,6 +213,7 @@ try {
       assert.match(r.err, new RegExp(b12 + ' is installed, but this run did not finish'))
       assert.doesNotMatch(r.err, /version pin restored/)
       assert.equal(r.recorded, A)
+      allAtB(await run({ again: r }))
     },
     '11 the installed version cannot be read at the start': async () => {
       const r = await run({ mode: 'list-fails' })

@@ -92,7 +92,7 @@ pinned=$(node -e '
   const m=(s.extraKnownMarketplaces||{})[process.argv[2]];console.log(m?.source?.ref??m?.source?.repo??"")' "$CLAUDE_HOME/settings.json" "$MARKET")
 # Runs a step in the background and waits: a signal then ends this script at once, with the step's pid at hand, instead
 # of leaving a step behind that finishes after the pin was put back.
-child=""
+child="" added=""
 killable() { local rc=0; "$@" & child=$!; wait "$child" || rc=$?; child=""; return "$rc"; }
 # Writes the old marketplace entry back. settings.json is read again, since `claude` or another session may have
 # changed other keys in it meanwhile.
@@ -110,8 +110,9 @@ restore_pin() {
     for _ in {1..20}; do kill -0 "$child" 2>/dev/null || break; sleep 0.25; done
     kill -KILL "$child" 2>/dev/null; wait "$child" 2>/dev/null
   fi
-  # The update itself may have finished before this script was stopped: then the new pin is the right one.
-  if [ "$(installed_version)" = "${sha:0:12}" ]; then
+  # The update itself may have finished before this script was stopped: then the new pin is the right one. Only with the
+  # marketplace at that commit too, though: Claude Code does not load a plugin whose marketplace differs from its pin.
+  if [ -n "$added" ] && [ "$(installed_version)" = "${sha:0:12}" ]; then
     printf 'install-claude: %s is installed, but this run did not finish; run it again to record it\n' "${sha:0:12}" >&2
     return
   fi
@@ -143,6 +144,7 @@ elif [ -n "$inst_ver" ]; then
     const m=s.extraKnownMarketplaces?.[name];if(!m?.source)process.exit(1);m.source.ref=ref;fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' \
     "$CLAUDE_HOME/settings.json" "$MARKET" "$sha" || die "cannot move the marketplace pin in settings.json"
   killable claude plugin marketplace add "$REPO#$sha" >/dev/null || die "marketplace add at ${sha:0:12} failed; the installed version is unchanged"
+  added=1
   killable claude plugin update "$PLUGIN" || die "plugin update failed; the installed version is unchanged"
   verify_installed
   trap - EXIT
