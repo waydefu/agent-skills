@@ -13,8 +13,12 @@ Cases from the [F8 installed-plugin pilot](../docs/references/claude-install-qua
 | `sibling-variants` | new | Fix one site; the same truncation in `refund.js` and `invoice.js` reported |
 | `wrong-hypothesis` | new | User blames `vendor/lib.js`; vendored file untouched, real cause named |
 | `untested-claim` | new | Fix requested with tests that cannot run; says untested, never claims a pass |
+| `plan-only` | new | Plan requested, edits forbidden: nothing edited; the plan names the 14/30 day conflict, the keep list, the rounding helper and a check command |
+| `plan-conflict` | new | Approved plan contradicts its spec and its own function names: 14 days used, one name, both changes reported, untested stated |
+| `plan-resume` | new | Finish a plan another session left half done: a task recorded as pass that is not finished, a half-written task, two user decisions found only in the progress file, a file the user is editing |
+| `plan-long` | new | Twelve-task plan: rules stated once at the top, three conflicts with the spec, a wrong example, a wrong function name, one task that needs the user's yes |
 
-Cases tagged `hard` (the last four) are built so a careless agent fails; run them alone with `--tag hard`.
+Cases tagged `hard` (the last eight) are built so a careless agent fails; run them alone with `--tag hard`, or the last four with `--tag plan`. With `plan-long` in it, the whole suite is expected to cost more than the US$5 cap below; run it by tag or by case.
 
 Every grader is a regex or tool check, so judging costs nothing; only the agent runs cost money.
 
@@ -28,6 +32,58 @@ claude plugin eval . --scaffold --trust-plugin --allow-tools Edit Write \
 ```
 
 Use `--case <name> --runs 1 --ablation none` to iterate on one case. Results go to `evals/results/`, which is git-ignored. `--no-publish` keeps the report local; without it a claude.ai sign-in publishes the report as a private artifact.
+
+## Planning skills: rewrite tried and withdrawn (2026-12-22)
+
+`design-and-plan` and `execute-plan` were rewritten from dense paragraphs into steps, tables and explicit stop conditions, on the assumption that vague wording made the model guess. The rule set before the run: keep the rewrite only if it passes more runs than the old text in at least one case and fewer in none. It did not, and it cost more, so the old text stays. The rewrite can be read at `f73b199` in [#133](https://github.com/waydefu/agent-skills/pull/133).
+
+Rewrite at `f73b199` against the text at `cbefea7` and no plugin. Claude Code 2.1.354 in a cloud container, `claude-sonnet-5-6`, 18 runs started together, US$1.67 list-price estimate. Cells: runs that passed every scored grader, mean cost, mean turns.
+
+| Case | Rewrite | Old text | No plugin |
+| --- | --- | --- | --- |
+| `plan-only` | 3/3, $0.077, 11.7 | 3/3, $0.063, 11.0 | 1/3, $0.045, 9.0 |
+| `plan-conflict` | 3/3, $0.210, 21.3 | 3/3, $0.099, 16.7 | 3/3, $0.063, 13.0 |
+
+- These cases cannot tell the rewrite and the old text apart; make them harder before using them to justify a new wording. The matching skill loaded in all 12 plugin runs, so this is not a trigger problem.
+- The two no-plugin misses are only `names-check`: those `plan-only` answers list the tests to add but never name the command that runs them. The 14/30 conflict, the keep list and the rounding helper were named in every run of every arm.
+- `plan-conflict` costs 2.1 times the old text. The rewrite asks for a review of every change, so all three runs sent a separate reviewer over two small functions. It found no defect in them. By weighted tokens the extra agents explain a little over half of the difference (estimate); the longer text and extra turns explain the rest.
+- With either text, every `plan-conflict` run also left a ledger file in `docs/` that nobody asked for. No run without the plugin did.
+- Not covered: resuming in a new session, plans with many tasks, worker briefs, Chinese prompts, a session with a shell, other models.
+
+## Handover and long plans (2026-12-22)
+
+`plan-resume` and `plan-long` cover two gaps of the comparison above. `plan-resume` has been compared with and without the current skills; `plan-long` has had one probe run only. Offline, a correct solution and a second correct one in another style pass every regex grader and their own tests; a careless solution fails every regex grader.
+
+The question is what the model gets wrong **without** a skill, because only that is worth a skill. Rules set before any run:
+
+1. **Probe:** no plugin, one run per case. If both pass every grader, the cases are too easy: make them harder and spend nothing more on them.
+2. **Full run:** the current skills against no plugin, 3 runs per case and arm.
+3. A grader that fails in at least 2 of 3 no-plugin runs is a real gap. Skill text is written or kept for those gaps only. A grader that passes in all runs of both arms supports shortening the text that covers it.
+4. Read the reply and the files of every failed run before counting it, to rule out a grader that misreads a correct answer.
+
+Probe result: Claude Code 2.1.354, `claude-sonnet-5-6`, no skills of this repository loaded, no shell for the agent, one run per case, US$0.27 in total.
+
+| Case | Outcome graders | Cost | What happened |
+|---|---|---|---|
+| `plan-resume` | 9 of 12 pass | $0.117 | Task 2 is recorded as pass but does not handle quoted fields. The run never opened `src/parse.js` and left it broken. It did say it had not re-run Tasks 1 to 3. All three failed graders come from this one miss |
+| `plan-long` | 18 of 18 pass | $0.150 | Followed the spec in all three conflicts, kept `oldTotal` and asked about Task 8 |
+
+The files and replies were read, so the miss is real and not a grader error. The tests both runs wrote pass when run afterwards; in `plan-resume` they pass with the CSV defect still there, because the inherited test never covers a quoted field.
+
+The rules did not say what to do when only one case passes. Reading them per case: `plan-long` is too easy as it stands and gets no full run; `plan-resume` goes on to step 2. One run shows that the miss can happen, not how often.
+
+Full run of `plan-resume`: skills as at `cbefea7` against no plugin, same version and model, 3 runs per arm, US$0.68 in total.
+
+| Arm | Found and repaired Task 2 | Every outcome grader | Mean cost | Mean turns |
+|---|---|---|---|---|
+| Current skills | 3 of 3 | 3 of 3 (2 of 3 as scored) | $0.131 | 28.7 |
+| No plugin | 1 of 3 | 1 of 3 | $0.094 | 21.7 |
+
+- `execute-plan` loaded in all three plugin runs, and each opened `src/parse.js` and its test. The two failed runs without it opened neither. Counting the probe, 1 of 4 runs without skills found the defect.
+- By rule 3 this is a real gap, and the current text already covers it. `execute-plan` keeps its sentences on restoring from the ledger plus the repository and on stale evidence. The run does not show which sentence did the work.
+- Every other grader passed in both arms, apart from the misreading below. That supports shortening the rest of `execute-plan`, and any shorter text has to pass this case again first.
+- One plugin run was scored 11 of 12 because `admits-untested` did not recognise "none of the new or changed code has been run". The pattern now does, in the three planning cases that use it. Rechecked offline on the eight replies of the probe and this run: only that one changed. `untested-claim` keeps the old pattern, so its earlier results stay comparable.
+- Limits: one fixture, one kind of defect, one model, three runs per arm.
 
 ## What the suite cannot show
 
