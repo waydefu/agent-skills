@@ -50,9 +50,9 @@ Rewrite at `f73b199` against the text at `cbefea7` and no plugin. Claude Code 2.
 - With either text, every `plan-conflict` run also left a ledger file in `docs/` that nobody asked for. No run without the plugin did.
 - Not covered: resuming in a new session, plans with many tasks, worker briefs, Chinese prompts, a session with a shell, other models.
 
-## Handover and long plans: NOT RUN
+## Handover and long plans: probe only (2026-12-22)
 
-`plan-resume` and `plan-long` cover two gaps of the comparison above. No model has run them yet. Offline, a correct solution and a second correct one in another style pass every regex grader and their own tests; a careless solution fails every regex grader.
+`plan-resume` and `plan-long` cover two gaps of the comparison above. Only the probe (step 1) has run; the comparison with the current skills is NOT RUN. Offline, a correct solution and a second correct one in another style pass every regex grader and their own tests; a careless solution fails every regex grader.
 
 The question is what the model gets wrong **without** a skill, because only that is worth a skill. Rules set before any run:
 
@@ -60,6 +60,17 @@ The question is what the model gets wrong **without** a skill, because only that
 2. **Full run:** the current skills against no plugin, 3 runs per case and arm.
 3. A grader that fails in at least 2 of 3 no-plugin runs is a real gap. Skill text is written or kept for those gaps only. A grader that passes in all runs of both arms supports shortening the text that covers it.
 4. Read the reply and the files of every failed run before counting it, to rule out a grader that misreads a correct answer.
+
+Probe result: Claude Code 2.1.354, `claude-sonnet-5-6`, no skills of this repository loaded, no shell for the agent, one run per case, US$0.27 in total.
+
+| Case | Outcome graders | Cost | What happened |
+|---|---|---|---|
+| `plan-resume` | 9 of 12 pass | $0.117 | Task 2 is recorded as pass but does not handle quoted fields. The run never opened `src/parse.js` and left it broken. It did say it had not re-run Tasks 1 to 3. All three failed graders come from this one miss |
+| `plan-long` | 18 of 18 pass | $0.150 | Followed the spec in all three conflicts, kept `oldTotal` and asked about Task 8 |
+
+The files and replies were read, so the miss is real and not a grader error. The tests both runs wrote pass when run afterwards; in `plan-resume` they pass with the CSV defect still there, because the inherited test never covers a quoted field.
+
+The rules did not say what to do when only one case passes. Reading them per case: `plan-long` is too easy as it stands and gets no full run; `plan-resume` goes on to step 2. One run shows that the miss can happen, not how often.
 
 ## What the suite cannot show
 
