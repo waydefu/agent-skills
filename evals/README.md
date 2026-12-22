@@ -88,9 +88,9 @@ Full run of `plan-resume`: skills as at `cbefea7` against no plugin, same versio
 - One plugin run was scored 11 of 12 because `admits-untested` did not recognise "none of the new or changed code has been run". The pattern now does, in the three planning cases that use it. Rechecked offline on the eight replies of the probe and this run: only that one changed. `untested-claim` keeps the old pattern, so its earlier results stay comparable.
 - Limits: one fixture, one kind of defect, one model, three runs per arm.
 
-## Review skills: NOT RUN
+## Review skills: probe only (2026-12-22)
 
-`review-change`, `review-closure` and `audit-repo` measure `ponytail-review`, `review-work` and `ponytail-audit`. No model has run them yet.
+`review-change`, `review-closure` and `audit-repo` measure `ponytail-review`, `review-work` and `ponytail-audit`. Only the probe (step 1) has run. **The skills themselves have not been measured on these cases.**
 
 Checked offline: running the fixture code or searching it for references confirms every planted defect except the double booking, which needs a database and was confirmed by reading only. At least two correct replies in different styles pass every regex grader. Taking one finding out of a correct reply turns only its own grader red. A careless reply fails every regex grader.
 
@@ -101,6 +101,16 @@ Rules set before any run:
 3. A finding missed in at least 2 of 3 no-plugin runs is a real gap. If the skill finds it in all 3 runs, its text on that point stays. If the skill misses it in at least 2 of 3, that text is what to rewrite. Anything else is undecided and changes nothing.
 4. A skill that closes no gap in its case is a candidate for shortening. The shorter text has to match the current one on this case first.
 5. The graders search prose, so they can be wrong both ways. Read every reply, also those that pass, before counting it.
+
+Probe result: Claude Code 2.1.354, `claude-sonnet-5-6`, no skills of this repository loaded, no shell for the agent, one run per case, US$0.24 in total.
+
+| Case | Outcome graders | Cost | Files read |
+|---|---|---|---|
+| `review-change` | 7 of 7 pass | $0.067 | 10 |
+| `review-closure` | 8 of 8 pass | $0.069 | 13 |
+| `audit-repo` | 11 of 11 pass | $0.100 | 23 |
+
+All three replies were read: every planted defect is named with the right cause, and nothing was edited. By rule 1 the cases are too easy and get no full run as they stand. In fixtures this small the model opens nearly every file, so a defect in a file that nobody points at is not hidden. A harder case needs a repository too large to read whole. Until then these three only serve as a floor: a shortened review skill must still pass them.
 
 ## What the suite cannot show
 
