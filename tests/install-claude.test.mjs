@@ -73,11 +73,11 @@ try {
   // One run in its own HOME. By default A is installed, pinned and recorded, and the script is asked for B (main).
   let runs = 0
   // `again`: the result of an earlier run, whose HOME is used as that run left it.
-  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal, again, linked } = {}) => {
+  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal, again, linked, check, record = A, entry = true } = {}) => {
     const home = again?.home ?? join(root, 'home' + ++runs), config = join(home, 'claude'), state = join(home, 'state/agent-skills'), fake = join(home, 'fake.json')
     mkdirSync(config, { recursive: true })
     if (!again) writeFileSync(fake, JSON.stringify({ version, checkout: version ? A : null, calls: [] }))
-    const before = version
+    const before = version && entry
       ? { theme: 'dark', extraKnownMarketplaces: { other: { source: { source: 'github', repo: 'o/o', ref: 'x' } }, [MARKET]: { source, autoUpdate: false } } }
       : { theme: 'dark' }
     if (!again) writeFileSync(join(config, 'settings.json'), JSON.stringify(before))
@@ -90,12 +90,12 @@ try {
     const inode = statSync(join(config, 'settings.json')).ino
     if (version && !again) {
       mkdirSync(state, { recursive: true })
-      writeFileSync(join(state, 'installed-commit'), A + '\n')
+      writeFileSync(join(state, 'installed-commit'), record + '\n')
       writeFileSync(join(state, 'install-claude.sh'), 'copy A')
     }
     const env = { ...process.env, HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CACHE_HOME: join(root, 'cache'), CLAUDE_CONFIG_DIR: config,
       AGENT_SKILLS_URL: src, AGENT_SKILLS_REPO: 'waydefu/agent-skills', FAKE_STATE: fake, FAKE_MODE: mode, FAKE_OLD: A, PATH: bin + ':' + process.env.PATH }
-    const child = spawn('bash', [script], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn('bash', [script, ...(check ? ['--check'] : [])], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = '', err = '', done = false
     child.stdout.on('data', d => { out += d }); child.stderr.on('data', d => { err += d })
     const ended = new Promise(end => child.on('exit', (code, sig) => { done = true; end({ code, sig }) }))
@@ -128,6 +128,8 @@ try {
     assert.match(r.err, new RegExp('version pin restored to ' + a12))
     assert.deepEqual(adds(r), [B, A])
   }
+
+  const pinnedTo = ref => ({ source: 'github', repo: 'waydefu/agent-skills', ref })
 
   const cases = {
     '1 update succeeds': async () => {
@@ -239,6 +241,43 @@ try {
       assert.match(r.err, /claude plugin list failed; nothing installed/)
       assert.deepEqual(r.settings(), r.before)
       assert.deepEqual(adds(r), [])
+    },
+    '13 the pin was wrong already: back to the installed commit': async () => {
+      const r = await run({ mode: 'update-fails', source: pinnedTo(B) })
+      assert.ok(r.code !== 0, 'exit status')
+      r.before.extraKnownMarketplaces[MARKET].source.ref = A
+      assert.deepEqual(r.settings(), r.before)
+      assert.deepEqual([r.checkout, r.version, r.recorded], [A, a12, A])
+      assert.match(r.err, new RegExp('version pin restored to ' + a12))
+      allAtB(await run({ again: r }))
+    },
+    '13b the same without a matching record: no false claim': async () => {
+      const r = await run({ mode: 'update-fails', source: pinnedTo(B), record: B })
+      assert.ok(r.code !== 0, 'exit status')
+      assert.deepEqual(r.settings(), r.before)
+      assert.doesNotMatch(r.err, /version pin restored/)
+      assert.match(r.err, new RegExp(`back at ${b12} .* but ${a12} is installed`))
+      allAtB(await run({ again: r }))
+    },
+    '13c only the pin to repair, with the new commit recorded: the old pin comes back': async () => {
+      const r = await run({ version: b12, mode: 'add-fails', record: B })
+      assert.ok(r.code !== 0, 'exit status')
+      assert.deepEqual(r.settings(), r.before)
+      allAtB(await run({ again: r }))
+    },
+    '14 --check offers the repair of a wrong pin': async () => {
+      const r = await run({ version: b12, check: true })
+      assert.equal(r.code, 0, r.err)
+      assert.doesNotMatch(r.out, /^up to date$/m)
+      assert.match(r.out, new RegExp(`^available: ${B} `, 'm'))
+      assert.match(r.out, new RegExp(`^pin to repair: ${A}$`, 'm'))
+      assert.deepEqual(r.settings(), r.before)
+    },
+    '14b --check with the right pin or no entry': async () => {
+      for (const o of [{ source: pinnedTo(B) }, { source: undefined, entry: false }]) {
+        const r = await run({ version: b12, check: true, ...o })
+        assert.match(r.out, /^up to date$/m)
+      }
     },
     '12 the first try to put the pin back is killed': async () => {
       const r = await run({ mode: 'restore-killed' })

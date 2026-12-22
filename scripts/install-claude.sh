@@ -53,11 +53,18 @@ installed_version() {
   let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s||"[]").find(x=>x.id===process.argv[1]);console.log(p?p.version:"")})' "$PLUGIN"
 }
 inst_ver=$(installed_version) || die "claude plugin list failed; nothing installed"
+# The commit the marketplace is pinned to in settings.json: its repo when the entry has no ref, empty without an entry.
+pinned=$(node -e '
+  const f=process.argv[1];let s={};try{s=JSON.parse(require("fs").readFileSync(f,"utf8"))}catch{}
+  const m=(s.extraKnownMarketplaces||{})[process.argv[2]];console.log(m?.source?.ref??m?.source?.repo??"")' "$CLAUDE_HOME/settings.json" "$MARKET")
+# Nothing to install or repair: the commit is installed, and the pin names it or there is none.
+up_to_date() { [ "$inst_ver" = "${sha:0:12}" ] && { [ -z "$pinned" ] || [ "$pinned" = "$sha" ]; }; }
 
 if [ "$check" = 1 ]; then
   say "installed: ${inst_ver:-none}"
   say "available: $sha ($ref)"
-  if [ -n "$inst_ver" ] && [ "$inst_ver" = "${sha:0:12}" ]; then say "up to date"; exit 0; fi
+  if up_to_date; then say "up to date"; exit 0; fi
+  if [ "$inst_ver" = "${sha:0:12}" ]; then say "pin to repair: $pinned"; exit 0; fi
   # Skill folders that changed: history without file contents is enough for a list of paths.
   tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
   git -C "$tmp" init -q && git -C "$tmp" fetch -q --filter=blob:none "$url" "$sha"
@@ -87,12 +94,9 @@ claude plugin validate "$stage" >/dev/null 2>&1 || die "claude plugin validate f
 # 4. Install. An installed plugin is updated in place: move the marketplace pin (its settings entry, then add at
 # the new ref, the supported path), then `plugin update`. Never uninstall first: when this runs from the task band,
 # removing the plugin unloads the band and kills this script before the new version is in (seen on F8, 2026-12-08).
-pinned=$(node -e '
-  const f=process.argv[1];let s={};try{s=JSON.parse(require("fs").readFileSync(f,"utf8"))}catch{}
-  const m=(s.extraKnownMarketplaces||{})[process.argv[2]];console.log(m?.source?.ref??m?.source?.repo??"")' "$CLAUDE_HOME/settings.json" "$MARKET")
 # Runs a step in the background and waits: a signal then ends this script at once, with the step's pid at hand, instead
 # of leaving a step behind that finishes after the pin was put back.
-child="" added=""
+child="" added="" wrong_pin=""
 killable() { local rc=0; "$@" & child=$!; wait "$child" || rc=$?; child=""; return "$rc"; }
 # Sets the source of the marketplace entry to this JSON. settings.json is read again each time, since `claude` or another
 # session may have changed other keys in it meanwhile, and replaced as a whole: a killed write must not leave half a file.
@@ -123,7 +127,9 @@ restore_pin() {
     printf 'install-claude: could not restore the version pin: in %s, %s should have %s\n' "$CLAUDE_HOME/settings.json" "$MARKET" "${old_ref:+ref }${old_ref:-no ref}" >&2
     return
   fi
-  printf 'install-claude: version pin restored%s\n' "${old_ref:+ to ${old_ref:0:12}}" >&2
+  if [ -n "$wrong_pin" ]; then
+    printf 'install-claude: the version pin is back at %s as before this run, but %s is installed; run this script again\n' "${old_ref:0:12}" "$inst_ver" >&2
+  else printf 'install-claude: version pin restored%s\n' "${old_ref:+ to ${old_ref:0:12}}" >&2; fi
   claude plugin marketplace add "$REPO${old_ref:+#$old_ref}" >/dev/null ||
     printf 'install-claude: marketplace add at the old pin failed; the marketplace checkout may still be at %s and the plugin may not load until this script is run again\n' "${sha:0:12}" >&2
 }
@@ -133,13 +139,22 @@ verify_installed() {
   [ "$now" = "${sha:0:12}" ] || die "expected ${sha:0:12} but claude plugin list shows ${now:-none}; not recorded as installed"
 }
 # Installed but pinned elsewhere (an earlier run was stopped in between): the update path below moves the pin too.
-if [ "$inst_ver" = "${sha:0:12}" ] && { [ -z "$pinned" ] || [ "$pinned" = "$sha" ]; }; then
+if up_to_date; then
   say "already installed at ${sha:0:12}"
 elif [ -n "$inst_ver" ]; then
   old_source=$(node -e '
     const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).extraKnownMarketplaces?.[process.argv[2]]?.source;
     if(!s)process.exit(1);console.log(JSON.stringify(s))' "$CLAUDE_HOME/settings.json" "$MARKET") || die "cannot move the marketplace pin in settings.json"
   old_ref=$(node -e 'console.log(JSON.parse(process.argv[1]).ref??"")' "$old_source")
+  # The pin may be wrong already (an earlier run was killed outright): then go back to the commit that is installed, whose
+  # full SHA is in the record. Not when only the pin is repaired: the old pin has to come back, so the next run retries.
+  if [ "$inst_ver" != "${sha:0:12}" ] && [[ $old_ref =~ ^[0-9a-f]{40}$ && $old_ref != "$inst_ver"* ]]; then
+    recorded=$(cat "$STATE/installed-commit" 2>/dev/null) || recorded=""
+    if [[ $recorded =~ ^[0-9a-f]{40}$ && $recorded == "$inst_ver"* ]]; then
+      old_ref=$recorded
+      old_source=$(node -e 'console.log(JSON.stringify({...JSON.parse(process.argv[1]),ref:process.argv[2]}))' "$old_source" "$old_ref")
+    else wrong_pin=1; fi
+  fi
   new_source=$(node -e 'console.log(JSON.stringify({...JSON.parse(process.argv[1]),ref:process.argv[2]}))' "$old_source" "$sha")
   trap restore_pin EXIT
   set_source "$new_source" || die "cannot move the marketplace pin in settings.json"

@@ -307,7 +307,7 @@ test('a skill button keeps a multi-line draft, swaps the command prefix once, an
 })
 
 // The update button against a fake installer: what a check offered is what is installed, however main moves.
-const updater = (on: Parameters<Parameters<typeof test>[1]>[1], state: { now: number; main: string; log?: string }) => {
+const updater = (on: Parameters<Parameters<typeof test>[1]>[1], state: { now: number; main: string; log?: string; check?: string }) => {
   on('clock.now', () => ({ value: state.now }) as never)
   mock.store(on)
   on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
@@ -318,7 +318,7 @@ const updater = (on: Parameters<Parameters<typeof test>[1]>[1], state: { now: nu
   const ran: string[][] = []
   on('process.run', ($, e) => {
     ran.push([...e.argv])
-    const out = e.argv.includes('--check') ? `installed: aaaaaaaaaaaa\navailable: ${state.main} (main)\nchanged skills:\n  skills/x` : ''
+    const out = e.argv.includes('--check') ? state.check ?? `installed: aaaaaaaaaaaa\navailable: ${state.main} (main)\nchanged skills:\n  skills/x` : ''
     return { value: { exitCode: 0, stdout: out, stderr: '' } } as never
   })
   const toasts: string[] = []
@@ -328,6 +328,20 @@ const updater = (on: Parameters<Parameters<typeof test>[1]>[1], state: { now: nu
 const A = 'a'.repeat(40)
 const B = 'b'.repeat(40)
 const installs = (ran: string[][]) => ran.filter(a => a[0] === 'sh')
+
+test('a wrong version pin is offered as a repair, and the second press runs it', async ($, on) => {
+  const s = { now: 1_000_000, main: B, check: `installed: ${B.slice(0, 12)}\navailable: ${B} (main)\npin to repair: ${A}` }
+  const { ran, toasts } = updater(on, s)
+  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
+  await tap(ui, 'details')
+  await tap(ui, 'update')
+  expect(toasts.at(-1)).toContain(`需要修復： ${A}`)
+  expect(toasts.at(-1)).toContain('套用更新')
+  await tap(ui, 'update')
+  expect(installs(ran)).toHaveLength(1)
+  expect(installs(ran)[0]).toContain(B)
+  await ui.unmount()
+})
 
 test('the update installs the commit the check showed, though main moved; a stale preview is checked again', async ($, on) => {
   const s = { now: 1_000_000, main: A }
