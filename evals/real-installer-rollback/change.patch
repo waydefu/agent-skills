@@ -1,0 +1,330 @@
+diff --git a/package.json b/package.json
+index b9a2051..31889e1 100644
+--- a/package.json
++++ b/package.json
+@@ -10 +10 @@
+-    "test": "node tests/router.test.mjs && node tests/adapters.test.mjs && node tests/peer-integration.test.mjs && node tests/model-plan.test.mjs && node tests/tool-plan.test.mjs && node tests/governance.test.mjs && node tests/document-collaboration.test.mjs && node tests/opencode-adapter.test.mjs && node tests/domain-skills.test.mjs && node tests/exhaustive-audit.test.mjs && node tests/resources.test.mjs && node tests/fake-api.test.mjs && node tests/skill-catalog.test.mjs && node tests/router-facts.test.mjs && node tests/q4-unchecked-scope.test.mjs && node tests/worker.test.mjs && node tests/band-core.test.mjs",
++    "test": "node tests/router.test.mjs && node tests/adapters.test.mjs && node tests/peer-integration.test.mjs && node tests/model-plan.test.mjs && node tests/tool-plan.test.mjs && node tests/governance.test.mjs && node tests/document-collaboration.test.mjs && node tests/opencode-adapter.test.mjs && node tests/domain-skills.test.mjs && node tests/exhaustive-audit.test.mjs && node tests/resources.test.mjs && node tests/fake-api.test.mjs && node tests/skill-catalog.test.mjs && node tests/router-facts.test.mjs && node tests/q4-unchecked-scope.test.mjs && node tests/worker.test.mjs && node tests/band-core.test.mjs && node tests/install-claude.test.mjs",
+diff --git a/scripts/install-claude.sh b/scripts/install-claude.sh
+index 703cc41..d27d284 100755
+--- a/scripts/install-claude.sh
++++ b/scripts/install-claude.sh
+@@ -51,3 +51,5 @@ fi
+-installed=$(claude plugin list --json 2>/dev/null | node -e '
+-  let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s||"[]").find(x=>x.id===process.argv[1]);console.log(p?`${p.version} ${p.enabled}`:"")})' "$PLUGIN")
+-inst_ver=${installed%% *}
++installed_version() {
++  claude plugin list --json 2>/dev/null | node -e '
++  let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s||"[]").find(x=>x.id===process.argv[1]);console.log(p?p.version:"")})' "$PLUGIN"
++}
++inst_ver=$(installed_version) || die "claude plugin list failed; nothing installed"
+@@ -91 +93,41 @@ pinned=$(node -e '
+-if [ "$inst_ver" = "${sha:0:12}" ]; then
++# Runs a step in the background and waits: a signal then ends this script at once, with the step's pid at hand, instead
++# of leaving a step behind that finishes after the pin was put back.
++child=""
++killable() { local rc=0; "$@" & child=$!; wait "$child" || rc=$?; child=""; return "$rc"; }
++# Writes the old marketplace entry back. settings.json is read again, since `claude` or another session may have
++# changed other keys in it meanwhile.
++put_back() {
++  node -e '
++    const fs=require("fs"),[f,name,old]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
++    const m=(s.extraKnownMarketplaces??={})[name]??={};if(JSON.stringify(m.source)===old)process.exit(0);
++    m.source=JSON.parse(old);fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' "$CLAUDE_HOME/settings.json" "$MARKET" "$old_source" 2>/dev/null
++}
++# EXIT trap of the update path: the pin must not name a commit that is not installed.
++restore_pin() {
++  set +e; trap - EXIT; trap : HUP INT TERM PIPE   # a second signal or a closed terminal must not stop this half-way
++  if [ -n "$child" ]; then
++    kill "$child" 2>/dev/null
++    for _ in {1..20}; do kill -0 "$child" 2>/dev/null || break; sleep 0.25; done
++    kill -KILL "$child" 2>/dev/null; wait "$child" 2>/dev/null
++  fi
++  # The update itself may have finished before this script was stopped: then the new pin is the right one.
++  if [ "$(installed_version)" = "${sha:0:12}" ]; then
++    printf 'install-claude: %s is installed, but this run did not finish; run it again to record it\n' "${sha:0:12}" >&2
++    return
++  fi
++  # Tried twice: a second Ctrl-C reaches the node process below, which has no trap.
++  if ! { put_back || put_back; }; then
++    printf 'install-claude: could not restore the version pin: in %s, %s should have %s\n' "$CLAUDE_HOME/settings.json" "$MARKET" "${old_ref:+ref }${old_ref:-no ref}" >&2
++    return
++  fi
++  printf 'install-claude: version pin restored%s\n' "${old_ref:+ to ${old_ref:0:12}}" >&2
++  [ -z "$old_ref" ] || claude plugin marketplace add "$REPO#$old_ref" >/dev/null ||
++    printf 'install-claude: marketplace add at %s failed; the marketplace checkout may still be at %s\n' "${old_ref:0:12}" "${sha:0:12}" >&2
++}
++# An exit status of 0 from `claude` does not prove that the version changed.
++verify_installed() {
++  local now; now=$(installed_version) || now=""
++  [ "$now" = "${sha:0:12}" ] || die "expected ${sha:0:12} but claude plugin list shows ${now:-none}; not recorded as installed"
++}
++# Installed but pinned elsewhere (an earlier run was stopped in between): the update path below moves the pin too.
++if [ "$inst_ver" = "${sha:0:12}" ] && { [ -z "$pinned" ] || [ "$pinned" = "$sha" ]; }; then
+@@ -94 +136,6 @@ elif [ -n "$inst_ver" ]; then
+-  node -e '
++  old_source=$(node -e '
++    const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).extraKnownMarketplaces?.[process.argv[2]]?.source;
++    if(!s)process.exit(1);console.log(JSON.stringify(s))' "$CLAUDE_HOME/settings.json" "$MARKET") || die "cannot move the marketplace pin in settings.json"
++  old_ref=$(node -e 'console.log(JSON.parse(process.argv[1]).ref??"")' "$old_source")
++  trap restore_pin EXIT
++  killable node -e '
+@@ -98,2 +145,4 @@ elif [ -n "$inst_ver" ]; then
+-  claude plugin marketplace add "$REPO#$sha" >/dev/null || die "marketplace add at ${sha:0:12} failed; the installed version is unchanged"
+-  claude plugin update "$PLUGIN" || die "plugin update failed; the installed version is unchanged"
++  killable claude plugin marketplace add "$REPO#$sha" >/dev/null || die "marketplace add at ${sha:0:12} failed; the installed version is unchanged"
++  killable claude plugin update "$PLUGIN" || die "plugin update failed; the installed version is unchanged"
++  verify_installed
++  trap - EXIT
+@@ -103,0 +153 @@ else
++  verify_installed
+diff --git a/tests/band-core.test.mjs b/tests/band-core.test.mjs
+index 93fb364..12cb0ec 100644
+--- a/tests/band-core.test.mjs
++++ b/tests/band-core.test.mjs
+@@ -155 +155,7 @@ try {
+-      stub('claude', 'echo "$@" >>"$STUB_LOG"; [ "$1 $2" = "plugin list" ] && echo "[]"; exit 0')
++      // `plugin list` reports what `plugin install` was given: the installer reads the version back.
++      stub('claude', `echo "$@" >>"$STUB_LOG"
++case "$1 $2" in
++"plugin install") for a; do case $a in *#*) printf '[{"id":"agent-skills@waydefu-agent-skills","version":"%.12s","enabled":true}]' "\${a#*#}" >"$STUB_LOG.list" ;; esac; done ;;
++"plugin list") cat "$STUB_LOG.list" 2>/dev/null || echo "[]" ;;
++esac
++exit 0`)
+diff --git a/tests/install-claude.test.mjs b/tests/install-claude.test.mjs
+new file mode 100644
+index 0000000..7eff689
+--- /dev/null
++++ b/tests/install-claude.test.mjs
+@@ -0,0 +1,231 @@
++// scripts/install-claude.sh against a stand-in `claude` and a local repository: no network, nothing installed for real.
++// INSTALL_CLAUDE_SH=<path> runs the same cases on another copy of the script (a red control on an older one).
++import assert from 'node:assert/strict'
++import { execFileSync, spawn } from 'node:child_process'
++import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join, resolve } from 'node:path'
++import { fileURLToPath } from 'node:url'
++
++try { execFileSync('bash', ['--version'], { stdio: 'ignore' }) } catch {
++  if (process.env.CI) throw new Error('bash is needed for the installer test')
++  console.log('Installer test skipped: no bash')
++  process.exit(0)
++}
++const script = process.env.INSTALL_CLAUDE_SH ? resolve(process.env.INSTALL_CLAUDE_SH) : fileURLToPath(new URL('../scripts/install-claude.sh', import.meta.url))
++const MARKET = 'waydefu-agent-skills'
++const root = mkdtempSync(join(tmpdir(), 'install-claude-'))
++const read = file => readFileSync(file, 'utf8')
++const json = file => JSON.parse(read(file))
++
++// Keeps what is "installed" in $FAKE_STATE, logs every call there, and misbehaves as $FAKE_MODE says.
++const fakeClaude = `#!/usr/bin/env node
++const fs = require('fs'), { FAKE_STATE: file, FAKE_MODE: mode, CLAUDE_CONFIG_DIR: home } = process.env
++const args = process.argv.slice(2), what = args.slice(0, 2).join(' '), state = JSON.parse(fs.readFileSync(file, 'utf8'))
++const save = () => fs.writeFileSync(file, JSON.stringify(state)), settings = home + '/settings.json'
++const fail = text => { console.error(text); process.exit(1) }
++state.calls.push(args.join(' ')); save()
++if (what === 'plugin list' && (mode === 'list-fails' || mode === 'list-fails-after-update' && state.updated && !state.listFailed)) { state.listFailed = true; save(); process.exit(1) }
++if (what === 'plugin list') console.log(JSON.stringify(state.version ? [{ id: 'agent-skills@${MARKET}', version: state.version, enabled: true }] : []))
++if (what === 'plugin marketplace' && args[2] === 'add') {
++  const adds = state.calls.filter(c => c.startsWith('plugin marketplace add')).length
++  if (mode === 'add-fails' && adds === 1) fail('add failed')
++  if (mode === 'readd-fails' && adds === 2) fail('add failed')
++  state.checkout = args[3].split('#')[1]; save()
++}
++if (what === 'plugin install' && mode !== 'noop') { state.version = args[args.indexOf('--marketplace') + 1].split('#')[1].slice(0, 12); save() }
++if (what === 'plugin update') {
++  if (mode === 'touches-settings') { const s = JSON.parse(fs.readFileSync(settings, 'utf8')); s.theme = 'light'; fs.writeFileSync(settings, JSON.stringify(s)) }
++  if (mode === 'breaks-settings') fs.writeFileSync(settings, '{ half')
++  if (['update-fails', 'readd-fails', 'touches-settings', 'breaks-settings', 'restore-killed'].includes(mode)) fail('update failed')
++  if (mode === 'hangs') { state.hanging = process.pid; save(); setTimeout(() => {}, 20000) }
++  else if (mode !== 'noop') { state.version = state.checkout.slice(0, 12); state.updated = true; save() }
++}
++`
++
++// Mode restore-killed: the first process that writes the old pin back is killed, as by a second Ctrl-C.
++const fakeNode = `#!/bin/sh
++if [ "$FAKE_MODE" = restore-killed ] && [ ! -e "$FAKE_STATE.killed" ]; then
++  case "$*" in *'m.source=JSON.parse(old)'*) : >"$FAKE_STATE.killed"; kill -KILL $$ ;; esac
++fi
++exec '${process.execPath}' "$@"
++`
++
++try {
++  const src = join(root, 'src'), bin = join(root, 'bin')
++  const git = (...args) => execFileSync('git', ['-C', src, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim()
++  mkdirSync(join(src, 'scripts'), { recursive: true })
++  mkdirSync(bin)
++  writeFileSync(join(src, 'package.json'), '{"scripts":{"test":"node -e 0"}}')
++  writeFileSync(join(src, 'scripts/check-governance.mjs'), '')
++  writeFileSync(join(src, 'scripts/install-claude.sh'), 'copy A')
++  execFileSync('git', ['init', '-q', '-b', 'main', src])
++  git('add', '.'); git('commit', '-qm', 'A')
++  const A = git('rev-parse', 'HEAD')
++  writeFileSync(join(src, 'scripts/install-claude.sh'), 'copy B')
++  git('commit', '-qam', 'B')
++  const B = git('rev-parse', 'HEAD')
++  const a12 = A.slice(0, 12), b12 = B.slice(0, 12)
++  for (const [name, body] of [['claude', fakeClaude], ['node', fakeNode], ['f8-heavy', '#!/bin/sh\nexec "$@"\n']]) {
++    writeFileSync(join(bin, name), body); chmodSync(join(bin, name), 0o755)
++  }
++
++  // One run in its own HOME. By default A is installed, pinned and recorded, and the script is asked for B (main).
++  let runs = 0
++  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal } = {}) => {
++    const home = join(root, 'home' + ++runs), config = join(home, 'claude'), state = join(home, 'state/agent-skills'), fake = join(home, 'fake.json')
++    mkdirSync(config, { recursive: true })
++    writeFileSync(fake, JSON.stringify({ version, checkout: version ? A : null, calls: [] }))
++    const before = version
++      ? { theme: 'dark', extraKnownMarketplaces: { other: { source: { source: 'github', repo: 'o/o', ref: 'x' } }, [MARKET]: { source, autoUpdate: false } } }
++      : { theme: 'dark' }
++    writeFileSync(join(config, 'settings.json'), JSON.stringify(before))
++    if (version) {
++      mkdirSync(state, { recursive: true })
++      writeFileSync(join(state, 'installed-commit'), A + '\n')
++      writeFileSync(join(state, 'install-claude.sh'), 'copy A')
++    }
++    const env = { ...process.env, HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CACHE_HOME: join(root, 'cache'), CLAUDE_CONFIG_DIR: config,
++      AGENT_SKILLS_URL: src, AGENT_SKILLS_REPO: 'waydefu/agent-skills', FAKE_STATE: fake, FAKE_MODE: mode, PATH: bin + ':' + process.env.PATH }
++    const child = spawn('bash', [script], { env, stdio: ['ignore', 'pipe', 'pipe'] })
++    let out = '', err = '', done = false
++    child.stdout.on('data', d => { out += d }); child.stderr.on('data', d => { err += d })
++    const ended = new Promise(end => child.on('exit', (code, sig) => { done = true; end({ code, sig }) }))
++    const limit = setTimeout(() => child.kill('SIGKILL'), 30000)
++    const hanging = () => { try { return json(fake).hanging } catch { return undefined } }   // half-written: not yet
++    if (signal) {
++      while (!done && !hanging()) await new Promise(r => setTimeout(r, 50))
++      child.kill(signal)
++    }
++    const end = await ended
++    clearTimeout(limit)
++    let left = false
++    if (hanging()) try { process.kill(hanging(), 'SIGKILL'); left = true } catch {}
++    const get = name => existsSync(join(state, name)) ? read(join(state, name)).trim() : null
++    return { ...end, out, err, left, before, home, settings: () => json(join(config, 'settings.json')), file: join(config, 'settings.json'),
++      recorded: get('installed-commit'), copy: get('install-claude.sh'), ...json(fake) }
++  }
++  const adds = r => r.calls.filter(c => c.startsWith('plugin marketplace add')).map(c => c.split('#')[1])
++  // What every failed update from A to B leaves behind.
++  const rolledBack = r => {
++    assert.ok(r.code !== 0, 'exit status')
++    assert.deepEqual(r.settings(), r.before)
++    assert.equal(r.recorded, A)
++    assert.equal(r.copy, 'copy A')
++    assert.match(r.err, new RegExp('version pin restored to ' + a12))
++    assert.deepEqual(adds(r), [B, A])
++  }
++
++  const cases = {
++    '1 update succeeds': async () => {
++      const r = await run()
++      assert.equal(r.code, 0, r.err)
++      r.before.extraKnownMarketplaces[MARKET].source.ref = B
++      assert.deepEqual(r.settings(), r.before)
++      assert.equal(r.version, b12)
++      assert.equal(r.recorded, B)
++      assert.equal(r.copy, 'copy B')
++      assert.deepEqual(adds(r), [B])
++      assert.doesNotMatch(r.err, /pin/)
++    },
++    '2 marketplace add fails': async () => rolledBack(await run({ mode: 'add-fails' })),
++    '3 plugin update fails': async () => {
++      const r = await run({ mode: 'update-fails' })
++      rolledBack(r)
++      assert.equal(r.checkout, A)
++    },
++    '3b the old ref cannot be added again': async () => {
++      const r = await run({ mode: 'readd-fails' })
++      rolledBack(r)
++      assert.match(r.err, new RegExp('marketplace checkout may still be at ' + b12))
++    },
++    '3c settings.json cannot be restored': async () => {
++      const r = await run({ mode: 'breaks-settings' })
++      assert.ok(r.code !== 0)
++      const line = r.err.split('\n').find(l => l.includes('could not restore the version pin')) ?? ''
++      assert.ok(line.includes(r.file) && line.includes(A), r.err)
++      assert.equal(read(r.file), '{ half')
++      assert.equal(r.recorded, A)
++    },
++    '4 plugin update changes nothing': async () => {
++      const r = await run({ mode: 'noop' })
++      rolledBack(r)
++      assert.match(r.err, new RegExp(`expected ${b12} .*${a12}.*not recorded as installed`))
++    },
++    '5 another key changed meanwhile survives': async () => {
++      const r = await run({ mode: 'touches-settings' })
++      r.before.theme = 'light'
++      rolledBack(r)
++    },
++    '7a fresh install succeeds': async () => {
++      const r = await run({ version: null })
++      assert.equal(r.code, 0, r.err)
++      assert.equal(r.recorded, B)
++      assert.equal(r.copy, 'copy B')
++    },
++    '7b fresh install without the version': async () => {
++      const r = await run({ version: null, mode: 'noop' })
++      assert.ok(r.code !== 0, 'exit status')
++      assert.match(r.err, new RegExp(`expected ${b12} .*none.*not recorded as installed`))
++      assert.equal(r.recorded, null)
++      assert.equal(r.copy, null)
++    },
++    '8 old source without ref': async () => {
++      const r = await run({ mode: 'update-fails', source: { source: 'github', repo: 'waydefu/agent-skills' } })
++      assert.ok(r.code !== 0)
++      assert.deepEqual(r.settings(), r.before)
++      assert.match(r.err, /version pin restored$/m)
++      assert.deepEqual(adds(r), [B])
++      assert.equal(r.recorded, A)
++    },
++    '9 already installed': async () => {
++      const r = await run({ version: b12, source: { source: 'github', repo: 'waydefu/agent-skills', ref: B } })
++      assert.equal(r.code, 0, r.err)
++      assert.match(r.out, new RegExp('already installed at ' + b12))
++      assert.deepEqual(r.calls.filter(c => /^plugin (marketplace|update|install)/.test(c)), [])
++      assert.equal(r.recorded, B)
++    },
++  }
++  Object.assign(cases, {
++    '9b already installed, but pinned to another commit': async () => {
++      const r = await run({ version: b12 })
++      assert.equal(r.code, 0, r.err)
++      assert.equal(r.settings().extraKnownMarketplaces[MARKET].source.ref, B)
++      assert.deepEqual(adds(r), [B])
++      assert.equal(r.recorded, B)
++    },
++    '10 stopped after the update, before the check': async () => {
++      const r = await run({ mode: 'list-fails-after-update' })
++      assert.ok(r.code !== 0, 'exit status')
++      assert.equal(r.version, b12)
++      assert.equal(r.settings().extraKnownMarketplaces[MARKET].source.ref, B)
++      assert.match(r.err, new RegExp(b12 + ' is installed, but this run did not finish'))
++      assert.doesNotMatch(r.err, /version pin restored/)
++      assert.equal(r.recorded, A)
++    },
++    '11 the installed version cannot be read at the start': async () => {
++      const r = await run({ mode: 'list-fails' })
++      assert.ok(r.code !== 0, 'exit status')
++      assert.match(r.err, /claude plugin list failed; nothing installed/)
++      assert.deepEqual(r.settings(), r.before)
++      assert.deepEqual(adds(r), [])
++    },
++    '12 the first try to put the pin back is killed': async () => {
++      const r = await run({ mode: 'restore-killed' })
++      rolledBack(r)
++      assert.ok(existsSync(join(r.home, 'fake.json.killed')), 'the first try was not killed')
++    },
++  })
++  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) cases[`6 ${signal} during plugin update`] = async () => {
++    const r = await run({ mode: 'hangs', signal })
++    rolledBack(r)
++    assert.equal(r.left, false, 'the update was left running')
++  }
++
++  // Every case runs even after a failure, so that a red control shows each of them.
++  let failed = 0
++  for (const [name, test] of Object.entries(cases)) {
++    try { await test(); console.log('ok   ' + name) } catch (e) { failed++; console.log(`FAIL ${name}: ${e.message.split('\n').slice(0, 3).join(' | ')}`) }
++  }
++  if (failed) { console.log(`Installer: ${failed} of ${Object.keys(cases).length} cases failed`); process.exitCode = 1 } else console.log('Installer OK')
++} finally { rmSync(root, { recursive: true, force: true }) }

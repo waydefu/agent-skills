@@ -1,0 +1,424 @@
+diff --git a/docs/plugins.md b/docs/plugins.md
+index 863d111..dccb0c7 100644
+--- a/docs/plugins.md
++++ b/docs/plugins.md
+@@ -37 +37 @@ In Claude Code (terminal and desktop app, 2.1.290 or later) the plugin draws a c
+-The Ponytail level is the router's per-task choice by default. The level button opens the `auto`/`off`/`lite`/`full`/`ultra` cards above the row, and `/task-mode <level>` does the same where the band is hidden; `/task-mode` alone shows it. A change reaches the model as a short note sent with the next request, so a click costs no turn; a new thread or a compaction also carries the set level in its system prompt. The router takes it as `mode` until auto. The level stays with the conversation through resume and fork; `/clear` returns to auto. While upstream Ponytail is enabled, `/task-mode` changes nothing and says so.
++The Ponytail level is the router's per-task choice by default. The level button opens the `auto`/`off`/`lite`/`full`/`ultra` cards above the row, and `/task-mode <level>` does the same where the band is hidden; `/task-mode` alone shows it. A change reaches the model as a short note sent with the next request, so a click costs no turn; a new thread or a compaction also carries the set level in its system prompt. The router takes it as `mode` until auto. The level stays with the conversation through resume and fork; `/clear` returns to auto. While upstream Ponytail is enabled, `/task-mode` changes nothing and says so. If that note cannot be sent, the choice is undone and the band says the level is not yet synced; choosing the same level again retries.
+@@ -54 +54,3 @@ When the caller supplies [execution resources](model-orchestration.md), the summ
+-`claude plugin test .` runs `tests/band.test.tsx`; CI does not run it, since it needs the Claude Code CLI.
++`npm test` fails, instead of skipping, when `CI` is set and Node is older than 22.13, so the helper tests cannot pass without running. It also runs the installer pinned to one commit against a stand-in `claude` and a local repository.
++
++`claude plugin test .` runs `tests/band.test.tsx` and `tests/band-reliability.test.tsx`; CI does not run them, since they need the Claude Code CLI. The update button applies the commit its check showed (`--ref <full SHA>`); a preview older than 10 minutes, a closed panel or a failed check is not consent to install. The install runs detached and its log ends with `install-exit: <code>`; the next check shows how the last one ended. A duplicate-function alert is re-checked against the file at every turn end.
+diff --git a/hooks/band/register.tsx b/hooks/band/register.tsx
+index a1868c0..a641a1c 100644
+--- a/hooks/band/register.tsx
++++ b/hooks/band/register.tsx
+@@ -107,0 +108,7 @@ const UPDATE_STALE_MS = 10 * 60 * 1000
++// The detached install: $0 the installer, $1 the log, $2 the commit; the log is started over and ends with `install-exit: <code>`.
++const INSTALL_RUN = 'bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; echo "install-exit: $?" >>"$1"'
++// How the last install ended, from the end of its log; '' when there is none or it has not finished.
++async function lastInstall($: EngineInterface, log: string) {
++  const code = /^install-exit: (\d+)\s*$/m.exec((await $.fs.read(log).catch(() => '')).slice(-2000))?.[1]
++  return code === undefined ? '' : code === '0' ? `上次更新已完成（紀錄：${log}）\n` : `上次更新失敗（結束碼 ${code}），紀錄：${log}\n`
++}
+@@ -143,0 +151,3 @@ export async function changeLevel(level: string, write: (change: (previous: stri
++// Said when the notice to the model failed: the choice was undone, so the same choice sends it again.
++export const LEVEL_UNSYNCED = '等級尚未同步給模型，已回復原選擇；再選一次可重試'
++
+@@ -238,0 +249,11 @@ async function start($: EngineInterface): Promise<Map<string, string>> {
++// Whether a file still defines a name. A file that cannot be read stays "defined" unless it is no longer in its folder.
++async function stillDefined($: EngineInterface, file: string, name: string): Promise<boolean> {
++  try {
++    return defsIn(file, await $.fs.read(file)).includes(name)
++  } catch {
++    const slash = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\'))
++    const entries = await $.fs.list(file.slice(0, slash)).catch(() => undefined)
++    return !entries || entries.some(f => f.name === file.slice(slash + 1))
++  }
++}
++
+@@ -321 +342 @@ export const register: Register = (on, options) => {
+-  }).catch(() => ({ text: 'task-mode：無法變更等級。' }))
++  }).catch(() => ({ text: `task-mode：${LEVEL_UNSYNCED}。` }))
+@@ -459,0 +481,4 @@ export const register: Register = (on, options) => {
++    // A duplicate warning stands only while its file still defines the name: a fix by sed, mv or rm clears it too.
++    const dupes = []
++    for (const d of (await load($)).dupes) if (await stillDefined($, d.file, d.name)) dupes.push(d)
++
+@@ -478,0 +504 @@ export const register: Register = (on, options) => {
++        dupes: b.dupes.filter(d => dupes.some(x => x.name === d.name && x.file === d.file && x.like === d.like)),
+@@ -497 +523 @@ export const register: Register = (on, options) => {
+-    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast('任務列：無法變更等級'))
++    const setMode = (m: string) => setLevel($, m === 'auto' ? '' : m).catch(() => $.ui.toast(`任務列：${LEVEL_UNSYNCED}`))
+@@ -539,0 +566 @@ export const register: Register = (on, options) => {
++        // The log ends with the installer's exit code, so a later check can tell a finished install from one only started.
+@@ -541 +568 @@ export const register: Register = (on, options) => {
+-          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f bash "$0" --ref "$2" >"$1" 2>&1 </dev/null; else nohup bash "$0" --ref "$2" >"$1" 2>&1 </dev/null & fi', script, log, sha])
++          .run(['sh', '-c', 'if command -v setsid >/dev/null; then setsid -f sh -c "$3" "$0" "$1" "$2"; else nohup sh -c "$3" "$0" "$1" "$2" >/dev/null 2>&1 </dev/null & fi', script, log, sha, INSTALL_RUN])
+@@ -545,0 +573 @@ export const register: Register = (on, options) => {
++      const previous = await lastInstall($, `${dir}/last-update.log`)
+@@ -554 +582 @@ export const register: Register = (on, options) => {
+-      $.ui.toast(r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`)
++      $.ui.toast(previous + (r?.exitCode !== 0 ? '無法檢查更新' : fresh ? '技能已是最新版' : `${out.replace('installed:', '目前').replace('available:', '可更新到').replace('changed skills:', '變更的技能：')}\n再按一次「套用更新」安裝`))
+diff --git a/tests/band-core.test.mjs b/tests/band-core.test.mjs
+index 67131a0..9633772 100644
+--- a/tests/band-core.test.mjs
++++ b/tests/band-core.test.mjs
+@@ -5,0 +6,2 @@ if (!mod.stripTypeScriptTypes) {
++  // Skipping is for an older host only: in CI it would be a green check that ran nothing.
++  if (process.env.CI) throw new Error('Band helper tests need Node 22.13+; refusing to pass without running')
+@@ -38,0 +41,22 @@ assert.equal(tasksFrom(m.upsertCsv('\n',row)).length,1)
++// An unknown cost is not a free one: the summary, the ledger and the board say the same.
++{
++  const band = { model: '', cost: 0, spent: null, turns: 2, turnCosts: [], tokens: m.NO_TOKENS, busyMs: 60000, name: 'n', project: 'p', session: 'abcdefgh1', transcript: '', reused: [], created: [], dupes: [], removed: [], openCallers: [], tests: { state: 'none' }, panel: '', hidden: false }
++  for (const [spent, field, say, cost] of [[null, '', '花費 | 未知', null], [0, '0.00', '$0.00', 0]]) {
++    const snap = m.snapshot({ ...band, spent }, 0)
++    assert.equal(m.csvRow(snap).split(',')[4], field)
++    assert.ok(m.markdown(snap).includes(say), say)
++    assert.equal(tasksFrom(m.upsertCsv('', snap))[0].cost, cost)
++  }
++}
++// A failed run with a passing count is a failure; a run with nothing countable is unknown, never a pass.
++assert.equal(m.testResult('1 failed, 8 passed', false).state, 'fail')
++assert.equal(m.testResult('Ran 3 tests\nOK', false).state, 'unknown')
++assert.equal(m.testResult('', false).state, 'unknown')
++// A ledger written with the columns it had then keeps its rows, multi-line names included.
++{
++  const legacy = 'key,started,project,name,cost_usd,turns\nold,2026-01-01 00:00,p,"a\nb, ""c""",1.50,3\n'
++  const merged = tasksFrom(m.upsertCsv(legacy, { ...row, key: 'new' }))
++  assert.equal(merged.length, 2)
++  assert.equal(merged[0].name, 'a\nb, "c"')
++  assert.equal(merged[0].cost, 1.5)
++}
+@@ -70,0 +95,4 @@ try {
++  // Many sessions at once: every row survives.
++  await Promise.all([...Array(8).keys()].map(i => replaceLedger(host,file,old=>m.upsertCsv(old,{...row,key:'k'+i,name:'line\nbreak '+i}))))
++  assert.equal(tasksFrom(await host.fs.read(file)).length,10)
++  await writeFile(file,both)
+@@ -98,0 +127,47 @@ try {
++
++// The update the band starts is pinned: the installer given the commit a check showed installs that commit, though
++// main has moved on, with a stand-in `claude` and a local repository (no network, nothing installed for real).
++{
++  const { execFileSync } = await import('node:child_process')
++  const { copyFileSync, writeFileSync: put, mkdirSync, readFileSync: get, chmodSync } = await import('node:fs')
++  const hasBash = (() => { try { execFileSync('bash', ['--version'], { stdio: 'ignore' }); return true } catch { return false } })()
++  if (!hasBash) {
++    if (process.env.CI) throw new Error('bash is needed for the installer pin test')
++    console.log('Installer pin test skipped: no bash')
++  } else {
++    const root = await mkdtemp(join(tmpdir(), 'band-install-'))
++    try {
++      const git = (...args) => execFileSync('git', ['-C', join(root, 'src'), '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim()
++      mkdirSync(join(root, 'src/scripts'), { recursive: true })
++      copyFileSync(new URL('../scripts/install-claude.sh', import.meta.url), join(root, 'src/scripts/install-claude.sh'))
++      put(join(root, 'src/package.json'), '{"scripts":{"test":"node -e 0"}}')
++      put(join(root, 'src/scripts/check-governance.mjs'), '')
++      put(join(root, 'src/version.txt'), 'A')
++      execFileSync('git', ['init', '-q', '-b', 'main', join(root, 'src')])
++      git('add', '.'); git('commit', '-qm', 'A')
++      const A = git('rev-parse', 'HEAD')
++      put(join(root, 'src/version.txt'), 'B')
++      git('commit', '-qam', 'B')
++      const B = git('rev-parse', 'HEAD')
++      assert.notEqual(A, B)
++      mkdirSync(join(root, 'bin'))
++      const stub = (name, body) => { put(join(root, 'bin', name), '#!/bin/sh\n' + body + '\n'); chmodSync(join(root, 'bin', name), 0o755) }
++      stub('claude', 'echo "$@" >>"$STUB_LOG"; [ "$1 $2" = "plugin list" ] && echo "[]"; exit 0')
++      stub('f8-heavy', 'exec "$@"')
++      const env = { ...process.env, HOME: root, XDG_STATE_HOME: join(root, 'state'), XDG_CACHE_HOME: join(root, 'cache'), CLAUDE_CONFIG_DIR: join(root, 'claude'),
++        AGENT_SKILLS_URL: join(root, 'src'), STUB_LOG: join(root, 'claude.log'), PATH: join(root, 'bin') + ':' + process.env.PATH }
++      put(env.STUB_LOG, '')
++      const script = new URL('../scripts/install-claude.sh', import.meta.url).pathname
++      const run = (...args) => execFileSync('bash', [script, ...args], { env, encoding: 'utf8' })
++      // The check names main, which is B; installing what it named installs B...
++      assert.match(run('--check'), new RegExp('available: ' + B))
++      // ...but the band applies the commit its preview showed (A), so A is what is staged, checked and installed.
++      run('--ref', A)
++      assert.equal(get(join(root, 'state/agent-skills/installed-commit'), 'utf8').trim(), A)
++      assert.equal(get(join(root, 'cache/agent-skills-install', A, 'version.txt'), 'utf8'), 'A')
++      assert.match(get(env.STUB_LOG, 'utf8'), new RegExp('plugin install .*#' + A))
++      assert.doesNotMatch(get(env.STUB_LOG, 'utf8'), new RegExp(B))
++    } finally { await rm(root, { recursive: true, force: true }) }
++  }
++}
++console.log('Band installer pin OK')
+diff --git a/tests/band-reliability.test.tsx b/tests/band-reliability.test.tsx
+new file mode 100644
+index 0000000..30b9b802
+--- /dev/null
++++ b/tests/band-reliability.test.tsx
+@@ -0,0 +1,261 @@
++// Host-level regressions for #89 (warnings, tests, ledger) and #91 (update pin, level notice, draft).
++// Run with `claude plugin test .`; CI does not (it needs the Claude Code CLI), the pure parts are in band-core.test.mjs.
++import { expect, mock, test } from 'claude-code/testing'
++
++import { LEVEL_UNSYNCED, changeLevel } from '../hooks/band/register'
++
++const BAND = {
++  component: 'AbovePrompt',
++  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns: 120, scroll: { offset: 0, bodyRows: 12 }, view: {} },
++} as const
++
++type Ui = { find: (q: object) => Promise<unknown>; press: (q: object) => Promise<unknown>; select: (q: object) => Promise<unknown>; unmount: () => Promise<unknown> }
++const tap = async (ui: Ui, key: string) => {
++  for (let i = 0; i < 6 && !(await ui.find({ key })) && (await ui.find({ key: 'next-page' })); i++) await ui.press({ key: 'next-page' })
++  return ui.press({ key })
++}
++const text = (re: RegExp) => ({ type: 'Text', text: re })
++
++// A session in /repo/shop whose definitions already include format_price in lib/price.py.
++const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object } } = {}) => {
++  mock.clock(on)
++  mock.store(on)
++  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
++  on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
++  on('session.id', () => ({ value: 's1' }))
++  on('session.turns', () => ({ value: 1 }))
++  on('session.usage', () => ({ value: extra.usage?.value ?? { startedAt: 0, cost: { usd: 0.5 } } }) as never)
++  on('process.run', ($, e) => {
++    const a = e.argv
++    if (a[0] === 'git' && a.includes('-nE')) return { value: { exitCode: 0, stdout: 'lib/price.py:1:def format_price(x):', stderr: '' } } as never
++    return { value: { exitCode: a[0] === 'node' ? 0 : 1, stdout: a[0] === 'node' ? 'missing' : '', stderr: '' } } as never
++  })
++  on('fs.read', ($, e) => (extra.files && e.path in extra.files ? { value: extra.files[e.path] } : ({ deny: 'missing' } as never)))
++  on('fs.list', () => ({ value: [] }))
++  on('fs.write', ($, e) => {
++    if (extra.written) extra.written[e.path] = (e as { content?: string }).content ?? (e as { text?: string }).text ?? ''
++    return { value: undefined }
++  })
++  on('session.start', ($, e) => ({ cwd: e.cwd }))
++  on('turn.complete', () => ({ text: '' }))
++}
++
++test('a failed run with a passing count is a failure, and a quoted command is not a run', async ($, on) => {
++  shop(on)
++  let out = '1 failed, 8 passed'
++  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: out, stderr: '', interrupted: false }, text: out }) as never)
++  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
++  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
++  await $.tool.call({ tool: 'Bash', command: 'pytest | tee result.log' } as never)
++  expect(await ui.find(text(/測試失敗 1 個/))).toBeDefined()
++  // Words in an echo are not a run: neither a pass nor an unknown replaces the failure.
++  out = '8 passed'
++  await $.tool.call({ tool: 'Bash', command: 'echo "npm test"' } as never)
++  expect(await ui.find(text(/測試失敗 1 個/))).toBeDefined()
++  // A run that prints nothing countable is unknown, never a pass.
++  out = 'done'
++  await $.tool.call({ tool: 'Bash', command: 'npm test' } as never)
++  expect(await ui.find(text(/測試結果未確認/))).toBeDefined()
++  expect(await ui.find(text(/測試失敗/))).toBeUndefined()
++  await ui.unmount()
++})
++
++test('a duplicate warning follows the code: fixed, renamed or deleted, it goes, and details name the function and place', async ($, on) => {
++  shop(on)
++  on('tool.call', { tool: 'Edit' }, () => ({ result: {}, text: 'ok' }) as never)
++  const toasts: string[] = []
++  on('ui.toast', ($, e) => (toasts.push(e.text), { value: undefined }))
++  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
++  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
++  const edit = (old_string: string, new_string: string) =>
++    $.tool.call({ tool: 'Edit', file_path: '/repo/shop/cart.py', old_string, new_string, replace_all: false } as never)
++
++  await edit('', 'def formatPrice(x):\n    return x')
++  expect(await ui.find(text(/新函式可能跟現有的重複：1 個/))).toBeDefined()
++  await tap(ui, 'alerts')
++  expect(toasts.at(-1)).toContain('formatPrice')
++  expect(toasts.at(-1)).toContain('lib/price.py:1')
++  // Renamed: gone.
++  await edit('def formatPrice(x):', 'def to_cents(x):')
++  expect(await ui.find(text(/重複/))).toBeUndefined()
++  // Again, then deleted.
++  await edit('', 'def format_Price(x):\n    return x')
++  expect(await ui.find(text(/新函式可能跟現有的重複：1 個/))).toBeDefined()
++  await edit('def format_Price(x):\n    return x', '')
++  expect(await ui.find(text(/重複/))).toBeUndefined()
++  await ui.unmount()
++})
++
++test('a duplicate warning clears at the turn end when the file was deleted or fixed outside the edit tools', async ($, on) => {
++  const files: Record<string, string> = {}
++  shop(on, { files })
++  on('tool.call', { tool: 'Write' }, () => ({ result: {}, text: 'ok' }) as never)
++  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
++  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
++  const write = (content: string) => $.tool.call({ tool: 'Write', file_path: '/repo/shop/cart.py', content } as never)
++  await write('def formatPrice(x):\n    return x')
++  expect(await ui.find(text(/重複/))).toBeDefined()
++  // Still there at the turn end: the warning stays.
++  files['/repo/shop/cart.py'] = 'def formatPrice(x):\n    return x'
++  await $.turn.complete({ answer: '', durationMs: 1000 } as never)
++  expect(await ui.find(text(/重複/))).toBeDefined()
++  // Renamed with sed, say: the file no longer defines it.
++  files['/repo/shop/cart.py'] = 'def to_cents(x):\n    return x'
++  await $.turn.complete({ answer: '', durationMs: 1000 } as never)
++  expect(await ui.find(text(/重複/))).toBeUndefined()
++  await ui.unmount()
++})
++
++test('an unknown cost stays unknown in the ledger, a real zero stays zero', async ($, on) => {
++  const written: Record<string, string> = {}
++  const usage = { value: { startedAt: 0 } as object }
++  shop(on, { written, usage })
++  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
++  await $.turn.complete({ answer: '', durationMs: 1000 } as never)
++  const csv = (Object.entries(written).find(([p]) => p.endsWith('.lock/next')) ?? [])[1] ?? ''
++  expect(csv.split('\n')[1]?.split(',')[4]).toBe('')
++  usage.value = { startedAt: 0, cost: { usd: 0 } }
++  await $.turn.complete({ answer: '', durationMs: 1000 } as never)
++  const zero = (Object.entries(written).find(([p]) => p.endsWith('.lock/next')) ?? [])[1] ?? ''
++  expect(zero.split('\n')[1]?.split(',')[4]).toBe('0.00')
++})
++
++// The level set while the notice to the model cannot be sent: not claimed as synced, rolled back, retried by the same choice.
++// A host test cannot make session.append fail (a deny or a throw from the test's hook is skipped), so the rollback is
++// driven through changeLevel, which the button, /task-mode and auto all call; a real offline host is NOT_RUN.
++test('a level the model was not told of is rolled back, said so, and choosing it again retries', async () => {
++  let level = 'full'
++  let up = false
++  const write = async (change: (prev: string) => string) => { level = change(level) }
++  const sent: string[] = []
++  const notify = async (t: string) => { if (!up) throw new Error('offline'); sent.push(t) }
++  await expect(changeLevel('', write, notify)).rejects.toThrow('offline')
++  expect(level).toBe('full')
++  await expect(changeLevel('ultra', write, notify)).rejects.toThrow('offline')
++  expect(level).toBe('full')
++  up = true
++  await changeLevel('ultra', write, notify)
++  expect(level).toBe('ultra')
++  await changeLevel('', write, notify)
++  expect(level).toBe('')
++  expect(sent).toHaveLength(2)
++  expect(LEVEL_UNSYNCED).toContain('尚未同步')
++  expect(LEVEL_UNSYNCED).toContain('再選')
++})
++
++test('a skill button keeps a multi-line draft, swaps the command prefix once, and an unreadable draft names the command to type', async ($, on) => {
++  mock.clock(on)
++  mock.store(on)
++  let draft = 'fix the cart\n  - totals\n\nthen tax'
++  let readable = true
++  const fills: string[] = []
++  const sent: string[] = []
++  on('prompt.read', () => (readable ? ({ value: { text: draft, cursor: draft.length } } as never) : ({ deny: 'offline' } as never)))
++  on('prompt.fill', ($, e) => (fills.push(e.text), (draft = e.text), { isFilled: true } as never))
++  on('prompt.submit', ($, e) => (sent.push(e.text), { value: undefined } as never))
++  const toasts: string[] = []
++  on('ui.toast', ($, e) => (toasts.push(e.text), { value: undefined }))
++  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
++  const run = async (id: string) => {
++    if (!(await ui.find({ key: 'category' }))) await ui.press({ key: 'skills-direct' })
++    await ui.select({ key: 'category', value: '精簡模式' })
++    await tap(ui, `run-${id}`)
++  }
++  await run('ponytail-review')
++  expect(draft).toBe('/agent-skills:ponytail-review fix the cart\n  - totals\n\nthen tax')
++  await run('ponytail-audit')
++  expect(draft).toBe('/agent-skills:ponytail-audit fix the cart\n  - totals\n\nthen tax')
++  expect(draft.match(/\/agent-skills:/g)).toHaveLength(1)
++  readable = false
++  const before = fills.length
++  await run('ponytail-review')
++  expect(fills.length).toBe(before)
++  expect(toasts.at(-1)).toContain('/agent-skills:ponytail-review')
++  expect(sent).toEqual([])
++  await ui.unmount()
++})
++
++// The update button against a fake installer: what a check offered is what is installed, however main moves.
++const updater = (on: Parameters<Parameters<typeof test>[1]>[1], state: { now: number; main: string; log?: string }) => {
++  on('clock.now', () => ({ value: state.now }) as never)
++  mock.store(on)
++  on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
++  on('fs.read', ($, e) =>
++    e.path.endsWith('install-claude.sh') ? ({ value: '#!/bin/sh' } as never)
++    : e.path.endsWith('last-update.log') && state.log !== undefined ? ({ value: state.log } as never)
++    : ({ deny: 'missing' } as never))
++  const ran: string[][] = []
++  on('process.run', ($, e) => {
++    ran.push([...e.argv])
++    const out = e.argv.includes('--check') ? `installed: aaaaaaaaaaaa\navailable: ${state.main} (main)\nchanged skills:\n  skills/x` : ''
++    return { value: { exitCode: 0, stdout: out, stderr: '' } } as never
++  })
++  const toasts: string[] = []
++  on('ui.toast', ($, e) => (toasts.push(e.text), { value: undefined }))
++  return { ran, toasts }
++}
++const A = 'a'.repeat(40)
++const B = 'b'.repeat(40)
++const installs = (ran: string[][]) => ran.filter(a => a[0] === 'sh')
++
++test('the update installs the commit the check showed, though main moved; a stale preview is checked again', async ($, on) => {
++  const s = { now: 1_000_000, main: A }
++  const { ran, toasts } = updater(on, s)
++  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
++  await tap(ui, 'details')
++  await tap(ui, 'update')
++  s.main = B
++  await tap(ui, 'update')
++  expect(installs(ran)).toHaveLength(1)
++  expect(installs(ran)[0]).toContain(A)
++  expect(installs(ran)[0]).not.toContain(B)
++  // The next press checks again (the first was spent installing) and names B; once that preview is older than
++  // the window, a press is not consent either: it checks again.
++  await tap(ui, 'update')
++  expect(toasts.at(-1)).toContain(B)
++  s.now += 11 * 60 * 1000
++  await tap(ui, 'update')
++  expect(installs(ran)).toHaveLength(1)
++  expect(ran.filter(a => a.includes('--check'))).toHaveLength(3)
++  expect(toasts.at(-1)).toContain(B)
++  await ui.unmount()
++})
++
++test('closing the tools cancels a preview, and a failed check leaves nothing to apply', async ($, on) => {
++  const s = { now: 1_000_000, main: A }
++  const { ran } = updater(on, s)
++  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
++  await tap(ui, 'details')
++  await tap(ui, 'update')
++  expect(await ui.find({ key: 'update', text: /套用更新/ })).toBeDefined()
++  await tap(ui, 'details')
++  await tap(ui, 'details')
++  expect(await ui.find({ key: 'update', text: /更新技能/ })).toBeDefined()
++  await tap(ui, 'update')
++  expect(installs(ran)).toHaveLength(0)
++  await ui.unmount()
++})
++
++test('starting the install is told apart from its result, and the last result shows with the next check', async ($, on) => {
++  const s: { now: number; main: string; log?: string } = { now: 1_000_000, main: A }
++  const { ran, toasts } = updater(on, s)
++  const ui = await $.ui.mount({ plugin: 'agent-skills', surface: 'terminal', ...BAND })
++  await tap(ui, 'details')
++  await tap(ui, 'update')
++  await tap(ui, 'update')
++  // Only a start: the toast does not say it was installed.
++  expect(toasts.at(-1)).toContain('背景開始')
++  expect(toasts.at(-1)).not.toContain('已安裝')
++  // The detached shell records how the installer ended, in the log the person is pointed to.
++  expect(installs(ran)[0]?.join(' ')).toContain('install-exit')
++  s.log = 'install-claude: npm test failed\ninstall-exit: 1\n'
++  await tap(ui, 'update')
++  expect(toasts.at(-1)).toContain('上次更新失敗')
++  expect(toasts.at(-1)).toContain('last-update.log')
++  s.log = 'installed agent-skills@waydefu-agent-skills\ninstall-exit: 0\n'
++  await tap(ui, 'details')
++  await tap(ui, 'details')
++  await tap(ui, 'update')
++  expect(toasts.at(-1)).toContain('上次更新已完成')
++  await ui.unmount()
++})
+diff --git a/tests/band.test.tsx b/tests/band.test.tsx
+index 81b4fe4..5c22f06 100644
+--- a/tests/band.test.tsx
++++ b/tests/band.test.tsx
+@@ -801,3 +801,3 @@ test('update skills: no script says how to install; a check shows the change, a
+-  expect(detached[2]).toContain('setsid -f bash')
+-  expect(detached[2]).toContain('bash "$0" --ref "$2"')
+-  expect(detached.slice(3)).toEqual(['/home/u/.local/state/agent-skills/install-claude.sh', '/home/u/.local/state/agent-skills/last-update.log', 'b'.repeat(40)])
++  expect(detached[2]).toContain('setsid -f sh -c "$3"')
++  expect(detached[6]).toContain('bash "$0" --ref "$2"')
++  expect(detached.slice(3, 6)).toEqual(['/home/u/.local/state/agent-skills/install-claude.sh', '/home/u/.local/state/agent-skills/last-update.log', 'b'.repeat(40)])

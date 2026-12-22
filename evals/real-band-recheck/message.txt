@@ -1,0 +1,17 @@
+fix(band): clear stale duplicate warnings at turn end and make the helper tests fail instead of skip in CI (#89)
+
+A duplicate-function alert is re-checked against its file at every turn end, so a
+rename, delete or edit outside the edit tools clears it. band-core.test.mjs exits
+non-zero under CI when Node cannot strip types, instead of passing with nothing run.
+New cases: unknown versus zero cost across ledger and summary, an old-column ledger
+with multi-line names, eight concurrent writers, and host-level checks of failure
+first, warnings after fix and rename, and unknown cost in the written ledger.
+
+fix(band): pin the update to the previewed commit, tell a started install from its result, name an unsynced level (#91)
+
+The detached install now ends its log with install-exit: <code>, and the next check
+shows how the last install ended. A level whose notice to the model failed says it is
+not yet synced and was undone, so choosing it again retries (button, /task-mode, auto).
+New cases: installer given the previewed commit installs it while main has moved (stand-in
+claude, local repo), a stale or cancelled preview is not consent, a multi-line draft is kept
+and the command prefix swapped once, the level rollback and retry.
