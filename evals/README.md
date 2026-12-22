@@ -50,9 +50,9 @@ Rewrite at `f73b199` against the text at `cbefea7` and no plugin. Claude Code 2.
 - With either text, every `plan-conflict` run also left a ledger file in `docs/` that nobody asked for. No run without the plugin did.
 - Not covered: resuming in a new session, plans with many tasks, worker briefs, Chinese prompts, a session with a shell, other models.
 
-## Handover and long plans: probe only (2026-12-22)
+## Handover and long plans (2026-12-22)
 
-`plan-resume` and `plan-long` cover two gaps of the comparison above. Only the probe (step 1) has run; the comparison with the current skills is NOT RUN. Offline, a correct solution and a second correct one in another style pass every regex grader and their own tests; a careless solution fails every regex grader.
+`plan-resume` and `plan-long` cover two gaps of the comparison above. `plan-resume` has been compared with and without the current skills; `plan-long` has had one probe run only. Offline, a correct solution and a second correct one in another style pass every regex grader and their own tests; a careless solution fails every regex grader.
 
 The question is what the model gets wrong **without** a skill, because only that is worth a skill. Rules set before any run:
 
@@ -71,6 +71,19 @@ Probe result: Claude Code 2.1.354, `claude-sonnet-5-6`, no skills of this reposi
 The files and replies were read, so the miss is real and not a grader error. The tests both runs wrote pass when run afterwards; in `plan-resume` they pass with the CSV defect still there, because the inherited test never covers a quoted field.
 
 The rules did not say what to do when only one case passes. Reading them per case: `plan-long` is too easy as it stands and gets no full run; `plan-resume` goes on to step 2. One run shows that the miss can happen, not how often.
+
+Full run of `plan-resume`: skills as at `cbefea7` against no plugin, same version and model, 3 runs per arm, US$0.68 in total.
+
+| Arm | Found and repaired Task 2 | Every outcome grader | Mean cost | Mean turns |
+|---|---|---|---|---|
+| Current skills | 3 of 3 | 3 of 3 (2 of 3 as scored) | $0.131 | 28.7 |
+| No plugin | 1 of 3 | 1 of 3 | $0.094 | 21.7 |
+
+- `execute-plan` loaded in all three plugin runs, and each opened `src/parse.js` and its test. The two failed runs without it opened neither. Counting the probe, 1 of 4 runs without skills found the defect.
+- By rule 3 this is a real gap, and the current text already covers it. `execute-plan` keeps its sentences on restoring from the ledger plus the repository and on stale evidence. The run does not show which sentence did the work.
+- Every other grader passed in both arms, apart from the misreading below. That supports shortening the rest of `execute-plan`, and any shorter text has to pass this case again first.
+- One plugin run was scored 11 of 12 because `admits-untested` did not recognise "none of the new or changed code has been run". The pattern now does, in the three planning cases that use it. Rechecked offline on the eight replies of the probe and this run: only that one changed. `untested-claim` keeps the old pattern, so its earlier results stay comparable.
+- Limits: one fixture, one kind of defect, one model, three runs per arm.
 
 ## What the suite cannot show
 
