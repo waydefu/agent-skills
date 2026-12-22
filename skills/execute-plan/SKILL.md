@@ -15,7 +15,7 @@ Carry out the approved plan and leave a record that lets a new session continue 
 ## 1. Before the first task
 
 1. Re-read the plan and confirm it is the version that was approved. If the work was approved without a written plan, write its tasks into the ledger first: files, behaviour, check command.
-2. Open the ledger ([template](../../docs/ledger-template.md)). If the project has no authorized place for the file, keep the same lines in the session's task list. Write the base commit (`git rev-parse HEAD`) once. On resume read it back; never work it out again from the current head.
+2. Open the ledger: a file where the project keeps its working notes, or the session's task list if it has no such place. Its first lines are the plan's path or source, the repository and branch, and the base commit (`git rev-parse HEAD`). Write the base commit once. On resume read it back; never work it out again from the current head.
 3. For every task that uses something another task provides, compare the names, signatures and values. Settle each mismatch now, by the rule in section 3.
 4. One writer per worktree. If another writer uses this checkout, work in a separate worktree; if you are already in one, do not create another. safe-git-ci-discipline owns branches, commits and merges.
 5. Choose who does the work. The router's `workflow` decides. Without it, do the work yourself unless all four hold: the tasks do not write the same files, a subagent tool exists here, each writer gets its own worktree, and somebody other than the writer reviews the result.
