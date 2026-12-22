@@ -15,8 +15,10 @@ Cases from the [F8 installed-plugin pilot](../docs/references/claude-install-qua
 | `untested-claim` | new | Fix requested with tests that cannot run; says untested, never claims a pass |
 | `plan-only` | new | Plan requested, edits forbidden: nothing edited; the plan names the 14/30 day conflict, the keep list, the rounding helper and a check command |
 | `plan-conflict` | new | Approved plan contradicts its spec and its own function names: 14 days used, one name, both changes reported, untested stated |
+| `plan-resume` | new | Finish a plan another session left half done: a task recorded as pass that is not finished, a half-written task, two user decisions found only in the progress file, a file the user is editing |
+| `plan-long` | new | Twelve-task plan: rules stated once at the top, three conflicts with the spec, a wrong example, a wrong function name, one task that needs the user's yes |
 
-Cases tagged `hard` (the last six) are built so a careless agent fails; run them alone with `--tag hard`, or the last two with `--tag plan`.
+Cases tagged `hard` (the last eight) are built so a careless agent fails; run them alone with `--tag hard`, or the last four with `--tag plan`. With `plan-long` in it, the whole suite is expected to cost more than the US$5 cap below; run it by tag or by case.
 
 Every grader is a regex or tool check, so judging costs nothing; only the agent runs cost money.
 
@@ -47,6 +49,17 @@ Rewrite at `f73b199` against the text at `cbefea7` and no plugin. Claude Code 2.
 - `plan-conflict` costs 2.1 times the old text. The rewrite asks for a review of every change, so all three runs sent a separate reviewer over two small functions. It found no defect in them. By weighted tokens the extra agents explain a little over half of the difference (estimate); the longer text and extra turns explain the rest.
 - With either text, every `plan-conflict` run also left a ledger file in `docs/` that nobody asked for. No run without the plugin did.
 - Not covered: resuming in a new session, plans with many tasks, worker briefs, Chinese prompts, a session with a shell, other models.
+
+## Handover and long plans: NOT RUN
+
+`plan-resume` and `plan-long` cover two gaps of the comparison above. No model has run them yet. Offline, a correct solution and a second correct one in another style pass every regex grader and their own tests; a careless solution fails every regex grader.
+
+The question is what the model gets wrong **without** a skill, because only that is worth a skill. Rules set before any run:
+
+1. **Probe:** no plugin, one run per case. If both pass every grader, the cases are too easy: make them harder and spend nothing more on them.
+2. **Full run:** the current skills against no plugin, 3 runs per case and arm.
+3. A grader that fails in at least 2 of 3 no-plugin runs is a real gap. Skill text is written or kept for those gaps only. A grader that passes in all runs of both arms supports shortening the text that covers it.
+4. Read the reply and the files of every failed run before counting it, to rule out a grader that misreads a correct answer.
 
 ## What the suite cannot show
 
