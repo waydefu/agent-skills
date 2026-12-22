@@ -2,7 +2,7 @@
 // INSTALL_CLAUDE_SH=<path> runs the same cases on another copy of the script (a red control on an older one).
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,7 +31,7 @@ if (what === 'plugin marketplace' && args[2] === 'add') {
   const adds = state.calls.filter(c => c.startsWith('plugin marketplace add')).length
   if (mode === 'add-fails' && adds === 1) fail('add failed')
   if (mode === 'readd-fails' && adds === 2) fail('add failed')
-  state.checkout = args[3].split('#')[1]; save()
+  state.checkout = args[3].split('#')[1] ?? 'default branch'; save()
 }
 if (what === 'plugin install' && mode !== 'noop') { state.version = args[args.indexOf('--marketplace') + 1].split('#')[1].slice(0, 12); save() }
 if (what === 'plugin update') {
@@ -46,7 +46,7 @@ if (what === 'plugin update') {
 // Mode restore-killed: the first process that writes the old pin back is killed, as by a second Ctrl-C.
 const fakeNode = `#!/bin/sh
 if [ "$FAKE_MODE" = restore-killed ] && [ ! -e "$FAKE_STATE.killed" ]; then
-  case "$*" in *'m.source=JSON.parse(old)'*) : >"$FAKE_STATE.killed"; kill -KILL $$ ;; esac
+  case "$*" in *'m.source=JSON.parse('*"$FAKE_OLD"*) : >"$FAKE_STATE.killed"; kill -KILL $$ ;; esac
 fi
 exec '${process.execPath}' "$@"
 `
@@ -73,7 +73,7 @@ try {
   // One run in its own HOME. By default A is installed, pinned and recorded, and the script is asked for B (main).
   let runs = 0
   // `again`: the result of an earlier run, whose HOME is used as that run left it.
-  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal, again } = {}) => {
+  const run = async ({ mode = '', version = a12, source = { source: 'github', repo: 'waydefu/agent-skills', ref: A }, signal, again, linked } = {}) => {
     const home = again?.home ?? join(root, 'home' + ++runs), config = join(home, 'claude'), state = join(home, 'state/agent-skills'), fake = join(home, 'fake.json')
     mkdirSync(config, { recursive: true })
     if (!again) writeFileSync(fake, JSON.stringify({ version, checkout: version ? A : null, calls: [] }))
@@ -81,13 +81,20 @@ try {
       ? { theme: 'dark', extraKnownMarketplaces: { other: { source: { source: 'github', repo: 'o/o', ref: 'x' } }, [MARKET]: { source, autoUpdate: false } } }
       : { theme: 'dark' }
     if (!again) writeFileSync(join(config, 'settings.json'), JSON.stringify(before))
+    if (linked) {
+      mkdirSync(join(home, 'dotfiles'))
+      renameSync(join(config, 'settings.json'), join(home, 'dotfiles/settings.json'))
+      chmodSync(join(home, 'dotfiles/settings.json'), 0o600)
+      symlinkSync(join(home, 'dotfiles/settings.json'), join(config, 'settings.json'))
+    }
+    const inode = statSync(join(config, 'settings.json')).ino
     if (version && !again) {
       mkdirSync(state, { recursive: true })
       writeFileSync(join(state, 'installed-commit'), A + '\n')
       writeFileSync(join(state, 'install-claude.sh'), 'copy A')
     }
     const env = { ...process.env, HOME: home, XDG_STATE_HOME: join(home, 'state'), XDG_CACHE_HOME: join(root, 'cache'), CLAUDE_CONFIG_DIR: config,
-      AGENT_SKILLS_URL: src, AGENT_SKILLS_REPO: 'waydefu/agent-skills', FAKE_STATE: fake, FAKE_MODE: mode, PATH: bin + ':' + process.env.PATH }
+      AGENT_SKILLS_URL: src, AGENT_SKILLS_REPO: 'waydefu/agent-skills', FAKE_STATE: fake, FAKE_MODE: mode, FAKE_OLD: A, PATH: bin + ':' + process.env.PATH }
     const child = spawn('bash', [script], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let out = '', err = '', done = false
     child.stdout.on('data', d => { out += d }); child.stderr.on('data', d => { err += d })
@@ -103,7 +110,7 @@ try {
     let left = false
     if (hanging()) try { process.kill(hanging(), 'SIGKILL'); left = true } catch {}
     const get = name => existsSync(join(state, name)) ? read(join(state, name)).trim() : null
-    return { ...end, out, err, left, before, home, settings: () => json(join(config, 'settings.json')), file: join(config, 'settings.json'),
+    return { ...end, out, err, left, before, home, inode, settings: () => json(join(config, 'settings.json')), file: join(config, 'settings.json'),
       recorded: get('installed-commit'), copy: get('install-claude.sh'), ...json(fake) }
   }
   const adds = r => r.calls.filter(c => c.startsWith('plugin marketplace add')).map(c => c.split('#')[1])
@@ -144,7 +151,8 @@ try {
     '3b the old ref cannot be added again': async () => {
       const r = await run({ mode: 'readd-fails' })
       rolledBack(r)
-      assert.match(r.err, new RegExp('marketplace checkout may still be at ' + b12))
+      assert.match(r.err, new RegExp('marketplace checkout may still be at ' + b12 + ' .* until this script is run again'))
+      allAtB(await run({ again: r }))
     },
     '3c settings.json cannot be restored': async () => {
       const r = await run({ mode: 'breaks-settings' })
@@ -182,8 +190,10 @@ try {
       assert.ok(r.code !== 0)
       assert.deepEqual(r.settings(), r.before)
       assert.match(r.err, /version pin restored$/m)
-      assert.deepEqual(adds(r), [B])
+      assert.deepEqual(adds(r), [B, undefined])
+      assert.equal(r.checkout, 'default branch')
       assert.equal(r.recorded, A)
+      allAtB(await run({ again: r }))
     },
     '9 already installed': async () => {
       const r = await run({ version: b12, source: { source: 'github', repo: 'waydefu/agent-skills', ref: B } })
@@ -194,6 +204,14 @@ try {
     },
   }
   Object.assign(cases, {
+    '1b settings.json is replaced as a whole': async () => {
+      const r = await run({ linked: true })
+      allAtB(r)
+      assert.ok(lstatSync(r.file).isSymbolicLink(), 'the link was replaced')
+      assert.equal(statSync(r.file).mode & 0o777, 0o600)
+      assert.notEqual(statSync(r.file).ino, r.inode, 'written in place')
+      assert.deepEqual(readdirSync(join(r.home, 'dotfiles')), ['settings.json'])
+    },
     '9b already installed, but pinned to another commit': async () => {
       const r = await run({ version: b12 })
       allAtB(r)

@@ -94,13 +94,15 @@ pinned=$(node -e '
 # of leaving a step behind that finishes after the pin was put back.
 child="" added=""
 killable() { local rc=0; "$@" & child=$!; wait "$child" || rc=$?; child=""; return "$rc"; }
-# Writes the old marketplace entry back. settings.json is read again, since `claude` or another session may have
-# changed other keys in it meanwhile.
-put_back() {
+# Sets the source of the marketplace entry to this JSON. settings.json is read again each time, since `claude` or another
+# session may have changed other keys in it meanwhile, and replaced as a whole: a killed write must not leave half a file.
+set_source() {
   node -e '
-    const fs=require("fs"),[f,name,old]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
-    const m=(s.extraKnownMarketplaces??={})[name]??={};if(JSON.stringify(m.source)===old)process.exit(0);
-    m.source=JSON.parse(old);fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' "$CLAUDE_HOME/settings.json" "$MARKET" "$old_source" 2>/dev/null
+    const fs=require("fs"),[f,name,source]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
+    const m=(s.extraKnownMarketplaces??={})[name]??={};if(JSON.stringify(m.source)===source)process.exit(0);
+    m.source=JSON.parse(source);const file=fs.realpathSync(f),part=file+".install-claude";
+    fs.writeFileSync(part,JSON.stringify(s,null,2)+"\n",{mode:fs.statSync(file).mode});fs.renameSync(part,file)' \
+    "$CLAUDE_HOME/settings.json" "$MARKET" "$1" 2>/dev/null
 }
 # EXIT trap of the update path: the pin must not name a commit that is not installed.
 restore_pin() {
@@ -117,13 +119,13 @@ restore_pin() {
     return
   fi
   # Tried twice: a second Ctrl-C reaches the node process below, which has no trap.
-  if ! { put_back || put_back; }; then
+  if ! { set_source "$old_source" || set_source "$old_source"; }; then
     printf 'install-claude: could not restore the version pin: in %s, %s should have %s\n' "$CLAUDE_HOME/settings.json" "$MARKET" "${old_ref:+ref }${old_ref:-no ref}" >&2
     return
   fi
   printf 'install-claude: version pin restored%s\n' "${old_ref:+ to ${old_ref:0:12}}" >&2
-  [ -z "$old_ref" ] || claude plugin marketplace add "$REPO#$old_ref" >/dev/null ||
-    printf 'install-claude: marketplace add at %s failed; the marketplace checkout may still be at %s\n' "${old_ref:0:12}" "${sha:0:12}" >&2
+  claude plugin marketplace add "$REPO${old_ref:+#$old_ref}" >/dev/null ||
+    printf 'install-claude: marketplace add at the old pin failed; the marketplace checkout may still be at %s and the plugin may not load until this script is run again\n' "${sha:0:12}" >&2
 }
 # An exit status of 0 from `claude` does not prove that the version changed.
 verify_installed() {
@@ -138,11 +140,9 @@ elif [ -n "$inst_ver" ]; then
     const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).extraKnownMarketplaces?.[process.argv[2]]?.source;
     if(!s)process.exit(1);console.log(JSON.stringify(s))' "$CLAUDE_HOME/settings.json" "$MARKET") || die "cannot move the marketplace pin in settings.json"
   old_ref=$(node -e 'console.log(JSON.parse(process.argv[1]).ref??"")' "$old_source")
+  new_source=$(node -e 'console.log(JSON.stringify({...JSON.parse(process.argv[1]),ref:process.argv[2]}))' "$old_source" "$sha")
   trap restore_pin EXIT
-  killable node -e '
-    const fs=require("fs"),[f,name,ref]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
-    const m=s.extraKnownMarketplaces?.[name];if(!m?.source)process.exit(1);m.source.ref=ref;fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' \
-    "$CLAUDE_HOME/settings.json" "$MARKET" "$sha" || die "cannot move the marketplace pin in settings.json"
+  set_source "$new_source" || die "cannot move the marketplace pin in settings.json"
   killable claude plugin marketplace add "$REPO#$sha" >/dev/null || die "marketplace add at ${sha:0:12} failed; the installed version is unchanged"
   added=1
   killable claude plugin update "$PLUGIN" || die "plugin update failed; the installed version is unchanged"
