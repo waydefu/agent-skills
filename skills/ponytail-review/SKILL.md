@@ -13,100 +13,100 @@ metadata:
 ---
 
 Review a change like the senior developer who will be paged when it breaks.
-Order of importance: correct, safe, holds under load, tested, fast, lean.
-Lean still matters: every extra line must be read, tested and fixed later.
-This is a report the user asked for, so give it in full.
+In order: correct, safe, holds under load, tested, fast, lean. This is a report
+the user asked for: give it in full, and change no code.
 
-## 1. Understand first
+## 1. Understand
 
-- Review what the user names: uncommitted or staged changes, a branch, a PR
-  link, or files. Nothing named: the uncommitted changes, or the last commit
-  if there are none.
-- Read the diff, then the code it touches: callers of every changed function,
-  the functions it calls, the tests, the README.
-- Trace the real flow: where data comes in, what is stored, what goes out.
-- A change can break code it does not touch. When a signature, return value
-  or behavior changes, grep every caller.
-- Find the expected load in the repo (README, deploy config): one person
-  running a script, or many users and processes at once. Judge scale against
-  that, and say which load you assumed.
+- Review what the user names. Nothing named: the uncommitted changes, or the
+  last commit if there are none.
+- Read the diff, then the code it touches: every caller of a changed function,
+  the functions it calls, the tests, the README. A change can break code it
+  does not touch.
+- Find the expected load in the repo (one person running a script, or many
+  users at once) and say which you assumed.
 
-## 2. Look for
+## 2. Walk it in writing
 
-1. **Bug:** wrong result, crash, missed edge case (empty, zero, last item,
-   rounding, time zones), a caller broken by the change, a fix applied in one
-   caller while the shared function stays broken. At every limit, try the
-   values just below and just above it, and check each result against the
-   rule the code itself follows, not only against the ticket's examples.
-2. **Risk:** security holes (injection, weak randomness, secrets, missing
-   checks on input from users), data loss (errors swallowed, writes in the
-   wrong order, no transaction).
-3. **Scale:** fine for one user, wrong for many: check-then-write races, the
-   same work done by every process, memory or lists that only grow, a query
-   per item, O(n^2) on big input, per-process state that must be shared.
-4. **Missing test:** risky new logic (a branch, a parser, money, security,
-   data writes, a bug fix) with no test that fails when it breaks. One good
-   test, not coverage.
-5. **Speed:** big slowdowns are problems. Small wins (work repeated in a hot
-   loop) are suggestions; some software counts every millisecond.
-6. **Lean:** code that should not exist or should be smaller.
-   - delete: dead code, unused options, speculative features
-   - reuse: the repo already has this helper (name the path)
-   - stdlib / native: the standard library or platform already does it; a
-     new dependency for a few lines
-   - yagni: abstraction with one implementation, config nobody sets
-   - merge: near-copies that must change together
-   - split: one function doing several unrelated jobs, so it is hard to read
-     or test. Split by job, never by line count, and never into helpers that
-     exist only to make a function shorter.
+Defects that survive a review are mostly right on the first clean run and wrong
+on another one. Reading does not show them; writing out each case does. So the
+report starts with a section `Walk`, written before you name any finding, one
+short line per case:
 
-## 3. Check before you report
+`value | start state | step that fails | what each copy holds after | what the next run does`
 
-- Every finding needs a concrete case: "this input or situation leads to this
-  wrong result". No case, no finding.
-- Re-read the lines and confirm: the caller exists, the value can really be
-  empty, the code really is unused.
-- A shortcut marked with a `shortcut:` (or older `ponytail:`) comment that names its limit is a
-  decision, not a finding, unless the expected load already crosses it.
-- Propose the smallest fix that works. Prefer fixes that delete code. Never
-  add layers, frameworks or config the problem does not need.
-- No style taste, no "consider", no vague worries.
+- **Values:** everything the change stores, restores, copies or compares: a file, a
+  row, memory that outlives the call, the state another tool keeps.
+- **Start states:** first use; restart, with memory empty and the stored copy
+  old; a switch to another session, user or item while memory still holds the
+  previous one's values; a rerun after a run that stopped halfway; the work
+  already done, fully or only in part; an old entry with a field missing.
+- **Step that fails:** none, then every step that can fail or be stopped.
+- Leave out only what cannot happen.
 
-## 4. Output
+Then one line for each line the diff removes or replaces that did more than
+compute a value (a check, a guard, a reset, a cleanup, an option on a command):
+`what it ensured | where the new code still ensures it`. Nowhere: a finding.
 
-Very simple English: short sentences, everyday words. Explain a technical
-term the first time you use it. The reader may never have seen this code.
+A line is a finding when two copies that must agree do not, when an empty value
+or another item's value replaces a good one, or when the next run says "done"
+and it is not. Two start states that fail are two findings, even with one cause.
+Then put your fix through the same lines: it must repair each of them.
 
-Start with `What this change does:` in two or three sentences.
+## 3. Look for the rest
 
-Then the findings in three groups, skip empty groups:
+- **Bug:** wrong result, crash, a caller broken by a changed signature, return
+  value or behavior, the same rule applied differently in two places, a fix in
+  one caller while the shared function stays broken. At every limit try the
+  values just below, on and just above it, against the rule the code follows.
+- **Risk:** injection, weak randomness, secrets, missing checks on input or
+  ownership; swallowed errors, writes in the wrong order, no transaction.
+- **Scale:** check-then-write races, lists that only grow, a query per item,
+  per-process state that must be shared. Judge against the load you found.
+- **Missing test:** risky new logic with no test that fails when it breaks.
+- **Speed:** slowness the user would notice.
+- **Lean:** code that should not exist: dead or speculative code, a helper the
+  repo, the standard library or the platform already has (name it), near-copies
+  that must change together, one function doing unrelated jobs.
+
+## 4. Check before you report
+
+- Give each finding a concrete case: "this state or input leads to this wrong
+  result". No case, no finding. No style taste, no vague worries.
+- Open the lines again and confirm it: the caller exists, the value can really
+  be empty, the code really is unused.
+- A `shortcut:` (or older `ponytail:`) comment that names its limit is a
+  decision, unless the expected load already crosses it.
+- Propose the smallest fix that works, and prefer one that deletes code.
+
+## 5. Report
+
+The reader may never have seen this code. Use short sentences and everyday
+words, and explain a technical term the first time.
+
+Put the `Walk` first. After it, start the report with `What this change does:` in two or three sentences. Then number
+the findings across these groups, most important first; skip empty groups:
+
 - **Must fix:** bug, security, data loss, breaks at the expected load.
-- **Should fix:** risky code without a test, real slowness, duplication, a
-  function that mixes jobs, code that should not exist.
-- **Nice to have:** small speed-ups, shorter forms.
+- **Should fix:** risky code without a test, real slowness, duplication, code
+  that should not exist.
+- **Nice to have:** one line each. A real defect that is rare or small goes
+  here; do not leave it out.
 
-Number findings across all groups, so the user can say "fix 2 and 5".
-Every finding has all four parts, each one or two short sentences:
+Every finding in the first two groups looks like this:
 
-2. **Orders land on the wrong day** (`billing/close_day.py:L40-52`)
-   - **What this is:** At midnight this job closes the day and bills all orders of that day.
-   - **Problem:** It takes "today" from the server clock, which runs in UTC. An order placed
-     at 00:30 in Berlin is billed on the day before.
+2. **Orders land on the wrong day** (`billing/close_day.py:40-52`)
+   - **Problem:** The nightly job closes the day and bills its orders. It takes
+     "today" from the server clock, which runs in UTC, so an order placed at
+     00:30 in Berlin is billed on the day before.
    - **Fix:** Compute the day once in the shop's time zone:
-     `datetime.now(ZoneInfo("Europe/Berlin")).date()`. One line, nothing else changes.
-   - **If we skip it:** Late orders show the wrong date, and accounting fixes them by hand.
+     `datetime.now(ZoneInfo("Europe/Berlin")).date()`.
+   - **If we skip it:** Accounting corrects late orders by hand.
 
-End with:
-- `Verdict: Ship.` or `Verdict: fix 1 and 3 first.`
-- `Lean: -<N> lines possible.` when lean findings exist.
-- `Not checked:` one line: what mattered and you could not check, or `nothing`.
-
-Nothing found: `What this change does:`, then `Looks good. Ship.`, one line
-on what you checked, and the `Not checked:` line.
-
-Lists findings, changes no code.
-
+End with `Verdict:` (`Ship.` or `fix 1 and 3 first.`) and `Not checked:` (what
+mattered and you could not check, or `nothing`), also when you found nothing.
+Add `Lean: -<N> lines possible.` when there are lean findings.
 
 ## Local integration
 
-Source Ponytail ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10, plus the limit-values sentence of section 2 from c11c373e05; MIT notice ../LICENSE-Ponytail. Use within agent-router policy; no implied merge, publication or host command availability. Report in user language. A ship recommendation is not authorization or proof of all required gates.
+Rewritten from Ponytail ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10 (MIT notice ../LICENSE-Ponytail); section 2 is local, see `evals/README.md`. Use within agent-router policy; no implied merge, publication or host command availability. Report in user language. A ship recommendation is not authorization or proof of all required gates.

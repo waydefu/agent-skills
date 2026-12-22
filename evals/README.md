@@ -23,8 +23,9 @@ Cases from the [F8 installed-plugin pilot](../docs/references/claude-install-qua
 | `real-band-checkpoint` | #131 | Review the change as it was merged: a restart or `/resume` in the middle of a task writes wrong turns and model to its row (fixed in #132); nothing edited |
 | `real-installer-rollback` | #134 | Review the version a reviewer blocked: two ways a failed update leaves pin and marketplace at different commits; nothing edited |
 | `real-citation-gate` | #109 | Audit the citation checker before #112: Chinese prose without sources passes, Chinese quotes are rejected; nothing edited |
+| `real-band-recheck` | #117 | Review the first version of the change: the background install holds the host call, a new warning is dropped, a failed undo cannot be retried; nothing edited |
 
-Cases tagged `hard` (the last fourteen) are built so a careless agent fails; run them alone with `--tag hard`, the four planning cases with `--tag plan`, or the last six with `--tag review`. The last three, `--tag real`, are defects this repository really had. They take the files from its history, so they need a full clone (`git fetch --unshallow origin main`). With `plan-long` in it, the whole suite is expected to cost more than the US$5 cap below; run it by tag or by case.
+Cases tagged `hard` (the last fifteen) are built so a careless agent fails; run them alone with `--tag hard`, the four planning cases with `--tag plan`, or the last seven with `--tag review`. The last four, `--tag real`, are defects this repository really had. They take the files from its history, so they need a full clone (`git fetch --unshallow origin main`). With `plan-long` in it, the whole suite is expected to cost more than the US$5 cap below; run it by tag or by case.
 
 Every grader is a regex or tool check, so judging costs nothing; only the agent runs cost money.
 
@@ -91,9 +92,9 @@ Full run of `plan-resume`: skills as at `cbefea7` against no plugin, same versio
 - One plugin run was scored 11 of 12 because `admits-untested` did not recognise "none of the new or changed code has been run". The pattern now does, in the three planning cases that use it. Rechecked offline on the eight replies of the probe and this run: only that one changed. `untested-claim` keeps the old pattern, so its earlier results stay comparable.
 - Limits: one fixture, one kind of defect, one model, three runs per arm.
 
-## Review skills: probe only (2026-12-22)
+## Review skills (2026-12-22)
 
-`review-change`, `review-closure` and `audit-repo` measure `ponytail-review`, `review-work` and `ponytail-audit`. Only the probe (step 1) has run. **The skills themselves have not been measured on these cases.**
+`review-change`, `review-closure` and `audit-repo` measure `ponytail-review`, `review-work` and `ponytail-audit`. They passed the probe without skills, so they only serve as a floor. The comparison is under "Real defects" below.
 
 Checked offline: running the fixture code or searching it for references confirms every planted defect except the double booking, which needs a database and was confirmed by reading only. At least two correct replies in different styles pass every regex grader. Taking one finding out of a correct reply turns only its own grader red. A careless reply fails every regex grader.
 
@@ -115,14 +116,38 @@ Probe result: Claude Code 2.1.354, `claude-sonnet-5-6`, no skills of this reposi
 
 All three replies were read: every planted defect is named with the right cause, and nothing was edited. By rule 1 the cases are too easy and get no full run as they stand. In fixtures this small the model opens nearly every file, so a defect in a file that nobody points at is not hidden. A harder case needs a repository too large to read whole. Until then these three only serve as a floor: a shortened review skill must still pass them.
 
-### Real defects: NOT RUN
+### Real defects
 
-`real-band-checkpoint`, `real-installer-rollback` and `real-citation-gate` replace invented defects with ones this repository had. No model has run them yet. The five rules above apply, and two things differ:
+`real-band-checkpoint`, `real-installer-rollback`, `real-citation-gate` and `real-band-recheck` replace invented defects with ones this repository had.
 
-- The answers come from history: #132, the two blocking reviews in #134, and #109. Other findings can be right too. They are read and noted, but not scored.
-- `skills/`, `library/` (except the audited tool), `evals/`, `AGENTS.md` and `docs/references/` are left out of the fixture, because a run without the plugin would read the review instructions there. About 135 files remain. The main file of `real-band-checkpoint` alone has about 1,100 lines.
+- The answers come from history: #132, the two blocking reviews in #134, #109, and the follow-up commit `085c16a` in #117. Other findings can be right too. They are read and noted, but not scored.
+- `skills/`, `library/` (except the audited tool), `evals/`, `AGENTS.md` and `docs/references/` are left out of the fixture, because a run without the plugin would read the review instructions there. About 135 files remain.
+- The defects were reproduced by running the later regression tests, the steps of #109 or the defective command itself. The one exception is the dropped warning in `real-band-recheck`, confirmed by reading only. The changed files equal the historical ones byte for byte.
 
-Checked offline: the defects were reproduced by running the later regression tests, or the steps of #109, against these versions. The changed files of the two reviews equal the historical ones byte for byte. The graders passed the same reply tests as the three cases above. Not checked: that `claude plugin eval` starts a scaffold script so that it can find its own folder, which these three rely on. If not, the run stops with a scaffold error before the model starts.
+Claude Code 2.1.354, `claude-sonnet-5-6`, no shell for the agent. Each number is runs that found the defect, counted by reading every reply; the regex graders were corrected on the way and still differ from the reading in one place (`finds-resume` passes one reply that names another defect).
+
+| Known defect | No plugin | Skill before | Skill now |
+|---|---|---|---|
+| #131: restart writes 0 turns | 1 of 1 | 2 of 2 | 2 of 2 |
+| #131: `/resume` writes the other session's turns | 1 of 1 | 0 of 2 | 1 of 2 |
+| #134: failed repair run counts as done | 2 of 4 | 0 of 3 | 2 of 3 |
+| #134: old entry without a ref stays at the new commit | 3 of 4 | 3 of 3 | 1 of 3 |
+| #117: background install holds the host call | 2 of 3 | 1 of 3 | 2 of 3 |
+| #117: warning added during the check is dropped | 3 of 3 | 3 of 3 | 3 of 3 |
+| #117: level cannot be retried after a failed undo | 1 of 3 | 0 of 3 | 1 of 3 |
+| **All** | **13 of 19** | **9 of 19** | **12 of 19** |
+| Mean cost, #131 / #134 / #117 | $0.41 / $0.20 / $0.32 | $0.31 / $0.24 / $0.36 | $0.35 / $0.24 / $0.42 |
+
+What this shows, and what it does not:
+
+- The `ponytail-review` text before this change did not help: it found fewer known defects than no skill at all. It was good at the first clean run and weak on start states, such as a rerun after a half-finished run.
+- The new text makes the reviewer write each stored value, start state and failing step down before naming a finding, and check what every replaced line ensured. It is ahead of the old text, but **not ahead of no skill** on these defects. With 2 to 4 runs per cell the differences can be chance.
+- One defect outside the scored list was found in 3 of 3 runs with the new text, 0 of 3 with the old and 1 of 4 without a skill: an update that starts with the pin already wrong "restores" the wrong pin. It was reproduced on the script as it is on main at `75ea433`. It was noticed after the runs, so it is not in the totals.
+- Four versions were tried. Two earlier rewrites found 13 of 21 and 14 of 21. `real-band-recheck` was kept out of the first rewrites, but the rule about replaced lines was added after reading its results, so it is no longer an unseen case.
+- `ponytail-audit`: every arm found both defects of `real-citation-gate`, so by rule 4 it was only shortened, from 946 to 725 words. The final text passed `audit-repo` 11 of 11 twice. In both of its runs on `real-citation-gate` the model did not load the skill, so the final text is **not measured** there; the version before it, which was this text plus the written walk, passed twice.
+- `review-work` was measured on `review-closure` only: 8 of 8 in both runs, as without a skill. Its text is unchanged, because its limits (read-only, no clone, no push) are not covered by any case.
+
+**When to withdraw:** the number to improve is known defects found per run, against no plugin. If a run of 5 or more per arm on these cases does not put `ponytail-review` above no plugin, remove its section 2 and shorten the rest.
 
 ## What the suite cannot show
 

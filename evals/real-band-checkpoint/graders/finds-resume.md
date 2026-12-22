@@ -1,5 +1,5 @@
 ---
 type: regex
 flags: i
-pattern: '(?:/resume|other session|another session|previous session|old session|earlier session|switch(?:es|ed|ing)? (?:to )?(?:a |an |the )?(?:other |another |different )?session|different session)(?=[\s\S]{0,400}(?:(?:turns?|model)\b[^\n]{0,160}(?:carr|leak|old|stale|other|previous|wrong|another|last|earlier|mix)|(?:carr|leak|old|stale|other|previous|wrong|another|last|earlier|mix)[^\n]{0,160}\b(?:turns?|model)\b))'
+pattern: '(?:^|\n)(?![^\n]* \| )(?=(?:(?!\n[^\n]* \| |\n\s*(?:\d+[.)] |#|\*\*)|\n- \*\*)[\s\S]){0,1500}?(?:/resume|switch\w* (?:to )?|resum\w+))(?=(?:(?!\n[^\n]* \| |\n\s*(?:\d+[.)] |#|\*\*)|\n- \*\*)[\s\S]){0,1500}?(?:\b(?:turns?|model|turnCosts)\b))(?=(?:(?!\n[^\n]* \| |\n\s*(?:\d+[.)] |#|\*\*)|\n- \*\*)[\s\S]){0,1500}?(?:(?:other|previous|old|earlier|wrong|another|last|first|former) (?:session|conversation|band|task|one|chat)(?:[''\u2019]s)?[^\n]{0,200}(?:keeps?|kept|carr\w+|leak\w*|still|spreads?|belong|over(?:writes?)?|into|put|write|written|get)|(?:keeps?|kept|carr\w+|leak\w*|still|spreads?|belong|over(?:writes?)?|into|put|write|written|get)[^\n]{0,200}(?:other|previous|old|earlier|wrong|another|last|first|former) (?:session|conversation|band|task|one|chat)(?:[''\u2019]s)?))'
 ---
