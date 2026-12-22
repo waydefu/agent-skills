@@ -48,9 +48,11 @@ else
 fi
 
 # The commit installed now: the plugin's version is its 12-character commit (the manifests carry no version).
-installed=$(claude plugin list --json 2>/dev/null | node -e '
-  let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s||"[]").find(x=>x.id===process.argv[1]);console.log(p?`${p.version} ${p.enabled}`:"")})' "$PLUGIN")
-inst_ver=${installed%% *}
+installed_version() {
+  claude plugin list --json 2>/dev/null | node -e '
+  let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s||"[]").find(x=>x.id===process.argv[1]);console.log(p?p.version:"")})' "$PLUGIN"
+}
+inst_ver=$(installed_version) || die "claude plugin list failed; nothing installed"
 
 if [ "$check" = 1 ]; then
   say "installed: ${inst_ver:-none}"
@@ -88,19 +90,69 @@ claude plugin validate "$stage" >/dev/null 2>&1 || die "claude plugin validate f
 pinned=$(node -e '
   const f=process.argv[1];let s={};try{s=JSON.parse(require("fs").readFileSync(f,"utf8"))}catch{}
   const m=(s.extraKnownMarketplaces||{})[process.argv[2]];console.log(m?.source?.ref??m?.source?.repo??"")' "$CLAUDE_HOME/settings.json" "$MARKET")
-if [ "$inst_ver" = "${sha:0:12}" ]; then
+# Runs a step in the background and waits: a signal then ends this script at once, with the step's pid at hand, instead
+# of leaving a step behind that finishes after the pin was put back.
+child="" added=""
+killable() { local rc=0; "$@" & child=$!; wait "$child" || rc=$?; child=""; return "$rc"; }
+# Sets the source of the marketplace entry to this JSON. settings.json is read again each time, since `claude` or another
+# session may have changed other keys in it meanwhile, and replaced as a whole: a killed write must not leave half a file.
+set_source() {
+  node -e '
+    const fs=require("fs"),[f,name,source]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
+    const m=(s.extraKnownMarketplaces??={})[name]??={};if(JSON.stringify(m.source)===source)process.exit(0);
+    m.source=JSON.parse(source);const file=fs.realpathSync(f),part=file+".install-claude";
+    fs.writeFileSync(part,JSON.stringify(s,null,2)+"\n",{mode:fs.statSync(file).mode});fs.renameSync(part,file)' \
+    "$CLAUDE_HOME/settings.json" "$MARKET" "$1" 2>/dev/null
+}
+# EXIT trap of the update path: the pin must not name a commit that is not installed.
+restore_pin() {
+  set +e; trap - EXIT; trap : HUP INT TERM PIPE   # a second signal or a closed terminal must not stop this half-way
+  if [ -n "$child" ]; then
+    kill "$child" 2>/dev/null
+    for _ in {1..20}; do kill -0 "$child" 2>/dev/null || break; sleep 0.25; done
+    kill -KILL "$child" 2>/dev/null; wait "$child" 2>/dev/null
+  fi
+  # The update itself may have finished before this script was stopped: then the new pin is the right one. Only with the
+  # marketplace at that commit too, though: Claude Code does not load a plugin whose marketplace differs from its pin.
+  if [ -n "$added" ] && [ "$(installed_version)" = "${sha:0:12}" ]; then
+    printf 'install-claude: %s is installed, but this run did not finish; run it again to record it\n' "${sha:0:12}" >&2
+    return
+  fi
+  # Tried twice: a second Ctrl-C reaches the node process below, which has no trap.
+  if ! { set_source "$old_source" || set_source "$old_source"; }; then
+    printf 'install-claude: could not restore the version pin: in %s, %s should have %s\n' "$CLAUDE_HOME/settings.json" "$MARKET" "${old_ref:+ref }${old_ref:-no ref}" >&2
+    return
+  fi
+  printf 'install-claude: version pin restored%s\n' "${old_ref:+ to ${old_ref:0:12}}" >&2
+  claude plugin marketplace add "$REPO${old_ref:+#$old_ref}" >/dev/null ||
+    printf 'install-claude: marketplace add at the old pin failed; the marketplace checkout may still be at %s and the plugin may not load until this script is run again\n' "${sha:0:12}" >&2
+}
+# An exit status of 0 from `claude` does not prove that the version changed.
+verify_installed() {
+  local now; now=$(installed_version) || now=""
+  [ "$now" = "${sha:0:12}" ] || die "expected ${sha:0:12} but claude plugin list shows ${now:-none}; not recorded as installed"
+}
+# Installed but pinned elsewhere (an earlier run was stopped in between): the update path below moves the pin too.
+if [ "$inst_ver" = "${sha:0:12}" ] && { [ -z "$pinned" ] || [ "$pinned" = "$sha" ]; }; then
   say "already installed at ${sha:0:12}"
 elif [ -n "$inst_ver" ]; then
-  node -e '
-    const fs=require("fs"),[f,name,ref]=process.argv.slice(1),s=JSON.parse(fs.readFileSync(f,"utf8"));
-    const m=s.extraKnownMarketplaces?.[name];if(!m?.source)process.exit(1);m.source.ref=ref;fs.writeFileSync(f,JSON.stringify(s,null,2)+"\n")' \
-    "$CLAUDE_HOME/settings.json" "$MARKET" "$sha" || die "cannot move the marketplace pin in settings.json"
-  claude plugin marketplace add "$REPO#$sha" >/dev/null || die "marketplace add at ${sha:0:12} failed; the installed version is unchanged"
-  claude plugin update "$PLUGIN" || die "plugin update failed; the installed version is unchanged"
+  old_source=$(node -e '
+    const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).extraKnownMarketplaces?.[process.argv[2]]?.source;
+    if(!s)process.exit(1);console.log(JSON.stringify(s))' "$CLAUDE_HOME/settings.json" "$MARKET") || die "cannot move the marketplace pin in settings.json"
+  old_ref=$(node -e 'console.log(JSON.parse(process.argv[1]).ref??"")' "$old_source")
+  new_source=$(node -e 'console.log(JSON.stringify({...JSON.parse(process.argv[1]),ref:process.argv[2]}))' "$old_source" "$sha")
+  trap restore_pin EXIT
+  set_source "$new_source" || die "cannot move the marketplace pin in settings.json"
+  killable claude plugin marketplace add "$REPO#$sha" >/dev/null || die "marketplace add at ${sha:0:12} failed; the installed version is unchanged"
+  added=1
+  killable claude plugin update "$PLUGIN" || die "plugin update failed; the installed version is unchanged"
+  verify_installed
+  trap - EXIT
 else
   # Not installed: a leftover marketplace pinned elsewhere would refuse the new ref.
   [ -n "$pinned" ] && { claude plugin marketplace remove "$MARKET" >/dev/null || true; }
   claude plugin install agent-skills --marketplace "$REPO#$sha" --scope user || die "claude plugin install failed"
+  verify_installed
 fi
 mkdir -p "$STATE" && printf '%s\n' "$sha" >"$STATE/installed-commit"
 # The task band's update button runs this copy, since it cannot know where a checkout is.

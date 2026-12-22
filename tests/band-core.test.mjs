@@ -152,7 +152,13 @@ try {
       assert.notEqual(A, B)
       mkdirSync(join(root, 'bin'))
       const stub = (name, body) => { put(join(root, 'bin', name), '#!/bin/sh\n' + body + '\n'); chmodSync(join(root, 'bin', name), 0o755) }
-      stub('claude', 'echo "$@" >>"$STUB_LOG"; [ "$1 $2" = "plugin list" ] && echo "[]"; exit 0')
+      // `plugin list` reports what `plugin install` was given: the installer reads the version back.
+      stub('claude', `echo "$@" >>"$STUB_LOG"
+case "$1 $2" in
+"plugin install") for a; do case $a in *#*) printf '[{"id":"agent-skills@waydefu-agent-skills","version":"%.12s","enabled":true}]' "\${a#*#}" >"$STUB_LOG.list" ;; esac; done ;;
+"plugin list") cat "$STUB_LOG.list" 2>/dev/null || echo "[]" ;;
+esac
+exit 0`)
       stub('f8-heavy', 'exec "$@"')
       const env = { ...process.env, HOME: root, XDG_STATE_HOME: join(root, 'state'), XDG_CACHE_HOME: join(root, 'cache'), CLAUDE_CONFIG_DIR: join(root, 'claude'),
         AGENT_SKILLS_URL: join(root, 'src'), STUB_LOG: join(root, 'claude.log'), PATH: join(root, 'bin') + ':' + process.env.PATH }
