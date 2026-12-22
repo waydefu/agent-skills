@@ -2,6 +2,7 @@
 // Run with `claude plugin test .`; CI does not (it needs the Claude Code CLI), the pure parts are in band-core.test.mjs.
 import { expect, mock, test } from 'claude-code/testing'
 
+import { CSV_HEADER } from '../hooks/band/metrics'
 import { FAMILIES, LEVEL_UNSYNCED, changeLevel, sameProject } from '../hooks/band/register'
 
 const BAND = {
@@ -17,12 +18,12 @@ const tap = async (ui: Ui, key: string) => {
 const text = (re: RegExp) => ({ type: 'Text', text: re })
 
 // A session in /repo/shop whose definitions already include format_price in lib/price.py.
-const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { grep?: string; files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object }; turns?: { value: number } } = {}) => {
+const shop = (on: Parameters<Parameters<typeof test>[1]>[1], extra: { grep?: string; files?: Record<string, string>; written?: Record<string, string>; usage?: { value: object }; turns?: { value: number }; session?: { value: string } } = {}) => {
   const clock = mock.clock(on)
   mock.store(on)
   on('env.get', ($, e) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
   on('session.repo', () => ({ value: { root: '/repo/shop' } }) as never)
-  on('session.id', () => ({ value: 's1' }))
+  on('session.id', () => ({ value: extra.session?.value ?? 's1' }))
   on('session.turns', () => ({ value: extra.turns?.value ?? 1 }))
   on('session.usage', () => ({ value: extra.usage?.value ?? { startedAt: 0, cost: { usd: 0.5 } } }) as never)
   on('process.run', ($, e) => {
@@ -195,6 +196,38 @@ test('a long turn writes its cost so far once a minute; turns and the last turn 
   await tap(ui, 'copy')
   expect(copied.at(-1)).toContain('上一回合 $3.50')
   await ui.unmount()
+})
+
+// The band starts empty when the session's process does (a restart, an update) or when /resume moves to another session.
+const ROW = (key: string, turns: number) => `${key},2026-12-22 00:15,shop,Fix the cart,15.36,${turns},25.6,1000,50,,0,0,0,not run,,claude-opus-5-5`
+test('a write mid-turn keeps the turns and the model the ledger has, after a restart and after /resume', async ($, on) => {
+  const written: Record<string, string> = {}
+  const files = { '/home/u/.config/ponytail/band/shop.csv': [CSV_HEADER, ROW('s1-0', 12), ROW('s2-0', 3), ''].join('\n') }
+  const session = { value: 's1' }
+  const clock = shop(on, { written, files, usage: { value: { startedAt: 0, cost: { usd: 15.45 } } }, session })
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false }, text: '' }) as never)
+  on('command.run', ($, e) => {
+    session.value = e.command === 'resume' ? 's2' : 's3'
+    return { text: '' }
+  })
+  const row = () => {
+    const [head, line] = ((Object.entries(written).find(([p]) => p.endsWith('shop.csv.lock/next')) ?? [])[1] ?? '').split('\n')
+    const cells = (line ?? '').split(',')
+    return Object.fromEntries((head ?? '').split(',').map((c, i) => [c, cells[i]]))
+  }
+  const work = async () => {
+    await clock.advance(61_000)
+    await $.tool.call({ tool: 'Bash', command: 'ls' } as never)
+    const { key, cost_usd, turns, model } = row()
+    return { key, cost_usd, turns, model }
+  }
+  await $.session.start({ cwd: '/repo/shop', surface: null } as never)
+  expect(await work()).toEqual({ key: 's1-0', cost_usd: '15.45', turns: '12', model: 'claude-opus-5-5' })
+  await $.command.run({ command: 'resume', args: '' } as never)
+  expect(await work()).toEqual({ key: 's2-0', cost_usd: '15.45', turns: '3', model: 'claude-opus-5-5' })
+  // A session with no row yet takes none of the last one's.
+  await $.command.run({ command: 'other', args: '' } as never)
+  expect(await work()).toEqual({ key: 's3-0', cost_usd: '15.45', turns: '0', model: '' })
 })
 
 test('while upstream Ponytail is enabled a long turn writes no row either', async ($, on) => {

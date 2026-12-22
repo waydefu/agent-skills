@@ -98,8 +98,12 @@ describe('metrics', () => {
     expect(b.busyMs).toBe(55.5 * 60000)
     expect(totalTokens(b.tokens)).toBe(107_900_000)
     expect(b.tokens.output).toBe(250_000)
+    // A write in the middle of the next turn carries these two as they were.
+    expect(b.turns).toBe(32)
+    const withModel = csv.split('\n').map(l => (l === CSV_HEADER || l === '' ? l : `${l},claude-opus-5-5`)).join('\n')
+    expect(resume({ ...fresh, model: '' }, withModel, '4c69e3db-7').model).toBe('claude-opus-5-5')
     // A band that already counted more keeps its own numbers and name.
-    const ahead: Band = { ...BASE, busyMs: 4_000_000, tokens: { input: 0, output: 1, cacheRead: 200_000_000, cacheWrite: 0 } }
+    const ahead: Band = { ...BASE, turns: 33, busyMs: 4_000_000, tokens: { input: 0, output: 1, cacheRead: 200_000_000, cacheWrite: 0 } }
     expect(resume(ahead, csv, '4c69e3db-7')).toEqual(ahead)
     expect(resume(fresh, csv, 'missing-1')).toEqual(fresh)
     expect(resume(fresh, '', '4c69e3db-7')).toEqual(fresh)
